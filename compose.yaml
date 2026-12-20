@@ -26,6 +26,8 @@ services:
   scheduler:
     <<: *app
     command: ["supercronic", "/etc/crontab"]
+    # The Apache image stops with SIGWINCH, supercronic ignores it
+    stop_signal: SIGTERM
 
   mariadb:
     image: mariadb:11.4
