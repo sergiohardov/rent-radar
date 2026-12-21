@@ -1,0 +1,102 @@
+<?php
+
+namespace App\Listings;
+
+use App\Models\Feed;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use Throwable;
+
+/**
+ * Reads one feed from the newest listing down to the mark left by the last
+ * full read, saves what is new and keeps the feed's polling state.
+ *
+ * The mark is a few listing ids, not a time: sites do not sort strictly by
+ * the publish date, and some do not give it at all.
+ */
+final class PollFeed
+{
+    /** Ids remembered from the top: if one listing is removed, the others still mark the place */
+    public const MARK_SIZE = 5;
+
+    /** Listings read after the mark, in case one came late and sits just below it */
+    public const AFTER_MARK = 5;
+
+    /** Listings read at most per poll: the first poll and one after a long pause stop here */
+    public const LIMIT = 40;
+
+    public function __construct(
+        private readonly StoreListing $store,
+    ) {}
+
+    /**
+     * @param  Carbon  $deadline  when to stop reading, whatever is left
+     */
+    public function poll(Feed $feed, Carbon $deadline): PollResult
+    {
+        $startedAt = now();
+        $mark = $feed->read_until_ids ?? [];
+        $top = [];
+        $read = $new = 0;
+        // null until the mark is met, then how many listings were read after it
+        $afterMark = null;
+        $outcome = PollOutcome::Complete;
+
+        try {
+            foreach (app($feed->source->adapter())->fetch($feed->params) as $listing) {
+                $read++;
+                $new += (int) $this->store->store($listing, $feed->city);
+
+                if (count($top) < self::MARK_SIZE) {
+                    $top[] = $listing->externalId;
+                }
+
+                if ($afterMark !== null) {
+                    $afterMark++;
+                } elseif (in_array($listing->externalId, $mark, true)) {
+                    $afterMark = 0;
+                }
+
+                // Each check ends the loop before the next listing is asked for
+                if ($afterMark === self::AFTER_MARK) {
+                    break;
+                }
+                if ($read >= self::LIMIT) {
+                    $outcome = match (true) {
+                        $mark === [] => PollOutcome::FirstPoll,
+                        $afterMark === null => PollOutcome::PossibleGap,
+                        default => PollOutcome::Complete,
+                    };
+                    break;
+                }
+                if (now()->greaterThanOrEqualTo($deadline)) {
+                    $outcome = PollOutcome::OutOfTime;
+                    break;
+                }
+            }
+        } catch (Throwable $e) {
+            // One broken site or feed must not stop the others; the log keeps the whole trace
+            report($e);
+            $feed->last_error = Str::limit(class_basename($e).': '.$e->getMessage(), 1000);
+            $feed->failures++;
+            $outcome = PollOutcome::Failed;
+        }
+
+        if ($outcome->movesMark() && $top !== []) {
+            $feed->read_until_ids = $top;
+        }
+        if ($outcome === PollOutcome::PossibleGap) {
+            Log::warning("Feed {$feed->id} ({$feed->source->value}): read {$read} listings without meeting the mark, possible gap");
+        }
+        if ($outcome !== PollOutcome::Failed) {
+            $feed->last_success_at = $startedAt;
+            $feed->failures = 0;
+        }
+        // After a failure too: a broken site is asked again on the usual interval, not every minute
+        $feed->next_poll_at = $startedAt->copy()->addMinutes($feed->interval_minutes);
+        $feed->save();
+
+        return new PollResult($outcome, $read, $new);
+    }
+}
