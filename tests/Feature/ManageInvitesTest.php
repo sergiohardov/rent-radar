@@ -8,7 +8,6 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Livewire\Livewire;
 
 beforeEach(function () {
-    config(['nutgram.config.bot_name' => 'some_bot']);
     $this->actingAs(Admin::factory()->create());
 });
 
