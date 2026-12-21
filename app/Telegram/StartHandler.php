@@ -2,12 +2,13 @@
 
 namespace App\Telegram;
 
+use App\Models\Invite;
 use App\Models\User;
 use SergiX44\Nutgram\Nutgram;
 
 class StartHandler
 {
-    public function __invoke(Nutgram $bot): void
+    public function __invoke(Nutgram $bot, ?string $code = null): void
     {
         $from = $bot->user();
 
@@ -15,13 +16,29 @@ class StartHandler
             return;
         }
 
-        $user = User::updateOrCreate(
-            ['telegram_id' => $from->id],
-            ['name' => trim("{$from->first_name} {$from->last_name}"), 'username' => $from->username],
-        );
+        $profile = [
+            'name' => trim("{$from->first_name} {$from->last_name}"),
+            'username' => $from->username,
+        ];
 
-        $bot->sendMessage($user->wasRecentlyCreated
-            ? __('bot.start')
-            : __('bot.start_again', ['name' => $from->first_name]));
+        // People inside need no invite, their name may have changed
+        $user = User::firstWhere('telegram_id', $from->id);
+
+        if ($user !== null) {
+            $user->update($profile);
+            $bot->sendMessage(__('bot.start_again', ['name' => $from->first_name]));
+
+            return;
+        }
+
+        if ($code === null) {
+            $bot->sendMessage(__('bot.closed'));
+
+            return;
+        }
+
+        $user = Invite::accept($code, $from->id, $profile);
+
+        $bot->sendMessage($user === null ? __('bot.invite_invalid') : __('bot.start'));
     }
 }

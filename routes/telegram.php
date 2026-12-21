@@ -11,8 +11,8 @@ use SergiX44\Nutgram\Nutgram;
 // Every message goes through this first
 $bot->middleware(RejectBlockedUsers::class);
 
+// The only door to the bot. An invite link opens it with "/start <code>"
 $bot->onCommand('start', StartHandler::class);
-// An invite link opens the bot with "/start <code>"
 $bot->onCommand('start {code}', StartHandler::class);
 
 // Log the error and let the webhook return 200: on a 500 Telegram would send

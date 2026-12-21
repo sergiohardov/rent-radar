@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Invite;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
 use SergiX44\Nutgram\Nutgram;
@@ -10,8 +11,10 @@ use SergiX44\Nutgram\Testing\FakeNutgram;
  */
 function sendStart(array $from): FakeNutgram
 {
+    $code = Invite::factory()->create()->code;
+
     return app(Nutgram::class)
-        ->hearMessage(['text' => '/start', 'from' => $from])
+        ->hearMessage(['text' => "/start {$code}", 'from' => $from])
         ->reply();
 }
 

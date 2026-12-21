@@ -6,10 +6,16 @@ use Database\Factories\InviteFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
  * A link that lets new people into the bot.
+ *
+ * @property Carbon|null $expires_at
+ * @property Carbon|null $revoked_at
  */
 #[Fillable(['note', 'max_uses', 'expires_at'])]
 class Invite extends Model
@@ -31,6 +37,45 @@ class Invite extends Model
     public function link(): string
     {
         return "https://t.me/{$this->botName()}?start={$this->code}";
+    }
+
+    /**
+     * People who came by this invite. Their number is counted, not stored, so it is always right.
+     *
+     * @return HasMany<User, $this>
+     */
+    public function users(): HasMany
+    {
+        return $this->hasMany(User::class);
+    }
+
+    /**
+     * Remembers a new person if the invite with this code still works, otherwise returns null.
+     *
+     * @param  array{name: string, username: string|null}  $profile
+     */
+    public static function accept(string $code, int $telegramId, array $profile): ?User
+    {
+        return DB::transaction(function () use ($code, $telegramId, $profile): ?User {
+            // Others with the same invite wait here, so two people cannot take the last place
+            $invite = self::where('code', $code)->lockForUpdate()->first();
+
+            // The same person may have tapped the link twice, and the first tap let them in
+            $user = User::firstWhere('telegram_id', $telegramId);
+
+            if ($user !== null || $invite === null || ! $invite->isOpen()) {
+                return $user;
+            }
+
+            return $invite->users()->create(['telegram_id' => $telegramId, ...$profile]);
+        });
+    }
+
+    public function isOpen(): bool
+    {
+        return $this->revoked_at === null
+            && ($this->expires_at === null || $this->expires_at->isFuture())
+            && $this->users()->count() < $this->max_uses;
     }
 
     public function revoke(): void
