@@ -1,0 +1,67 @@
+# Development environment. It mirrors the production shared hosting, which has no Docker.
+# Variables come from .env, see .env.example.
+#
+#   docker compose up -d                        php, scheduler, mariadb
+#   docker compose --profile tunnel up -d       + public HTTPS address for Telegram
+#   docker compose run --rm node npm run build  one-off frontend command
+
+name: rent-radar
+
+# php and scheduler are the same image with a different command
+x-app: &app
+  image: rent-radar-app:dev
+  build: docker/php
+  volumes:
+    - .:/var/www/html
+  depends_on:
+    mariadb:
+      condition: service_healthy
+
+services:
+  php:
+    <<: *app
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:80"
+
+  scheduler:
+    <<: *app
+    command: ["supercronic", "/etc/crontab"]
+    # The Apache image stops with SIGWINCH, supercronic ignores it
+    stop_signal: SIGTERM
+
+  mariadb:
+    image: mariadb:11.4
+    environment:
+      MARIADB_DATABASE: ${DB_DATABASE:-rent_radar}
+      MARIADB_USER: ${DB_USERNAME:-rent_radar}
+      MARIADB_PASSWORD: ${DB_PASSWORD:-secret}
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    ports:
+      - "127.0.0.1:${FORWARD_DB_PORT:-3307}:3306"
+    volumes:
+      - mariadb:/var/lib/mysql
+      - ./docker/mariadb/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  node:
+    image: node:26-alpine
+    working_dir: /app
+    volumes:
+      - .:/app
+    profiles: [tools]
+
+  # Quick tunnel, no Cloudflare account needed. The address changes on every start;
+  # inside the network it is served at http://cloudflared:2000/quicktunnel
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.2
+    command: tunnel --no-autoupdate --metrics 0.0.0.0:2000 --url http://php:80
+    depends_on:
+      - php
+    profiles: [tunnel]
+
+volumes:
+  mariadb:
