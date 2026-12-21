@@ -3,6 +3,8 @@
 namespace App\Listings;
 
 use App\Models\Feed;
+use App\Sources\RawListing;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -20,11 +22,17 @@ final class PollFeed
     /** Ids remembered from the top: if one listing is removed, the others still mark the place */
     public const MARK_SIZE = 5;
 
-    /** Listings read after the mark, in case one came late and sits just below it */
+    /**
+     * Listings in a row, all saved before, that end the read after the mark. New ones
+     * may still follow it: one came late, or a listing of the mark was raised to the top
+     */
     public const AFTER_MARK = 5;
 
     /** Listings read at most per poll: the first poll and one after a long pause stop here */
     public const LIMIT = 40;
+
+    /** As many characters as the last_error column holds */
+    private const ERROR_LENGTH = 1000;
 
     public function __construct(
         private readonly StoreListing $store,
@@ -39,21 +47,22 @@ final class PollFeed
         $mark = $feed->read_until_ids ?? [];
         $top = [];
         $read = $new = 0;
-        // null until the mark is met, then how many listings were read after it
+        // null until the mark is met, then how many listings in a row were already saved
         $afterMark = null;
         $outcome = PollOutcome::Complete;
 
         try {
             foreach (app($feed->source->adapter())->fetch($feed->params) as $listing) {
                 $read++;
-                $new += (int) $this->store->store($listing, $feed->city);
+                $isNew = $this->save($listing, $feed);
+                $new += (int) $isNew;
 
                 if (count($top) < self::MARK_SIZE) {
                     $top[] = $listing->externalId;
                 }
 
                 if ($afterMark !== null) {
-                    $afterMark++;
+                    $afterMark = $isNew ? 0 : $afterMark + 1;
                 } elseif (in_array($listing->externalId, $mark, true)) {
                     $afterMark = 0;
                 }
@@ -65,7 +74,7 @@ final class PollFeed
                 if ($read >= self::LIMIT) {
                     $outcome = match (true) {
                         $mark === [] => PollOutcome::FirstPoll,
-                        $afterMark === null => PollOutcome::PossibleGap,
+                        $afterMark === null || $isNew => PollOutcome::PossibleGap,
                         default => PollOutcome::Complete,
                     };
                     break;
@@ -78,7 +87,7 @@ final class PollFeed
         } catch (Throwable $e) {
             // One broken site or feed must not stop the others; the log keeps the whole trace
             report($e);
-            $feed->last_error = Str::limit(class_basename($e).': '.$e->getMessage(), 1000);
+            $feed->last_error = Str::limit(class_basename($e).': '.$e->getMessage(), self::ERROR_LENGTH, end: '');
             $feed->failures++;
             $outcome = PollOutcome::Failed;
         }
@@ -87,7 +96,7 @@ final class PollFeed
             $feed->read_until_ids = $top;
         }
         if ($outcome === PollOutcome::PossibleGap) {
-            Log::warning("Feed {$feed->id} ({$feed->source->value}): read {$read} listings without meeting the mark, possible gap");
+            Log::warning("Feed {$feed->id} ({$feed->source->value}): stopped at the limit of {$read} listings, possible gap");
         }
         if ($outcome !== PollOutcome::Failed) {
             $feed->last_success_at = $startedAt;
@@ -98,5 +107,27 @@ final class PollFeed
         $feed->save();
 
         return new PollResult($outcome, $read, $new);
+    }
+
+    /**
+     * A listing the database cannot hold, say with a too long address, is logged and
+     * skipped: otherwise every poll would stop at it. Any other error stops the poll.
+     *
+     * @return bool whether the listing is new
+     */
+    private function save(RawListing $listing, Feed $feed): bool
+    {
+        try {
+            return $this->store->store($listing, $feed->city);
+        } catch (QueryException $e) {
+            // SQLSTATE class 22 is about the values themselves, not about the database
+            if (! str_starts_with((string) $e->getCode(), '22')) {
+                throw $e;
+            }
+
+            Log::error("Listing {$listing->url} is not saved: {$e->getPrevious()?->getMessage()}");
+
+            return false;
+        }
     }
 }

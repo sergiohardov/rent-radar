@@ -27,7 +27,8 @@ final class DimRiaListingMapper
         return new RawListing(
             source: SourceName::DimRia,
             externalId: (string) $card['realty_id'],
-            url: 'https://dom.ria.com/uk/'.$card['beautiful_url'],
+            // Without the full address the site redirects from the short one
+            url: 'https://dom.ria.com/uk/'.($this->text($card['beautiful_url'] ?? null) ?? "realty-{$card['realty_id']}.html"),
             raw: $card,
             // DIM.RIA has no title; the description comes in Ukrainian and Russian
             description: $this->text($card['description_uk'] ?? null) ?? $this->text($card['description'] ?? null),
