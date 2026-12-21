@@ -32,5 +32,7 @@ COPY crontab /etc/crontab
 # Composer itself needs more memory than the hosting limit; production never runs it
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 ENV COMPOSER_MEMORY_LIMIT=-1
+# The container user is root, and Composer turns plugins off for root unless allowed
+ENV COMPOSER_ALLOW_SUPERUSER=1
 
 WORKDIR /var/www/html
