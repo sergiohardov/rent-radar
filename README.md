@@ -15,7 +15,7 @@ cp .env.example .env
 docker compose up -d --wait php mariadb
 docker compose exec php composer install
 docker compose exec php php artisan key:generate
-docker compose exec php php artisan migrate
+docker compose exec php php artisan migrate --seed
 docker compose run --rm node npm ci
 docker compose run --rm node npm run build
 docker compose up -d
@@ -51,6 +51,20 @@ docker compose exec php php artisan tinker --execute 'App\Models\Admin::create([
 В разработке письма никуда не уходят, код виден в `storage/logs/laravel.log`.
 
 В админке видно людей, которые писали боту, и можно закрыть им доступ. Следующих админов добавляют там же, как и приглашения - ссылки для новых людей.
+
+## Объявления
+
+Бот читает площадки сам, без ключей. Сохранить свежие объявления города в базу, каждое один раз:
+
+```bash
+docker compose exec php php artisan listings:fetch Одеса --limit=20
+```
+
+Города и площадки, которые в них читаем, задаёт `database/seeders/CitySeeder.php`. Посмотреть, что отдаёт площадка, не трогая базу:
+
+```bash
+docker compose exec php php artisan sources:fetch dimria state_id=12 city_id=12 --limit=10
+```
 
 ## Проверки
 
