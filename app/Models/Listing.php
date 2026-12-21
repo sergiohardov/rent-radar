@@ -1,0 +1,50 @@
+<?php
+
+namespace App\Models;
+
+use App\Money\Currency;
+use App\Sources\SourceName;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
+
+/**
+ * A listing from a site, saved once and shared by every search.
+ *
+ * @property SourceName $source
+ * @property Currency|null $currency
+ * @property float|null $area
+ * @property list<string> $photo_urls
+ * @property array<string, mixed> $raw
+ * @property Carbon|null $published_at
+ */
+#[Fillable([
+    'source', 'external_id', 'city_id', 'url', 'title', 'description', 'address',
+    'price', 'currency', 'rooms', 'floor', 'floors_total', 'area', 'photo_urls', 'raw', 'published_at',
+])]
+class Listing extends Model
+{
+    /**
+     * @return BelongsTo<City, $this>
+     */
+    public function city(): BelongsTo
+    {
+        return $this->belongsTo(City::class);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'source' => SourceName::class,
+            'currency' => Currency::class,
+            'area' => 'float',
+            'photo_urls' => 'array',
+            'raw' => 'array',
+            'published_at' => 'datetime',
+        ];
+    }
+}
