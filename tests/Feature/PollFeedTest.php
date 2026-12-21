@@ -1,0 +1,185 @@
+<?php
+
+use App\Listings\PollFeed;
+use App\Listings\PollOutcome;
+use App\Listings\PollResult;
+use App\Models\City;
+use App\Models\Feed;
+use App\Models\Listing;
+use App\Sources\DimRia\DimRiaSource;
+use App\Sources\SourceName;
+use Illuminate\Support\Facades\Log;
+use Tests\Fakes\FakeListingSource;
+
+/**
+ * The DIM.RIA feed of a city reads the given fake site instead.
+ */
+function feedOf(FakeListingSource $site, array $params = []): Feed
+{
+    app()->instance(DimRiaSource::class, $site);
+
+    return City::factory()->create()->feeds()->create(['source' => SourceName::DimRia, 'params' => $params]);
+}
+
+/**
+ * The site has changed: the same feed now reads another fake site.
+ */
+function siteNow(FakeListingSource $site): FakeListingSource
+{
+    app()->instance(DimRiaSource::class, $site);
+
+    return $site;
+}
+
+function pollFeed(Feed $feed, int $seconds = 40): PollResult
+{
+    return app(PollFeed::class)->poll($feed->refresh(), now()->addSeconds($seconds));
+}
+
+beforeEach(function () {
+    $this->freezeSecond();
+});
+
+it('reads up to 40 listings on the first poll and remembers the top five', function () {
+    $site = FakeListingSource::newestFrom(100);
+    $feed = feedOf($site);
+
+    $result = pollFeed($feed);
+
+    expect($result->outcome)->toBe(PollOutcome::FirstPoll)
+        ->and([$result->read, $result->new])->toBe([40, 40])
+        ->and($site->served)->toBe(40)
+        ->and($feed->refresh()->read_until_ids)->toBe(['100', '99', '98', '97', '96'])
+        ->and(Listing::count())->toBe(40);
+});
+
+it('reads down to the mark and five more, then moves the mark', function () {
+    $feed = feedOf(FakeListingSource::newestFrom(100));
+    pollFeed($feed);
+
+    $site = siteNow(FakeListingSource::newestFrom(103));
+    $result = pollFeed($feed);
+
+    // 103-101 are new, 100 is the mark, 99-95 are read in case a late listing sits just below it
+    expect($result->outcome)->toBe(PollOutcome::Complete)
+        ->and([$result->read, $result->new])->toBe([9, 3])
+        ->and($site->served)->toBe(9)
+        ->and($feed->refresh()->read_until_ids)->toBe(['103', '102', '101', '100', '99']);
+});
+
+it('finds the mark when its top listing was removed', function () {
+    $feed = feedOf(FakeListingSource::newestFrom(100));
+    pollFeed($feed);
+
+    siteNow(new FakeListingSource([101, ...range(99, 1)]));
+    $result = pollFeed($feed);
+
+    // 101 is new, 99 is the mark now, then five more
+    expect($result->outcome)->toBe(PollOutcome::Complete)
+        ->and([$result->read, $result->new])->toBe([7, 1]);
+});
+
+it('keeps the mark when time runs out, so the next poll reads what was missed', function () {
+    $feed = feedOf(FakeListingSource::newestFrom(100));
+    pollFeed($feed);
+
+    siteNow(FakeListingSource::newestFrom(110, secondsEach: 10));
+    $cut = pollFeed($feed, seconds: 25);
+
+    expect($cut->outcome)->toBe(PollOutcome::OutOfTime)
+        ->and([$cut->read, $cut->new])->toBe([3, 3])
+        ->and($feed->refresh()->read_until_ids)->toBe(['100', '99', '98', '97', '96']);
+
+    siteNow(FakeListingSource::newestFrom(110));
+    $next = pollFeed($feed);
+
+    expect($next->outcome)->toBe(PollOutcome::Complete)
+        ->and($next->new)->toBe(7)
+        ->and(Listing::whereBetween('external_id', ['101', '110'])->count())->toBe(10)
+        ->and($feed->refresh()->read_until_ids)->toBe(['110', '109', '108', '107', '106']);
+});
+
+it('moves the mark at 40 listings and warns that some may be missed', function () {
+    Log::spy();
+    $feed = feedOf(FakeListingSource::newestFrom(100));
+    pollFeed($feed);
+
+    siteNow(FakeListingSource::newestFrom(150));
+    $result = pollFeed($feed);
+
+    expect($result->outcome)->toBe(PollOutcome::PossibleGap)
+        ->and($result->read)->toBe(40)
+        ->and($feed->refresh()->read_until_ids)->toBe(['150', '149', '148', '147', '146']);
+
+    Log::shouldHaveReceived('warning')->withArgs(fn (string $message) => str_contains($message, 'possible gap'))->once();
+});
+
+it('is complete when the list ends before the mark', function () {
+    $feed = feedOf(new FakeListingSource([3, 2, 1]));
+
+    $result = pollFeed($feed);
+
+    expect($result->outcome)->toBe(PollOutcome::Complete)
+        ->and($feed->refresh()->read_until_ids)->toBe(['3', '2', '1']);
+});
+
+it('keeps the mark of an empty list', function () {
+    $feed = feedOf(FakeListingSource::newestFrom(100));
+    pollFeed($feed);
+
+    siteNow(new FakeListingSource([]));
+    pollFeed($feed);
+
+    expect($feed->refresh()->read_until_ids)->toBe(['100', '99', '98', '97', '96']);
+});
+
+it('records the poll and plans the next one', function () {
+    $feed = feedOf(new FakeListingSource([1]));
+
+    pollFeed($feed);
+
+    $feed->refresh();
+    expect($feed->last_success_at->equalTo(now()))->toBeTrue()
+        ->and($feed->next_poll_at->equalTo(now()->addMinutes(5)))->toBeTrue()
+        ->and($feed->failures)->toBe(0);
+});
+
+it('records a site failure, keeps what was read before it and the mark', function () {
+    $feed = feedOf(FakeListingSource::newestFrom(100));
+    pollFeed($feed);
+    $feed->update(['params' => ['fail_at' => 2]]);
+    siteNow(FakeListingSource::newestFrom(110));
+
+    $first = pollFeed($feed);
+    $second = pollFeed($feed);
+
+    $feed->refresh();
+    expect($first->outcome)->toBe(PollOutcome::Failed)
+        ->and($first->new)->toBe(2)
+        ->and($second->new)->toBe(0)
+        ->and($feed->failures)->toBe(2)
+        ->and($feed->last_error)->toBe('ConnectionException: cURL error 28: Operation timed out')
+        ->and($feed->read_until_ids)->toBe(['100', '99', '98', '97', '96'])
+        // after a failure the site is asked again on the usual interval, not every minute
+        ->and($feed->next_poll_at->equalTo(now()->addMinutes(5)))->toBeTrue();
+});
+
+it('clears the failures once a poll works again', function () {
+    $feed = feedOf(FakeListingSource::newestFrom(10), ['fail_at' => 0]);
+    pollFeed($feed);
+    $feed->update(['params' => []]);
+
+    pollFeed($feed);
+
+    expect($feed->refresh()->failures)->toBe(0);
+});
+
+it('records a broken feed instead of failing', function () {
+    app()->forgetInstance(DimRiaSource::class);
+    $feed = City::factory()->create()->feeds()->create(['source' => SourceName::DimRia, 'params' => []]);
+
+    $result = pollFeed($feed);
+
+    expect($result->outcome)->toBe(PollOutcome::Failed)
+        ->and($feed->refresh()->last_error)->toBe('InvalidArgumentException: DIM.RIA needs state_id and city_id as numbers.');
+});

@@ -54,15 +54,18 @@ docker compose exec php php artisan tinker --execute 'App\Models\Admin::create([
 
 ## Объявления
 
-Бот читает площадки сам, без ключей. Сохранить свежие объявления города в базу, каждое один раз:
+Бот читает площадки сам, без ключей. Контейнер `scheduler` раз в минуту запускает `feeds:poll`: он опрашивает ленты, которым пора, и сохраняет новые объявления, каждое один раз. Лента - одна площадка в одном городе, их задаёт `database/seeders/CitySeeder.php`. Новая лента опрашивается сразу, дальше раз в 5 минут.
+
+Что сделал каждый опрос, пишется в лог Laravel:
 
 ```bash
-docker compose exec php php artisan listings:fetch Одеса --limit=20
+tail -f storage/logs/laravel.log
 ```
 
-Города и площадки, которые в них читаем, задаёт `database/seeders/CitySeeder.php`. Посмотреть, что отдаёт площадка, не трогая базу:
+Запустить опрос вручную или посмотреть, что отдаёт площадка, не трогая базу:
 
 ```bash
+docker compose exec php php artisan feeds:poll
 docker compose exec php php artisan sources:fetch dimria state_id=12 city_id=12 --limit=10
 ```
 

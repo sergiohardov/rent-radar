@@ -1,8 +1,7 @@
 <?php
 
-use Illuminate\Foundation\Inspiring;
-use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
+// Cron runs schedule:run every minute, in development as on the hosting.
+// A poll that hangs keeps the lock for five minutes at most.
+Schedule::command('feeds:poll')->everyMinute()->withoutOverlapping(5);
