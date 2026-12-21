@@ -27,6 +27,8 @@
         <!-- Laravel reads $_SERVER first: this keeps tests away from the working database -->
         <server name="DB_DATABASE" value="rent_radar_test" force="true"/>
         <server name="TELEGRAM_BOT_USERNAME" value="some_bot" force="true"/>
+        <!-- Expected errors in tests are not written to the development log -->
+        <server name="LOG_CHANNEL" value="null" force="true"/>
         <env name="DB_URL" value=""/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
