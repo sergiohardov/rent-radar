@@ -1,7 +1,22 @@
+# Dependencies and build output
+/node_modules
+/vendor
+/public/build
+/public/fonts-manifest.dev.json
+/public/hot
+/public/storage
+
+# Laravel and test caches
+/storage/*.key
+/.phpunit.cache
+.phpunit.result.cache
+*.log
+
 # Environment and secrets
 .env
 .env.*
 !.env.example
+/auth.json
 
 # OS / IDE
 .DS_Store
