@@ -15,7 +15,7 @@ cp .env.example .env
 docker compose up -d --wait php mariadb
 docker compose exec php composer install
 docker compose exec php php artisan key:generate
-docker compose exec php php artisan migrate
+docker compose exec php php artisan migrate --seed
 docker compose run --rm node npm ci
 docker compose run --rm node npm run build
 docker compose up -d
