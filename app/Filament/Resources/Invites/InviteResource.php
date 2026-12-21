@@ -13,6 +13,7 @@ use Filament\Support\Facades\FilamentTimezone;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 
 /**
@@ -56,6 +57,8 @@ class InviteResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            // One query counts people for all rows at once
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->withCount('users'))
             ->defaultSort('created_at', 'desc')
             ->columns([
                 TextColumn::make('note')
@@ -68,8 +71,9 @@ class InviteResource extends Resource
                     ->copyable()
                     ->copyableState(fn (Invite $record): string => $record->link())
                     ->copyMessage(__('admin.invites.copied')),
-                TextColumn::make('max_uses')
-                    ->label(__('admin.invites.max_uses')),
+                TextColumn::make('used')
+                    ->label(__('admin.invites.used'))
+                    ->state(fn (Invite $record): string => "{$record->users_count} / {$record->max_uses}"),
                 TextColumn::make('expires_at')
                     ->label(__('admin.invites.expires_at'))
                     ->dateTime('d.m.Y')

@@ -28,9 +28,10 @@ it('answers again when the access is open', function () {
 
 it('does not touch other people', function () {
     $this->user->block();
+    User::factory()->create(['telegram_id' => 2]);
 
     app(Nutgram::class)->hearMessage(['text' => '/start', 'from' => ['id' => 2, 'first_name' => 'Ігор']])->reply()
-        ->assertReplyText(__('bot.start'));
+        ->assertReplyText('З поверненням, Ігор!');
 });
 
 it('protects every command, also the ones added later', function () {

@@ -7,18 +7,12 @@ use SergiX44\Nutgram\Telegram\Exceptions\TelegramException;
 
 // In tests the container gives a fake bot: it records replies instead of calling Telegram
 
-it('greets a person on /start', function () {
+it('answers a message that comes through the webhook', function () {
     app(Nutgram::class)->hearText('/start');
 
     $this->post('/telegram/webhook')->assertOk();
 
-    app(Nutgram::class)->assertReplyText(__('bot.start'));
-});
-
-it('greets a person who opens an invite link', function () {
-    app(Nutgram::class)->hearText('/start r5m8RhlyGMZ7')->reply()
-        ->assertCalled('sendMessage')
-        ->assertReplyText(__('bot.start'));
+    app(Nutgram::class)->assertReplyText(__('bot.closed'));
 });
 
 it('greets in Ukrainian', function () {
