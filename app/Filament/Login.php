@@ -103,6 +103,8 @@ class Login extends SimplePage
             OneTimeCodeInput::make('code')
                 ->label(__('admin.login.code'))
                 ->required()
+                // Spread the boxes to the width of the button, by default they stick to the left
+                ->extraAttributes(['style' => 'width: 100%; justify-content: space-between'])
                 // The field appears without a page load, so the usual autofocus does not work
                 ->extraAlpineAttributes(['x-init' => '$nextTick(() => $el.firstElementChild.focus())'])
                 ->belowContent(Action::make('back')
