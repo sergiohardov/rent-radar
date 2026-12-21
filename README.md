@@ -21,7 +21,7 @@ docker compose run --rm node npm run build
 docker compose up -d
 ```
 
-Приложение откроется на http://localhost:8080. Порты меняются в `.env`: `APP_PORT` и `FORWARD_DB_PORT`.
+Админка откроется на http://localhost:8080/admin, главной страницы пока нет. Порты меняются в `.env`: `APP_PORT` и `FORWARD_DB_PORT`.
 
 ## Telegram-бот
 
