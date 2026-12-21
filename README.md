@@ -50,6 +50,8 @@ docker compose exec php php artisan tinker --execute 'App\Models\Admin::create([
 
 В разработке письма никуда не уходят, код виден в `storage/logs/laravel.log`.
 
+В админке видно людей, которые писали боту, и можно закрыть доступ.
+
 ## Проверки
 
 ```bash
