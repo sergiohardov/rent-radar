@@ -1,0 +1,73 @@
+# The same checks as `composer check`, on every pull request and on main
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its previous run
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_DATABASE: rent_radar_test
+          MARIADB_USER: rent_radar
+          MARIADB_PASSWORD: secret
+          MARIADB_RANDOM_ROOT_PASSWORD: "1"
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+
+    # The rest comes from .env.example
+    env:
+      DB_HOST: 127.0.0.1
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: "8.4"
+          extensions: pdo_mysql, intl, zip, bcmath
+          ini-values: memory_limit=128M
+          coverage: none
+          tools: composer:v2
+
+      - name: Find Composer cache
+        id: composer
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v6
+        with:
+          path: ${{ steps.composer.outputs.dir }}
+          key: composer-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-
+
+      - name: Install dependencies
+        run: |
+          cp .env.example .env
+          composer install --no-interaction --no-progress
+          php artisan key:generate
+
+      - name: Code style
+        run: composer lint
+
+      - name: Static analysis
+        run: composer analyse -- --no-progress
+
+      - name: Tests
+        run: composer test

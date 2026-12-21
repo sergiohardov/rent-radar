@@ -31,6 +31,8 @@ docker compose exec php composer check
 
 Команда по очереди запускает стиль кода (Pint), поиск ошибок типов (Larastan) и тесты (Pest). Тесты идут на отдельной базе MariaDB, выход в сеть в них закрыт. Исправить стиль: `composer format`.
 
+Те же проверки GitHub Actions запускает на каждый pull request.
+
 ## Контейнеры
 
 | Контейнер | Зачем |
