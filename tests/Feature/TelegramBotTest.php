@@ -15,6 +15,12 @@ it('greets a person on /start', function () {
     app(Nutgram::class)->assertReplyText(__('bot.start'));
 });
 
+it('greets a person who opens an invite link', function () {
+    app(Nutgram::class)->hearText('/start r5m8RhlyGMZ7')->reply()
+        ->assertCalled('sendMessage')
+        ->assertReplyText(__('bot.start'));
+});
+
 it('greets in Ukrainian', function () {
     expect(__('bot.start'))->toStartWith('Вітаю!');
 });
