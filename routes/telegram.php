@@ -1,0 +1,16 @@
+<?php
+
+// What the bot answers to. Loaded by Nutgram, like web.php is loaded by Laravel
+
+/** @var Nutgram $bot */
+
+use App\Telegram\StartHandler;
+use SergiX44\Nutgram\Nutgram;
+
+$bot->onCommand('start', StartHandler::class);
+
+// Log the error and let the webhook return 200: on a 500 Telegram would send
+// the same message again and again
+$bot->onException(function (Nutgram $bot, Throwable $e) {
+    report($e);
+});

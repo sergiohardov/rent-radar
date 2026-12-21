@@ -4,7 +4,7 @@ Telegram-бот, который следит за новыми объявлен�
 
 Проект в разработке.
 
-**Стек:** Laravel 13, PHP 8.4, MariaDB 11.4, Pest, Docker.
+**Стек:** Laravel 13, PHP 8.4, MariaDB 11.4, Nutgram, Pest, Docker.
 
 ## Запуск
 
@@ -22,6 +22,23 @@ docker compose up -d
 ```
 
 Приложение откроется на http://localhost:8080. Порты меняются в `.env`: `APP_PORT` и `FORWARD_DB_PORT`.
+
+## Telegram-бот
+
+1. Создайте бота в [@BotFather](https://t.me/BotFather) и впишите его токен в `.env`: `TELEGRAM_TOKEN=...`.
+2. Поднимите туннель - временный публичный адрес, на который Telegram присылает сообщения:
+
+   ```bash
+   docker compose --profile tunnel up -d
+   ```
+
+3. Сообщите этот адрес Telegram:
+
+   ```bash
+   docker compose exec php php artisan telegram:tunnel
+   ```
+
+Отправьте боту `/start`, он ответит. При каждом запуске туннеля адрес новый, поэтому шаг 3 нужно повторить. Состояние подключения показывает `php artisan nutgram:hook:info`.
 
 ## Проверки
 
