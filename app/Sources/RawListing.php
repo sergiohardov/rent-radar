@@ -1,0 +1,35 @@
+<?php
+
+namespace App\Sources;
+
+use App\Money\Currency;
+use Carbon\CarbonImmutable;
+
+/**
+ * A listing as any source adapter returns it, the same shape for every site.
+ * Null means the site does not say: nothing is guessed.
+ */
+final readonly class RawListing
+{
+    /**
+     * @param  array<string, mixed>  $raw  the site's own payload, kept to map it again if the adapter was wrong
+     * @param  list<string>  $photoUrls  the main photo first
+     */
+    public function __construct(
+        public SourceName $source,
+        public string $externalId,
+        public string $url,
+        public array $raw,
+        public ?string $title = null,
+        public ?string $description = null,
+        public ?string $address = null,
+        public ?int $price = null,
+        public ?Currency $currency = null,
+        public ?int $rooms = null,
+        public ?int $floor = null,
+        public ?int $floorsTotal = null,
+        public ?float $area = null,
+        public ?CarbonImmutable $publishedAt = null,
+        public array $photoUrls = [],
+    ) {}
+}
