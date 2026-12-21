@@ -208,3 +208,25 @@ it('records an error of any length', function () {
         ->and($feed->refresh()->failures)->toBe(1)
         ->and($feed->last_error)->toStartWith('ConnectionException: яяя');
 });
+
+it('is not fooled by a listing of the mark raised back to the top', function () {
+    $feed = feedOf(FakeListingSource::newestFrom(100));
+    pollFeed($feed);
+
+    // 98 is in the mark, but its owner raised it above eight new listings
+    siteNow(new FakeListingSource([98, ...range(108, 99), ...range(97, 1)]));
+    $result = pollFeed($feed);
+
+    // 98, eight new, then five saved in a row: 100, 99, 97, 96, 95
+    expect($result->outcome)->toBe(PollOutcome::Complete)
+        ->and([$result->read, $result->new])->toBe([14, 8]);
+});
+
+it('warns of a gap when listings are still new at the limit, even after the mark', function () {
+    $feed = feedOf(FakeListingSource::newestFrom(100));
+    pollFeed($feed);
+
+    siteNow(new FakeListingSource([98, ...range(150, 99), ...range(97, 1)]));
+
+    expect(pollFeed($feed)->outcome)->toBe(PollOutcome::PossibleGap);
+});

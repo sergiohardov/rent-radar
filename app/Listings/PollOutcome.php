@@ -11,7 +11,7 @@ enum PollOutcome: string
     case Complete = 'complete';
     /** No mark yet, read up to the limit: the mark is set */
     case FirstPoll = 'first poll';
-    /** The limit came before the mark: the mark moves, and listings below the limit may be missed */
+    /** The limit came before the mark or among new listings: the mark moves, those below may be missed */
     case PossibleGap = 'possible gap';
     /** The time budget ran out: the mark stays, the next poll reads what was missed */
     case OutOfTime = 'out of time';

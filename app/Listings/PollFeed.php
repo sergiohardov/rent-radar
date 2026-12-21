@@ -22,7 +22,10 @@ final class PollFeed
     /** Ids remembered from the top: if one listing is removed, the others still mark the place */
     public const MARK_SIZE = 5;
 
-    /** Listings read after the mark, in case one came late and sits just below it */
+    /**
+     * Listings in a row, all saved before, that end the read after the mark. New ones
+     * may still follow it: one came late, or a listing of the mark was raised to the top
+     */
     public const AFTER_MARK = 5;
 
     /** Listings read at most per poll: the first poll and one after a long pause stop here */
@@ -44,7 +47,7 @@ final class PollFeed
         $mark = $feed->read_until_ids ?? [];
         $top = [];
         $read = $new = 0;
-        // null until the mark is met, then how many listings were read after it
+        // null until the mark is met, then how many listings in a row were already saved
         $afterMark = null;
         $outcome = PollOutcome::Complete;
 
@@ -59,7 +62,7 @@ final class PollFeed
                 }
 
                 if ($afterMark !== null) {
-                    $afterMark++;
+                    $afterMark = $isNew ? 0 : $afterMark + 1;
                 } elseif (in_array($listing->externalId, $mark, true)) {
                     $afterMark = 0;
                 }
@@ -71,7 +74,7 @@ final class PollFeed
                 if ($read >= self::LIMIT) {
                     $outcome = match (true) {
                         $mark === [] => PollOutcome::FirstPoll,
-                        $afterMark === null => PollOutcome::PossibleGap,
+                        $afterMark === null || $isNew => PollOutcome::PossibleGap,
                         default => PollOutcome::Complete,
                     };
                     break;
@@ -93,7 +96,7 @@ final class PollFeed
             $feed->read_until_ids = $top;
         }
         if ($outcome === PollOutcome::PossibleGap) {
-            Log::warning("Feed {$feed->id} ({$feed->source->value}): read {$read} listings without meeting the mark, possible gap");
+            Log::warning("Feed {$feed->id} ({$feed->source->value}): stopped at the limit of {$read} listings, possible gap");
         }
         if ($outcome !== PollOutcome::Failed) {
             $feed->last_success_at = $startedAt;
