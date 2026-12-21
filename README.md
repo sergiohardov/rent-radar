@@ -4,7 +4,7 @@ Telegram-бот, который следит за новыми объявлен�
 
 Проект в разработке.
 
-**Стек:** Laravel 13, PHP 8.4, MariaDB 11.4, Nutgram, Pest, Docker.
+**Стек:** Laravel 13, PHP 8.4, MariaDB 11.4, Filament 5, Nutgram, Pest, Docker.
 
 ## Запуск
 
@@ -39,6 +39,16 @@ docker compose up -d
    ```
 
 Отправьте боту `/start`, он ответит. При каждом запуске туннеля адрес новый, поэтому шаг 3 нужно повторить. Состояние подключения показывает `php artisan nutgram:hook:info`.
+
+## Админка
+
+Адрес: http://localhost:8080/admin. Пароля нет: на почту приходит одноразовый код. Первого админа добавьте в базу сами, подставив свои имя и почту:
+
+```bash
+docker compose exec php php artisan tinker --execute 'App\Models\Admin::create(["name" => "Имя", "email" => "you@example.com"]);'
+```
+
+В разработке письма никуда не уходят, код виден в `storage/logs/laravel.log`.
 
 ## Проверки
 
