@@ -1,0 +1,46 @@
+# Rent Radar
+
+Telegram-бот, который следит за новыми объявлениями об аренде в Украине. Человек описывает, что ищет, а бот присылает в личный чат только подходящее.
+
+Проект в разработке.
+
+**Стек:** Laravel 13, PHP 8.4, MariaDB 11.4, Pest, Docker.
+
+## Запуск
+
+Нужен только Docker.
+
+```bash
+cp .env.example .env
+docker compose up -d --wait php mariadb
+docker compose exec php composer install
+docker compose exec php php artisan key:generate
+docker compose exec php php artisan migrate
+docker compose run --rm node npm ci
+docker compose run --rm node npm run build
+docker compose up -d
+```
+
+Приложение откроется на http://localhost:8080. Порты меняются в `.env`: `APP_PORT` и `FORWARD_DB_PORT`.
+
+## Проверки
+
+```bash
+docker compose exec php composer check
+```
+
+Команда по очереди запускает стиль кода (Pint), поиск ошибок типов (Larastan) и тесты (Pest). Тесты идут на отдельной базе MariaDB, выход в сеть в них закрыт. Исправить стиль: `composer format`.
+
+## Контейнеры
+
+| Контейнер | Зачем |
+|---|---|
+| `php` | Apache и приложение, лимиты как на shared-хостинге |
+| `scheduler` | раз в минуту запускает `schedule:run`, как cron на хостинге |
+| `mariadb` | рабочая база и база для тестов |
+| `node` | сборка фронтенда, запускается по команде |
+| `cloudflared` | временный публичный адрес для Telegram: `docker compose --profile tunnel up -d` |
+
+## Лицензия
+
+[MIT](LICENSE)
