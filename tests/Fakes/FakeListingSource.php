@@ -11,7 +11,8 @@ use Illuminate\Support\Carbon;
 
 /**
  * A site with the given listing ids, newest first. Feed params steer it:
- * "fail_at" throws before that position, as a site that stops answering.
+ * "fail_at" throws before that position, as a site that stops answering, with
+ * the text of "error"; "too_long_at" gives a listing the database cannot hold.
  */
 final class FakeListingSource implements ListingSource
 {
@@ -39,7 +40,7 @@ final class FakeListingSource implements ListingSource
     {
         foreach ($this->ids as $position => $id) {
             if ($position === ($params['fail_at'] ?? null)) {
-                throw new ConnectionException('cURL error 28: Operation timed out');
+                throw new ConnectionException($params['error'] ?? 'cURL error 28: Operation timed out');
             }
 
             if ($this->secondsEach > 0) {
@@ -48,7 +49,13 @@ final class FakeListingSource implements ListingSource
 
             $this->served++;
 
-            yield new RawListing(SourceName::DimRia, (string) $id, "https://example.test/{$id}", ['id' => $id]);
+            yield new RawListing(
+                SourceName::DimRia,
+                (string) $id,
+                "https://example.test/{$id}",
+                ['id' => $id],
+                address: $position === ($params['too_long_at'] ?? null) ? str_repeat('я', 300) : null,
+            );
         }
     }
 }

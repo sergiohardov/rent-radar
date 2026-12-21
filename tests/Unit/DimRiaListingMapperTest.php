@@ -106,3 +106,10 @@ it('leaves unknown what the card does not say', function () {
         ->and($listing->address)->toBeNull()
         ->and($listing->photoUrls)->toBe([]);
 });
+
+it('links by the id when the card has no address of its page', function () {
+    $card = dimriaCard('34999109');
+    unset($card['beautiful_url']);
+
+    expect((new DimRiaListingMapper)->map($card)->url)->toBe('https://dom.ria.com/uk/realty-34999109.html');
+});
