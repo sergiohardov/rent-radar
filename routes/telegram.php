@@ -4,8 +4,12 @@
 
 /** @var Nutgram $bot */
 
+use App\Telegram\RejectBlockedUsers;
 use App\Telegram\StartHandler;
 use SergiX44\Nutgram\Nutgram;
+
+// Every message goes through this first
+$bot->middleware(RejectBlockedUsers::class);
 
 $bot->onCommand('start', StartHandler::class);
 
