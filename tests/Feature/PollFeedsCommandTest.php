@@ -1,5 +1,6 @@
 <?php
 
+use App\Matching\SearchStatus;
 use App\Models\City;
 use App\Models\Feed;
 use App\Sources\DimRia\DimRiaSource;
@@ -10,11 +11,15 @@ use Illuminate\Support\Facades\Log;
 use Tests\Fakes\FakeListingSource;
 
 /**
+ * A feed in a city where someone searches.
+ *
  * @param  array<string, mixed>  $attributes
  */
 function cityFeed(string $city, array $attributes = []): Feed
 {
-    $feed = City::factory()->create(['name' => $city])->feeds()->create(['source' => SourceName::DimRia, 'params' => []]);
+    $city = City::factory()->create(['name' => $city]);
+    $city->searches()->create();
+    $feed = $city->feeds()->create(['source' => SourceName::DimRia, 'params' => []]);
     $feed->forceFill($attributes)->save();
 
     return $feed;
@@ -76,6 +81,28 @@ it('goes on with the other feeds when one fails', function () {
         ->and($working->refresh()->failures)->toBe(0);
 
     Log::shouldHaveReceived('error')->withArgs(fn (string $message) => str_starts_with($message, 'Poll Одеса, dimria: 0 read, 0 new, failed: ConnectionException'))->once();
+});
+
+it('does not read a city without active searches', function () {
+    $site = FakeListingSource::newestFrom(3);
+    app()->instance(DimRiaSource::class, $site);
+    cityFeed('Одеса')->city->searches()->update(['status' => SearchStatus::Paused]);
+    cityFeed('Київ')->city->searches()->delete();
+
+    $this->artisan('feeds:poll')
+        ->expectsOutputToContain('No feed is due.')
+        ->assertSuccessful();
+
+    expect($site->served)->toBe(0);
+});
+
+it('reads a city while at least one of its searches is active', function () {
+    app()->instance(DimRiaSource::class, FakeListingSource::newestFrom(3));
+    cityFeed('Одеса')->city->searches()->create(['status' => SearchStatus::Paused]);
+
+    $this->artisan('feeds:poll')
+        ->expectsOutputToContain('Одеса, dimria: 3 read')
+        ->assertSuccessful();
 });
 
 it('says when no feed is due', function () {

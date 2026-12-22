@@ -2,30 +2,34 @@
 
 namespace App\Models;
 
+use App\Matching\SearchStatus;
 use App\Money\Currency;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * What a person is looking for. An empty condition means no limit.
  *
+ * @property SearchStatus $status
  * @property Currency $price_currency
  * @property bool $not_last_floor
  * @property-read City $city a search always has a city: city_id is required
  */
 #[Fillable([
-    'city_id', 'price_max', 'price_currency', 'rooms_min', 'rooms_max',
+    'city_id', 'status', 'price_max', 'price_currency', 'rooms_min', 'rooms_max',
     'floor_min', 'floor_max', 'not_last_floor', 'area_min', 'area_max',
 ])]
 class Search extends Model
 {
     /**
-     * A new search gets the same default as the column, before it is saved too.
+     * A new search gets the same defaults as the columns, before it is saved too.
      *
      * @var array<string, mixed>
      */
-    protected $attributes = ['price_currency' => 'UAH'];
+    protected $attributes = ['status' => 'active', 'price_currency' => 'UAH'];
 
     /**
      * @return BelongsTo<City, $this>
@@ -36,11 +40,21 @@ class Search extends Model
     }
 
     /**
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function active(Builder $query): void
+    {
+        $query->where('status', SearchStatus::Active);
+    }
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array
     {
         return [
+            'status' => SearchStatus::class,
             'price_currency' => Currency::class,
             'not_last_floor' => 'boolean',
         ];
