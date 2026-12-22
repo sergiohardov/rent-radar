@@ -3,6 +3,7 @@
 namespace App\Listings;
 
 use App\Models\Feed;
+use App\Sources\FoundListing;
 use App\Sources\RawListing;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
@@ -53,18 +54,18 @@ final class PollFeed
         $outcome = PollOutcome::Complete;
 
         try {
-            foreach (app($feed->source->adapter())->fetch($feed->params) as $listing) {
+            foreach (app($feed->source->adapter())->fetch($feed->params) as $found) {
                 $read++;
-                $isNew = $this->save($listing, $feed);
+                $isNew = $this->saveIfNew($found, $feed);
                 $new += (int) $isNew;
 
                 if (count($top) < self::MARK_SIZE) {
-                    $top[] = $listing->externalId;
+                    $top[] = $found->externalId;
                 }
 
                 if ($afterMark !== null) {
                     $afterMark = $isNew ? 0 : $afterMark + 1;
-                } elseif (in_array($listing->externalId, $mark, true)) {
+                } elseif (in_array($found->externalId, $mark, true)) {
                     $afterMark = 0;
                 }
 
@@ -108,6 +109,22 @@ final class PollFeed
         $feed->save();
 
         return new PollResult($outcome, $read, $new);
+    }
+
+    /**
+     * A saved listing is known by its id, and the site is not asked for the rest.
+     *
+     * @return bool whether the listing is new
+     */
+    private function saveIfNew(FoundListing $found, Feed $feed): bool
+    {
+        if ($this->store->isSaved($feed->source, $found->externalId)) {
+            return false;
+        }
+
+        $listing = $found->read();
+
+        return $listing !== null && $this->save($listing, $feed);
     }
 
     /**

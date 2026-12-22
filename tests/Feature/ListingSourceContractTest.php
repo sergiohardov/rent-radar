@@ -1,6 +1,7 @@
 <?php
 
 use App\Sources\DimRia\DimRiaSource;
+use App\Sources\FoundListing;
 use App\Sources\ListingSource;
 use App\Sources\RawListing;
 use Illuminate\Support\Facades\Http;
@@ -27,7 +28,18 @@ it('sends nothing until the listings are read', function (string $class, array $
 it('returns listings with an id, a link and the site payload', function (string $class, array $params, string $fake) {
     $fake();
 
-    $listings = [...app($class)->fetch($params)];
+    $found = [...app($class)->fetch($params)];
+    expect($found)->each->toBeInstanceOf(FoundListing::class);
+
+    $listings = [];
+    foreach ($found as $one) {
+        $listing = $one->read();
+        if ($listing !== null) {
+            // the id from the list and the one that is saved are the same, or a saved listing would look new
+            expect($listing->externalId)->toBe($one->externalId);
+            $listings[] = $listing;
+        }
+    }
 
     expect($listings)->not->toBeEmpty()
         ->each->toBeInstanceOf(RawListing::class);

@@ -64,6 +64,8 @@ it('reads down to the mark and ten more, then moves the mark', function () {
     expect($result->outcome)->toBe(PollOutcome::Complete)
         ->and([$result->read, $result->new])->toBe([14, 3])
         ->and($site->served)->toBe(14)
+        // the saved ones are known by their ids, the site is asked only for the new ones
+        ->and($site->cards)->toBe(3)
         ->and($feed->refresh()->read_until_ids)->toBe(['103', '102', '101', '100', '99']);
 });
 
@@ -235,11 +237,13 @@ it('picks up a listing that was skipped as unfinished, once it is ready', functi
     $feed = feedOf(FakeListingSource::newestFrom(100));
     pollFeed($feed);
 
-    // 101 is not ready yet, so the site does not give it; eight more came after it
-    siteNow(new FakeListingSource([...range(109, 102), ...range(100, 1)]));
-    pollFeed($feed);
-
+    // the owner of 101 is still filling it in; eight more came after it
     siteNow(FakeListingSource::newestFrom(109));
+    $feed->update(['params' => ['unfinished' => [101]]]);
+    pollFeed($feed);
+    expect(Listing::where('external_id', '101')->exists())->toBeFalse();
+
+    $feed->update(['params' => []]);
     $result = pollFeed($feed);
 
     expect($result->new)->toBe(1)
