@@ -1,5 +1,6 @@
 <?php
 
+use App\Matching\SearchStatus;
 use App\Models\Search;
 use App\Money\Currency;
 
@@ -17,9 +18,10 @@ it('adds a sample search in Odesa', function () {
         ->and([$search->area_min, $search->area_max])->toBe([null, null]);
 });
 
-it('can run again without a second search', function () {
+it('can run again without a second search and does not resume a paused one', function () {
     $this->seed();
+    Search::sole()->update(['status' => SearchStatus::Paused]);
     $this->seed();
 
-    expect(Search::count())->toBe(1);
+    expect(Search::sole()->status)->toBe(SearchStatus::Paused);
 });

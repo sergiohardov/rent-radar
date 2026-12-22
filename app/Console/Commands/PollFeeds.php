@@ -15,10 +15,10 @@ use Illuminate\Support\Facades\Log;
 class PollFeeds extends Command
 {
     /**
-     * A hosting run lasts up to 60 seconds, and the request in progress may
-     * still take its 15-second timeout after the budget is spent.
+     * Cron starts a new run every 60 seconds, and in the same run the queue
+     * checks what this command has saved: routes/console.php splits the minute.
      */
-    private const BUDGET_SECONDS = 40;
+    private const BUDGET_SECONDS = 30;
 
     protected $signature = 'feeds:poll';
 

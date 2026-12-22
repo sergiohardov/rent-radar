@@ -1,0 +1,43 @@
+<?php
+
+namespace App\Models;
+
+use App\Matching\Condition;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Casts\AsEnumCollection;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Collection;
+
+/**
+ * A listing suits a search. There is one per pair, and none for a rejected listing.
+ *
+ * @property Collection<int, Condition> $unknown
+ */
+#[Fillable(['search_id', 'listing_id', 'unknown'])]
+class Decision extends Model
+{
+    /**
+     * @return BelongsTo<Search, $this>
+     */
+    public function search(): BelongsTo
+    {
+        return $this->belongsTo(Search::class);
+    }
+
+    /**
+     * @return BelongsTo<Listing, $this>
+     */
+    public function listing(): BelongsTo
+    {
+        return $this->belongsTo(Listing::class);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return ['unknown' => AsEnumCollection::of(Condition::class)];
+    }
+}

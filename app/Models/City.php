@@ -24,4 +24,12 @@ class City extends Model
     {
         return $this->hasMany(Feed::class);
     }
+
+    /**
+     * @return HasMany<Search, $this>
+     */
+    public function searches(): HasMany
+    {
+        return $this->hasMany(Search::class);
+    }
 }
