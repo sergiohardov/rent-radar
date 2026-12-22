@@ -2,6 +2,7 @@
 
 namespace App\Telegram;
 
+use App\Listings\RentalTerm;
 use App\Matching\Condition;
 use App\Models\Decision;
 use App\Models\Listing;
@@ -9,7 +10,8 @@ use App\Money\Currency;
 use App\Money\ExchangeRates;
 
 /**
- * The text of a card, Telegram HTML: what decides at a glance goes first, then what is unknown.
+ * The text of a card, Telegram HTML: what decides at a glance goes first,
+ * then what is unknown, then a warning about the term.
  */
 final class ListingCard
 {
@@ -21,6 +23,7 @@ final class ListingCard
 
     public function __construct(
         private readonly ExchangeRates $rates,
+        private readonly RentalTerm $term,
     ) {}
 
     public function text(Decision $decision): string
@@ -37,7 +40,14 @@ final class ListingCard
             ->reject(fn (Condition $condition) => $condition === Condition::Price && $listing->price === null)
             ->map(fn (Condition $condition) => '❓ '.__("card.unknown.{$condition->value}"));
 
-        return collect([implode("\n", $main), $unknown->implode("\n"), $listing->source->label()])
+        $term = $this->term->quote($listing->title, $listing->description);
+
+        return collect([
+            implode("\n", $main),
+            $unknown->implode("\n"),
+            $term !== null ? '⚠️ '.__('card.term', ['quote' => e($term)]) : null,
+            $listing->source->label(),
+        ])
             ->filter()
             ->implode("\n\n");
     }
