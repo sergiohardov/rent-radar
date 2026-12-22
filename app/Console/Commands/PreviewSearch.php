@@ -98,7 +98,7 @@ class PreviewSearch extends Command
     private function conditions(Search $search): string
     {
         $conditions = array_filter([
-            $search->price_max !== null ? "price up to {$this->money($search->price_max)} UAH" : null,
+            $search->price_max !== null ? "price up to {$this->money($search->price_max)} {$search->price_currency->value}" : null,
             $this->range('rooms', $search->rooms_min, $search->rooms_max),
             $this->range('floor', $search->floor_min, $search->floor_max),
             $search->not_last_floor ? 'not last floor' : null,

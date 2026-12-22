@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\City;
 use App\Models\Search;
+use App\Money\Currency;
 use Illuminate\Database\Seeder;
 
 /**
@@ -18,6 +19,7 @@ class SearchSeeder extends Seeder
 
         Search::updateOrCreate(['city_id' => $odesa->id], [
             'price_max' => 15000,
+            'price_currency' => Currency::Uah,
             'rooms_min' => 2,
             'rooms_max' => 2,
             'floor_max' => 10,
