@@ -51,8 +51,8 @@ it('polls the feeds whose time has come and leaves the rest', function () {
 });
 
 it('polls the most overdue first and leaves the rest for the next minute when time runs out', function () {
-    // one listing takes the whole 40-second budget
-    app()->instance(DimRiaSource::class, FakeListingSource::newestFrom(3, secondsEach: 45));
+    // one listing takes the whole 30-second budget
+    app()->instance(DimRiaSource::class, FakeListingSource::newestFrom(3, secondsEach: 31));
     $lately = cityFeed('Київ', ['next_poll_at' => now()->subMinute()]);
     $longAgo = cityFeed('Одеса', ['next_poll_at' => now()->subMinutes(10)]);
 
@@ -113,11 +113,13 @@ it('says when no feed is due', function () {
         ->assertSuccessful();
 });
 
-it('runs every minute, one run at a time', function () {
-    $event = collect(app(Schedule::class)->events())
-        ->first(fn (Event $event) => str_contains((string) $event->command, 'feeds:poll'));
+it('runs every minute and the queue right after it, one run of each at a time', function () {
+    $everyMinute = collect(app(Schedule::class)->events())
+        ->filter(fn (Event $event) => $event->expression === '* * * * *')
+        ->values();
 
-    expect($event)->not->toBeNull()
-        ->and($event->expression)->toBe('* * * * *')
-        ->and($event->withoutOverlapping)->toBeTrue();
+    expect($everyMinute)->toHaveCount(2)
+        ->and($everyMinute[0]->command)->toEndWith('feeds:poll')
+        ->and($everyMinute[1]->command)->toEndWith('queue:work --stop-when-empty --max-time=25')
+        ->and($everyMinute->every(fn (Event $event) => $event->withoutOverlapping && ! $event->runInBackground))->toBeTrue();
 });
