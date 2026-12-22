@@ -56,12 +56,15 @@ class Search extends Model
     }
 
     /**
+     * Searches worth looking for: not paused, and the owner can get a card.
+     *
      * @param  Builder<self>  $query
      */
     #[Scope]
     protected function active(Builder $query): void
     {
-        $query->where('status', SearchStatus::Active);
+        $query->where('status', SearchStatus::Active)
+            ->whereHas('user', fn (Builder $user) => $user->reachable());
     }
 
     /**

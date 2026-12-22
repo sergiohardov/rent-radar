@@ -26,6 +26,8 @@ class StartHandler
 
         if ($user !== null) {
             $user->update($profile);
+            // They write, so the bot is not blocked, even if the update about it was lost
+            $user->markBotUnblocked();
             $bot->sendMessage(__('bot.start_again', ['name' => $from->first_name]));
 
             return;
