@@ -1,0 +1,23 @@
+<?php
+
+use App\Models\Search;
+
+it('adds a sample search in Odesa', function () {
+    $this->seed();
+
+    $search = Search::sole();
+
+    expect($search->city->name)->toBe('Одеса')
+        ->and($search->price_max)->toBe(15000)
+        ->and([$search->rooms_min, $search->rooms_max])->toBe([2, 2])
+        ->and([$search->floor_min, $search->floor_max])->toBe([null, 10])
+        ->and($search->not_last_floor)->toBeFalse()
+        ->and([$search->area_min, $search->area_max])->toBe([null, null]);
+});
+
+it('can run again without a second search', function () {
+    $this->seed();
+    $this->seed();
+
+    expect(Search::count())->toBe(1);
+});
