@@ -4,7 +4,9 @@ use App\Models\City;
 use App\Models\Listing;
 use App\Models\Search;
 use App\Money\Currency;
+use App\Money\ExchangeRates;
 use App\Sources\SourceName;
+use Tests\Fakes\FakeExchangeRates;
 
 /**
  * A saved two-room flat for 12 000 hryvnias, with the given fields changed.
@@ -53,6 +55,16 @@ it('shows what suits the search and why the rest does not', function () {
         ->assertSuccessful();
 });
 
+it('compares a price in dollars once there is a rate', function () {
+    app()->instance(ExchangeRates::class, new FakeExchangeRates(usd: 45.0));
+    savedFlat($this->city, 'in-dollars', ['price' => 400, 'currency' => Currency::Usd]);
+
+    $this->artisan('searches:preview', ['search' => $this->search->id])
+        ->expectsOutputToContain('Suits: 0 of 1')
+        ->expectsOutputToContain('Rejected: 1 of 1')
+        ->assertSuccessful();
+});
+
 it('looks only at the city of the search', function () {
     savedFlat(City::factory()->create(), 'elsewhere');
 
@@ -80,6 +92,7 @@ it('describes every kind of limit', function (array $conditions, string $descrip
         ->assertSuccessful();
 })->with([
     'none' => [[], 'Одеса: no conditions'],
+    'budget in dollars' => [['price_max' => 400, 'price_currency' => Currency::Usd], 'Одеса: price up to 400 USD'],
     'from' => [['rooms_min' => 2], 'Одеса: rooms from 2'],
     'between' => [['area_min' => 40, 'area_max' => 60], 'Одеса: area 40-60'],
     'last floor' => [['not_last_floor' => true], 'Одеса: not last floor'],

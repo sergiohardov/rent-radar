@@ -6,6 +6,8 @@ use App\Matching\FilterResult;
 use App\Models\Listing;
 use App\Models\Search;
 use App\Money\Currency;
+use App\Money\ExchangeRates;
+use Tests\Fakes\FakeExchangeRates;
 
 /**
  * A two-room flat of 50 m² on the 5th floor of 9 for 12 000 hryvnias, with the given fields changed.
@@ -13,9 +15,9 @@ use App\Money\Currency;
  * @param  array<string, mixed>  $conditions
  * @param  array<string, mixed>  $fields
  */
-function checkFlat(array $conditions, array $fields = []): FilterResult
+function checkFlat(array $conditions, array $fields = [], ExchangeRates $rates = new FakeExchangeRates): FilterResult
 {
-    return (new FieldFilter)->check(new Search($conditions), new Listing($fields + [
+    return (new FieldFilter($rates))->check(new Search($conditions), new Listing($fields + [
         'price' => 12000,
         'currency' => Currency::Uah,
         'rooms' => 2,
@@ -74,13 +76,52 @@ it('passes an unknown value with a mark', function (array $conditions, array $fi
 })->with([
     'no price' => [['price_max' => 15000], ['price' => null], Condition::Price],
     'no currency' => [['price_max' => 15000], ['currency' => null], Condition::Price],
-    'price in dollars, not converted yet' => [['price_max' => 15000], ['price' => 900, 'currency' => Currency::Usd], Condition::Price],
     'no rooms' => [['rooms_min' => 2], ['rooms' => null], Condition::Rooms],
     'no floor' => [['floor_max' => 10], ['floor' => null], Condition::Floor],
     'no floor to compare with the last' => [['not_last_floor' => true], ['floor' => null], Condition::NotLastFloor],
     'no number of floors' => [['not_last_floor' => true], ['floors_total' => null], Condition::NotLastFloor],
     'no area' => [['area_min' => 40], ['area' => null], Condition::Area],
 ]);
+
+// One dollar is 45 hryvnias here, one euro is 50
+it('compares prices in different currencies', function (int $budget, Currency $budgetCurrency, int $price, Currency $currency, bool $passes) {
+    $result = checkFlat(
+        ['price_max' => $budget, 'price_currency' => $budgetCurrency],
+        ['price' => $price, 'currency' => $currency],
+    );
+
+    expect($result->passes())->toBe($passes)
+        ->and($result->unknown)->toBe([]);
+})->with([
+    'dollars within hryvnias' => [18000, Currency::Uah, 400, Currency::Usd, true],
+    'dollars above hryvnias' => [17999, Currency::Uah, 400, Currency::Usd, false],
+    'euros above hryvnias' => [15000, Currency::Uah, 301, Currency::Eur, false],
+    'hryvnias within dollars' => [400, Currency::Usd, 18000, Currency::Uah, true],
+    'hryvnias above dollars' => [400, Currency::Usd, 18001, Currency::Uah, false],
+    'euros above dollars' => [400, Currency::Usd, 361, Currency::Eur, false],
+]);
+
+it('needs no rate when the currencies are the same', function (int $price, bool $passes) {
+    $result = checkFlat(
+        ['price_max' => 400, 'price_currency' => Currency::Usd],
+        ['price' => $price, 'currency' => Currency::Usd],
+        new FakeExchangeRates(usd: null),
+    );
+
+    expect($result->passes())->toBe($passes)
+        ->and($result->unknown)->toBe([]);
+})->with(['within' => [400, true], 'above' => [401, false]]);
+
+it('passes a price with a mark when there is no rate to compare it', function () {
+    $result = checkFlat(
+        ['price_max' => 15000],
+        ['price' => 900, 'currency' => Currency::Usd],
+        new FakeExchangeRates(usd: null),
+    );
+
+    expect($result->passes())->toBeTrue()
+        ->and($result->unknown)->toBe([Condition::Price]);
+});
 
 it('gives every reason at once, and what is unknown too', function () {
     $result = checkFlat(
