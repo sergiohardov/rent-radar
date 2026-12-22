@@ -4,7 +4,9 @@ namespace App\Models;
 
 use App\Money\Currency;
 use App\Sources\SourceName;
+use Database\Factories\ListingFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -25,6 +27,9 @@ use Illuminate\Support\Carbon;
 ])]
 class Listing extends Model
 {
+    /** @use HasFactory<ListingFactory> */
+    use HasFactory;
+
     /**
      * @return BelongsTo<City, $this>
      */

@@ -1,0 +1,18 @@
+<?php
+
+return [
+    'price_unknown' => 'Ціна не вказана',
+    'euro_two_room' => 'Євродвушка',
+    'rooms' => ':count кімната|:count кімнати|:count кімнат',
+    'floor' => ':floor поверх',
+    'floor_of' => ':floor поверх з :total',
+    // The keys are the values of App\Matching\Condition
+    'unknown' => [
+        'price' => 'Ціна: не вдалося порівняти з бюджетом',
+        'rooms' => 'Кімнати: не вказано',
+        'floor' => 'Поверх: не вказано',
+        'not last floor' => 'Чи останній поверх: не вказано',
+        'area' => 'Площа: не вказано',
+    ],
+    'open' => 'Відкрити на :site',
+];

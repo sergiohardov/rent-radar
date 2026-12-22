@@ -1,0 +1,15 @@
+<?php
+
+namespace App\Telegram;
+
+use App\Models\Decision;
+
+interface CardSender
+{
+    /**
+     * Sends the listing to the owner of the search.
+     *
+     * @return int the id of the message in the person's chat
+     */
+    public function send(Decision $decision): int;
+}
