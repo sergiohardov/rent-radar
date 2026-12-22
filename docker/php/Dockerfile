@@ -1,8 +1,9 @@
 # PHP 8.4 with Apache: production runs LiteSpeed, which reads the same .htaccess files.
 FROM php:8.4-apache
 
+# rsync is for deploy/update.sh, which the tests run
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git unzip libicu-dev libzip-dev \
+    && apt-get install -y --no-install-recommends git unzip rsync libicu-dev libzip-dev \
     && docker-php-ext-install -j"$(nproc)" pdo_mysql intl zip bcmath \
     && rm -rf /var/lib/apt/lists/*
 

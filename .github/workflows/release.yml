@@ -1,0 +1,52 @@
+# A version tag: checks, a build without development packages, a GitHub release.
+# The hosting takes it from there, see deploy/update.sh
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+
+  release:
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: The tag must be on main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: "8.4"
+          extensions: pdo_mysql, intl, zip, bcmath
+          coverage: none
+          tools: composer:v2
+
+      - name: Install dependencies for production
+        run: composer install --no-dev --no-interaction --no-progress
+
+      - name: Pack
+        run: |
+          deploy/build.sh rent-radar.tar.gz
+          sha256sum rent-radar.tar.gz > rent-radar.tar.gz.sha256
+
+      # The release appears together with its files: gh publishes it after the upload
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release create "$GITHUB_REF_NAME" rent-radar.tar.gz rent-radar.tar.gz.sha256
+          --verify-tag --latest --generate-notes
