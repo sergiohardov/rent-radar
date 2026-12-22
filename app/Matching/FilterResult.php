@@ -10,10 +10,12 @@ final readonly class FilterResult
     /**
      * @param  list<Condition>  $failed  every reason to reject, not only the first
      * @param  list<Condition>  $unknown  the search asks, but the listing does not say
+     * @param  bool  $euroTwoRoom  two rooms are wanted, and this looks like a euro two-room flat
      */
     public function __construct(
         public array $failed,
         public array $unknown,
+        public bool $euroTwoRoom,
     ) {}
 
     /**

@@ -1,6 +1,8 @@
 <?php
 
 use App\Matching\Condition;
+use App\Matching\EuroTwoRoomChoice;
+use App\Matching\EuroTwoRoomDetector;
 use App\Matching\FieldFilter;
 use App\Matching\FilterResult;
 use App\Models\Listing;
@@ -17,7 +19,7 @@ use Tests\Fakes\FakeExchangeRates;
  */
 function checkFlat(array $conditions, array $fields = [], ExchangeRates $rates = new FakeExchangeRates): FilterResult
 {
-    return (new FieldFilter($rates))->check(new Search($conditions), new Listing($fields + [
+    return (new FieldFilter($rates, new EuroTwoRoomDetector))->check(new Search($conditions), new Listing($fields + [
         'price' => 12000,
         'currency' => Currency::Uah,
         'rooms' => 2,
@@ -122,6 +124,54 @@ it('passes a price with a mark when there is no rate to compare it', function ()
     expect($result->passes())->toBeTrue()
         ->and($result->unknown)->toBe([Condition::Price]);
 });
+
+it('lets a euro two-room flat listed as one room through with a mark', function (string $text) {
+    $result = checkFlat(['rooms_min' => 2, 'rooms_max' => 2], ['rooms' => 1, 'description' => $text]);
+
+    expect($result->passes())->toBeTrue()
+        ->and($result->euroTwoRoom)->toBeTrue();
+})->with(['named' => 'Здам євродвушку', 'by its layout' => 'Кухня-вітальня та окрема спальня']);
+
+it('marks a euro two-room flat listed as two rooms', function () {
+    $result = checkFlat(['rooms_min' => 2], ['description' => 'Здам євродвушку']);
+
+    expect($result->passes())->toBeTrue()
+        ->and($result->euroTwoRoom)->toBeTrue();
+});
+
+it('still checks everything else about a euro two-room flat', function () {
+    $result = checkFlat(['rooms_min' => 2, 'price_max' => 10000], ['rooms' => 1, 'description' => 'Здам євродвушку']);
+
+    expect($result->failed)->toBe([Condition::Price]);
+});
+
+it('rejects a euro two-room flat when the person does not want one', function (int $rooms, string $text, array $failed) {
+    $result = checkFlat(
+        ['rooms_min' => 2, 'rooms_max' => 2, 'euro_two_room' => EuroTwoRoomChoice::Reject],
+        ['rooms' => $rooms, 'description' => $text],
+    );
+
+    expect($result->failed)->toBe($failed);
+})->with([
+    'listed as one room, named' => [1, 'Здам євродвушку', [Condition::Rooms, Condition::EuroTwoRoom]],
+    'listed as one room, by its layout' => [1, 'Кухня-вітальня та окрема спальня', [Condition::Rooms]],
+    'listed as two rooms, named' => [2, 'Здам євродвушку', [Condition::EuroTwoRoom]],
+    // the layout may be read wrong: the flat is shown with a mark, not lost
+    'listed as two rooms, by its layout' => [2, 'Кухня-вітальня та окрема спальня', []],
+    'a plain two-room flat' => [2, 'Дві кімнати', []],
+]);
+
+it('says nothing about a euro two-room flat to those who do not look for two rooms', function (array $conditions, int $rooms, bool $passes) {
+    $result = checkFlat($conditions, ['rooms' => $rooms, 'description' => 'Кухня-вітальня та окрема спальня']);
+
+    expect($result->passes())->toBe($passes)
+        ->and($result->euroTwoRoom)->toBeFalse();
+})->with([
+    'one room' => [['rooms_max' => 1], 1, true],
+    'three rooms' => [['rooms_min' => 3], 1, false],
+    'any rooms' => [[], 1, true],
+    'three rooms listed' => [['rooms_min' => 2], 3, true],
+]);
 
 it('gives every reason at once, and what is unknown too', function () {
     $result = checkFlat(

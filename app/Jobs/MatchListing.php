@@ -40,7 +40,7 @@ class MatchListing implements ShouldQueue
             // The unique search + listing pair stops a second row
             Decision::firstOrCreate(
                 ['search_id' => $search->id, 'listing_id' => $this->listing->id],
-                ['unknown' => $result->unknown],
+                ['unknown' => $result->unknown, 'euro_two_room' => $result->euroTwoRoom],
             );
             $suits[] = $search->id;
         }

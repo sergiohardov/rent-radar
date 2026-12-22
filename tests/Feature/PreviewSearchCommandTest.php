@@ -1,5 +1,6 @@
 <?php
 
+use App\Matching\EuroTwoRoomChoice;
 use App\Models\City;
 use App\Models\Listing;
 use App\Models\Search;
@@ -40,15 +41,17 @@ it('shows what suits the search and why the rest does not', function () {
     savedFlat($this->city, 'suits');
     savedFlat($this->city, 'in-dollars', ['price' => 400, 'currency' => Currency::Usd]);
     savedFlat($this->city, 'too-much', ['price' => 20000, 'rooms' => 3]);
+    savedFlat($this->city, 'euro', ['rooms' => 1, 'floor' => null, 'description' => 'Здам євродвушку']);
 
     $this->artisan('searches:preview', ['search' => $this->search->id])
         ->expectsOutputToContain('Одеса: price up to 15 000 UAH, rooms 2, floor up to 10')
-        ->expectsOutputToContain('Suits: 2 of 3')
-        ->expectsTable(['Price', 'Rooms', 'Floor', 'Area', 'Unknown', 'Link'], [
-            ['400 USD', '2', '5/9', '50 m²', 'price', 'https://example.test/in-dollars'],
+        ->expectsOutputToContain('Suits: 3 of 4')
+        ->expectsTable(['Price', 'Rooms', 'Floor', 'Area', 'Notes', 'Link'], [
+            ['12 000 UAH', '1', '?/9', '50 m²', 'euro two-room, floor unknown', 'https://example.test/euro'],
+            ['400 USD', '2', '5/9', '50 m²', 'price unknown', 'https://example.test/in-dollars'],
             ['12 000 UAH', '2', '5/9', '50 m²', '', 'https://example.test/suits'],
         ])
-        ->expectsOutputToContain('Rejected: 1 of 3')
+        ->expectsOutputToContain('Rejected: 1 of 4')
         ->expectsTable(['Price', 'Rooms', 'Floor', 'Area', 'Rejected by', 'Link'], [
             ['20 000 UAH', '3', '5/9', '50 m²', 'price, rooms', 'https://example.test/too-much'],
         ])
@@ -95,6 +98,7 @@ it('describes every kind of limit', function (array $conditions, string $descrip
     'budget in dollars' => [['price_max' => 400, 'price_currency' => Currency::Usd], 'Одеса: price up to 400 USD'],
     'from' => [['rooms_min' => 2], 'Одеса: rooms from 2'],
     'between' => [['area_min' => 40, 'area_max' => 60], 'Одеса: area 40-60'],
+    'no euro two-room' => [['rooms_min' => 2, 'euro_two_room' => EuroTwoRoomChoice::Reject], 'Одеса: rooms from 2, no euro two-room'],
     'last floor' => [['not_last_floor' => true], 'Одеса: not last floor'],
 ]);
 
