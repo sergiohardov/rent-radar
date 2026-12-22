@@ -5,6 +5,7 @@
 /** @var Nutgram $bot */
 
 use App\Telegram\BotBlockHandler;
+use App\Telegram\MorePhotosHandler;
 use App\Telegram\RejectBlockedUsers;
 use App\Telegram\StartHandler;
 use SergiX44\Nutgram\Nutgram;
@@ -15,6 +16,9 @@ $bot->middleware(RejectBlockedUsers::class);
 // The only door to the bot. An invite link opens it with "/start <code>"
 $bot->onCommand('start', StartHandler::class);
 $bot->onCommand('start {code}', StartHandler::class);
+
+// The buttons under a card
+$bot->onCallbackQueryData('photos:{decisionId}', MorePhotosHandler::class);
 
 // Not a message, so there is nothing to answer, even to someone whose access is closed
 $bot->onMyChatMember(BotBlockHandler::class)->skipGlobalMiddlewares();

@@ -14,7 +14,7 @@ use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
 use SergiX44\Nutgram\Telegram\Types\Message\Message;
 
 /**
- * A card is one message: the main photo, the text under it and a button.
+ * A card is one message: the main photo, the text under it and buttons.
  *
  * There is one for the whole queue run (a singleton): it remembers when it last wrote to each chat.
  */
@@ -122,8 +122,12 @@ final class NutgramCardSender implements CardSender
     {
         $listing = $decision->listing;
 
-        return (new InlineKeyboardMarkup)->addRow(
-            new InlineKeyboardButton(__('card.open', ['site' => $listing->source->label()]), url: $listing->url),
-        );
+        $buttons = [new InlineKeyboardButton(__('card.open', ['site' => $listing->source->label()]), url: $listing->url)];
+        // An album cannot have buttons, so the card has one photo and the rest come on demand
+        if (count($listing->photo_urls) > 1) {
+            $buttons[] = new InlineKeyboardButton(__('card.more_photos'), callback_data: "photos:{$decision->id}");
+        }
+
+        return (new InlineKeyboardMarkup)->addRow(...$buttons);
     }
 }

@@ -62,8 +62,20 @@ it('sends the main photo with the text and a link to the owner of the search', f
             'caption' => app(ListingCard::class)->text($decision),
             'reply_markup' => json_encode(['inline_keyboard' => [[
                 ['text' => 'Відкрити на DIM.RIA', 'url' => $decision->listing->url],
+                ['text' => 'Більше фото', 'callback_data' => "photos:{$decision->id}"],
             ]]]),
         ], 0);
+});
+
+it('offers more photos only when there are more', function () {
+    $bot = telegramAnswers();
+    $decision = decisionFor(555, ['photo_urls' => ['https://cdn.riastatic.com/photos/1.jpg']]);
+
+    app(CardSender::class)->send($decision);
+
+    $bot->assertReply('sendPhoto', ['reply_markup' => json_encode(['inline_keyboard' => [[
+        ['text' => 'Відкрити на DIM.RIA', 'url' => $decision->listing->url],
+    ]]])], 0);
 });
 
 it('sends the text alone when there is no photo', function () {
