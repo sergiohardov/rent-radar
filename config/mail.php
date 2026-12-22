@@ -115,4 +115,18 @@ return [
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Return Address
+    |--------------------------------------------------------------------------
+    |
+    | A mail server sends its refusal here when it cannot deliver a letter.
+    | Without it refusals go to the "from" address, which nobody may read.
+    |
+    */
+
+    'return_path' => [
+        'address' => env('MAIL_RETURN_PATH') ?: null,
+    ],
+
 ];
