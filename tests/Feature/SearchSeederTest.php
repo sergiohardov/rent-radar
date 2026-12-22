@@ -2,14 +2,17 @@
 
 use App\Matching\SearchStatus;
 use App\Models\Search;
+use App\Models\User;
 use App\Money\Currency;
 
-it('adds a sample search in Odesa', function () {
+it('adds a sample search in Odesa for the first person in the bot', function () {
+    [$first] = User::factory(2)->create();
     $this->seed();
 
     $search = Search::sole();
 
-    expect($search->city->name)->toBe('Одеса')
+    expect($search->user->is($first))->toBeTrue()
+        ->and($search->city->name)->toBe('Одеса')
         ->and($search->price_max)->toBe(15000)
         ->and($search->price_currency)->toBe(Currency::Uah)
         ->and([$search->rooms_min, $search->rooms_max])->toBe([2, 2])
@@ -19,9 +22,16 @@ it('adds a sample search in Odesa', function () {
 });
 
 it('can run again without a second search and does not resume a paused one', function () {
+    User::factory()->create();
     $this->seed();
     Search::sole()->update(['status' => SearchStatus::Paused]);
     $this->seed();
 
     expect(Search::sole()->status)->toBe(SearchStatus::Paused);
+});
+
+it('adds no search while there is no one in the bot', function () {
+    $this->seed();
+
+    expect(Search::count())->toBe(0);
 });

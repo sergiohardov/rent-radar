@@ -34,7 +34,7 @@ function savedFlat(City $city, string $id, array $fields = []): Listing
 
 beforeEach(function () {
     $this->city = City::factory()->create(['name' => 'Одеса']);
-    $this->search = Search::create(['city_id' => $this->city->id, 'price_max' => 15000, 'rooms_min' => 2, 'rooms_max' => 2, 'floor_max' => 10]);
+    $this->search = Search::factory()->for($this->city)->create(['price_max' => 15000, 'rooms_min' => 2, 'rooms_max' => 2, 'floor_max' => 10]);
 });
 
 it('shows what suits the search and why the rest does not', function () {

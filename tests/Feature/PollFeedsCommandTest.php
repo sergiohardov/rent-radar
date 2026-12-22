@@ -3,6 +3,7 @@
 use App\Matching\SearchStatus;
 use App\Models\City;
 use App\Models\Feed;
+use App\Models\Search;
 use App\Sources\DimRia\DimRiaSource;
 use App\Sources\SourceName;
 use Illuminate\Console\Scheduling\Event;
@@ -18,7 +19,7 @@ use Tests\Fakes\FakeListingSource;
 function cityFeed(string $city, array $attributes = []): Feed
 {
     $city = City::factory()->create(['name' => $city]);
-    $city->searches()->create();
+    Search::factory()->for($city)->create();
     $feed = $city->feeds()->create(['source' => SourceName::DimRia, 'params' => []]);
     $feed->forceFill($attributes)->save();
 
@@ -98,7 +99,7 @@ it('does not read a city without active searches', function () {
 
 it('reads a city while at least one of its searches is active', function () {
     app()->instance(DimRiaSource::class, FakeListingSource::newestFrom(3));
-    cityFeed('Одеса')->city->searches()->create(['status' => SearchStatus::Paused]);
+    Search::factory()->for(cityFeed('Одеса')->city)->create(['status' => SearchStatus::Paused]);
 
     $this->artisan('feeds:poll')
         ->expectsOutputToContain('Одеса, dimria: 3 read')

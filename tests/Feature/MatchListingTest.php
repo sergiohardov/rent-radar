@@ -7,6 +7,7 @@ use App\Matching\SearchStatus;
 use App\Models\City;
 use App\Models\Decision;
 use App\Models\Listing;
+use App\Models\Search;
 use App\Money\Currency;
 use App\Sources\RawListing;
 use App\Sources\SourceName;
@@ -37,11 +38,11 @@ beforeEach(function () {
 });
 
 it('keeps a decision for every active search the listing suits', function () {
-    $suits = $this->city->searches()->create(['rooms_min' => 2]);
-    $suitsToo = $this->city->searches()->create(['price_max' => 15000]);
-    $this->city->searches()->create(['rooms_min' => 3]);
-    $this->city->searches()->create(['status' => SearchStatus::Paused]);
-    City::factory()->create()->searches()->create();
+    $suits = Search::factory()->for($this->city)->create(['rooms_min' => 2]);
+    $suitsToo = Search::factory()->for($this->city)->create(['price_max' => 15000]);
+    Search::factory()->for($this->city)->create(['rooms_min' => 3]);
+    Search::factory()->for($this->city)->create(['status' => SearchStatus::Paused]);
+    Search::factory()->create();
 
     // the test queue runs a job at once
     readFlat($this->city);
@@ -52,7 +53,7 @@ it('keeps a decision for every active search the listing suits', function () {
 });
 
 it('remembers what is unknown about the listing', function () {
-    $this->city->searches()->create(['floor_max' => 10, 'area_min' => 40, 'rooms_min' => 2]);
+    Search::factory()->for($this->city)->create(['floor_max' => 10, 'area_min' => 40, 'rooms_min' => 2]);
 
     readFlat($this->city, floor: null);
 
@@ -60,7 +61,7 @@ it('remembers what is unknown about the listing', function () {
 });
 
 it('remembers that the flat is a euro two-room one', function () {
-    $this->city->searches()->create(['rooms_min' => 2]);
+    Search::factory()->for($this->city)->create(['rooms_min' => 2]);
 
     readFlat($this->city, 'euro', rooms: 1, description: 'Здам євродвушку');
     readFlat($this->city, 'plain');
@@ -69,7 +70,7 @@ it('remembers that the flat is a euro two-room one', function () {
 });
 
 it('does not repeat decisions when the job runs again', function () {
-    $this->city->searches()->create();
+    Search::factory()->for($this->city)->create();
     readFlat($this->city);
 
     MatchListing::dispatch(Listing::sole());

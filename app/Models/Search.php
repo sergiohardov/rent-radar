@@ -5,9 +5,11 @@ namespace App\Models;
 use App\Matching\EuroTwoRoomChoice;
 use App\Matching\SearchStatus;
 use App\Money\Currency;
+use Database\Factories\SearchFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -18,20 +20,32 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property Currency $price_currency
  * @property EuroTwoRoomChoice $euro_two_room
  * @property bool $not_last_floor
+ * @property-read User $user whose search it is: user_id is required
  * @property-read City $city a search always has a city: city_id is required
  */
 #[Fillable([
-    'city_id', 'status', 'price_max', 'price_currency', 'rooms_min', 'rooms_max',
+    'user_id', 'city_id', 'status', 'price_max', 'price_currency', 'rooms_min', 'rooms_max',
     'euro_two_room', 'floor_min', 'floor_max', 'not_last_floor', 'area_min', 'area_max',
 ])]
 class Search extends Model
 {
+    /** @use HasFactory<SearchFactory> */
+    use HasFactory;
+
     /**
      * A new search gets the same defaults as the columns, before it is saved too.
      *
      * @var array<string, mixed>
      */
     protected $attributes = ['status' => 'active', 'price_currency' => 'UAH', 'euro_two_room' => 'flag'];
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
 
     /**
      * @return BelongsTo<City, $this>
