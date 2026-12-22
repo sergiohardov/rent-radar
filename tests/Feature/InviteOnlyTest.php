@@ -3,12 +3,15 @@
 use App\Filament\Resources\Invites\ListInvites;
 use App\Models\Admin;
 use App\Models\Invite;
+use App\Models\Listing;
 use App\Models\User;
+use App\Money\ExchangeRates;
 use Livewire\Livewire;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Testing\FakeNutgram;
+use Tests\Fakes\FakeExchangeRates;
 
-function start(int $telegramId, ?string $code = null): FakeNutgram
+function start(int $telegramId, ?string $code = null, int $messages = 1): FakeNutgram
 {
     return app(Nutgram::class)
         ->hearMessage([
@@ -16,7 +19,7 @@ function start(int $telegramId, ?string $code = null): FakeNutgram
             'from' => ['id' => $telegramId, 'first_name' => 'Олена'],
         ])
         ->reply()
-        ->assertCalled('sendMessage');
+        ->assertCalled('sendMessage', $messages);
 }
 
 it('lets a new person in with an invite and remembers which one', function () {
@@ -28,9 +31,33 @@ it('lets a new person in with an invite and remembers which one', function () {
 });
 
 it('does not let in without an invite and keeps no data', function () {
-    start(1)->assertReplyText(__('bot.closed'));
+    start(1, messages: 2)->assertReplyText(__('bot.closed'));
 
     expect(User::count())->toBe(0);
+});
+
+it('shows a person without an invite what a card looks like', function () {
+    app()->instance(ExchangeRates::class, new FakeExchangeRates(usd: 45.0));
+
+    start(1, messages: 2)->assertReply('sendMessage', [
+        'parse_mode' => 'HTML',
+        'text' => <<<'TEXT'
+            Ось приклад картки. Квартира вигадана:
+
+            💵 <b>350 $</b> (≈ 15 800 грн)
+            🏠 2 кімнати · 7 поверх з 16
+            📍 вул. Генуезька · Аркадія
+
+            ❓ Площа: не вказано
+
+            ⚠️ Зверніть увагу на строк: «Здається до 15 травня»
+
+            DIM.RIA
+            TEXT,
+    ], 1);
+
+    // the flat is invented and stays out of the base
+    expect(Listing::count())->toBe(0);
 });
 
 it('does not let in with an invite that no longer works', function (Closure $makeCode) {
