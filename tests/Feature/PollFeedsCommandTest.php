@@ -3,11 +3,13 @@
 use App\Matching\SearchStatus;
 use App\Models\City;
 use App\Models\Feed;
+use App\Models\Search;
 use App\Sources\DimRia\DimRiaSource;
 use App\Sources\SourceName;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Queue;
 use Tests\Fakes\FakeListingSource;
 
 /**
@@ -18,7 +20,7 @@ use Tests\Fakes\FakeListingSource;
 function cityFeed(string $city, array $attributes = []): Feed
 {
     $city = City::factory()->create(['name' => $city]);
-    $city->searches()->create();
+    Search::factory()->for($city)->create();
     $feed = $city->feeds()->create(['source' => SourceName::DimRia, 'params' => []]);
     $feed->forceFill($attributes)->save();
 
@@ -27,6 +29,8 @@ function cityFeed(string $city, array $attributes = []): Feed
 
 beforeEach(function () {
     $this->freezeSecond();
+    // The poll ends where the queue starts: matching and cards have their own tests
+    Queue::fake();
 });
 
 it('polls the feeds whose time has come and leaves the rest', function () {
@@ -98,7 +102,7 @@ it('does not read a city without active searches', function () {
 
 it('reads a city while at least one of its searches is active', function () {
     app()->instance(DimRiaSource::class, FakeListingSource::newestFrom(3));
-    cityFeed('Одеса')->city->searches()->create(['status' => SearchStatus::Paused]);
+    Search::factory()->for(cityFeed('Одеса')->city)->create(['status' => SearchStatus::Paused]);
 
     $this->artisan('feeds:poll')
         ->expectsOutputToContain('Одеса, dimria: 3 read')

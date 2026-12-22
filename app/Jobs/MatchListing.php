@@ -3,16 +3,18 @@
 namespace App\Jobs;
 
 use App\Matching\FieldFilter;
+use App\Matching\FilterResult;
 use App\Models\Decision;
 use App\Models\Listing;
 use App\Models\Search;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
  * Checks one new listing against every active search of its city and keeps the
- * ones it suits. Safe to run again: a decision already made is left as it is.
+ * ones it suits, each with a card to send. Safe to run again: a decision already made is left as it is.
  */
 class MatchListing implements ShouldQueue
 {
@@ -37,16 +39,30 @@ class MatchListing implements ShouldQueue
                 continue;
             }
 
-            // The unique search + listing pair stops a second row
-            Decision::firstOrCreate(
-                ['search_id' => $search->id, 'listing_id' => $this->listing->id],
-                ['unknown' => $result->unknown, 'euro_two_room' => $result->euroTwoRoom],
-            );
+            $this->keep($search, $result);
             $suits[] = $search->id;
         }
 
         if ($suits !== []) {
             Log::info("Listing {$this->listing->url} suits searches: ".implode(', ', $suits));
         }
+    }
+
+    /**
+     * The decision and its card are saved together, as the listing and its check are.
+     */
+    private function keep(Search $search, FilterResult $result): void
+    {
+        DB::transaction(function () use ($search, $result) {
+            // The unique search + listing pair stops a second row
+            $decision = Decision::createOrFirst(
+                ['search_id' => $search->id, 'listing_id' => $this->listing->id],
+                ['unknown' => $result->unknown, 'euro_two_room' => $result->euroTwoRoom],
+            );
+
+            if ($decision->wasRecentlyCreated) {
+                SendCard::dispatch($decision);
+            }
+        });
     }
 }

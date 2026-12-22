@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use App\Money\ExchangeRates;
 use App\Money\NbuExchangeRates;
+use App\Telegram\CardSender;
+use App\Telegram\NutgramCardSender;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -14,6 +16,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(ExchangeRates::class, NbuExchangeRates::class);
+        $this->app->bind(CardSender::class, NutgramCardSender::class);
     }
 
     /**

@@ -7,12 +7,15 @@ use App\Matching\SearchStatus;
 use App\Models\City;
 use App\Models\Decision;
 use App\Models\Listing;
+use App\Models\Search;
 use App\Money\Currency;
 use App\Sources\RawListing;
 use App\Sources\SourceName;
+use App\Telegram\CardSender;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use Tests\Fakes\FakeCardSender;
 
 /**
  * Reads a two-room flat for 12 000 hryvnias from a site, as a poll does.
@@ -33,15 +36,16 @@ function readFlat(City $city, string $id = '1', ?int $floor = 5, int $rooms = 2,
 }
 
 beforeEach(function () {
+    app()->instance(CardSender::class, $this->sender = new FakeCardSender);
     $this->city = City::factory()->create();
 });
 
 it('keeps a decision for every active search the listing suits', function () {
-    $suits = $this->city->searches()->create(['rooms_min' => 2]);
-    $suitsToo = $this->city->searches()->create(['price_max' => 15000]);
-    $this->city->searches()->create(['rooms_min' => 3]);
-    $this->city->searches()->create(['status' => SearchStatus::Paused]);
-    City::factory()->create()->searches()->create();
+    $suits = Search::factory()->for($this->city)->create(['rooms_min' => 2]);
+    $suitsToo = Search::factory()->for($this->city)->create(['price_max' => 15000]);
+    Search::factory()->for($this->city)->create(['rooms_min' => 3]);
+    Search::factory()->for($this->city)->create(['status' => SearchStatus::Paused]);
+    Search::factory()->create();
 
     // the test queue runs a job at once
     readFlat($this->city);
@@ -51,8 +55,17 @@ it('keeps a decision for every active search the listing suits', function () {
         ->and(Decision::first()->unknown->all())->toBe([]);
 });
 
+it('sends a card for every decision', function () {
+    Search::factory(2)->for($this->city)->create();
+
+    readFlat($this->city);
+
+    expect($this->sender->sent)->toBe(Decision::pluck('id')->all())
+        ->and($this->sender->sent)->toHaveCount(2);
+});
+
 it('remembers what is unknown about the listing', function () {
-    $this->city->searches()->create(['floor_max' => 10, 'area_min' => 40, 'rooms_min' => 2]);
+    Search::factory()->for($this->city)->create(['floor_max' => 10, 'area_min' => 40, 'rooms_min' => 2]);
 
     readFlat($this->city, floor: null);
 
@@ -60,7 +73,7 @@ it('remembers what is unknown about the listing', function () {
 });
 
 it('remembers that the flat is a euro two-room one', function () {
-    $this->city->searches()->create(['rooms_min' => 2]);
+    Search::factory()->for($this->city)->create(['rooms_min' => 2]);
 
     readFlat($this->city, 'euro', rooms: 1, description: 'Здам євродвушку');
     readFlat($this->city, 'plain');
@@ -68,13 +81,14 @@ it('remembers that the flat is a euro two-room one', function () {
     expect(Decision::pluck('euro_two_room')->all())->toBe([true, false]);
 });
 
-it('does not repeat decisions when the job runs again', function () {
-    $this->city->searches()->create();
+it('does not repeat decisions and cards when the job runs again', function () {
+    Search::factory()->for($this->city)->create();
     readFlat($this->city);
 
     MatchListing::dispatch(Listing::sole());
 
-    expect(Decision::count())->toBe(1);
+    expect(Decision::count())->toBe(1)
+        ->and($this->sender->sent)->toHaveCount(1);
 });
 
 it('queues one job per new listing and none for a listing read again', function () {
