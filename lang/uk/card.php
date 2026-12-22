@@ -19,4 +19,10 @@ return [
     'more_photos' => 'Більше фото',
     'photos_gone' => 'Цих фото вже немає',
     'photos_failed' => 'Не вдалося завантажити фото. Їх видно в оголошенні на :site.',
+    // An invented flat for people without an invite
+    'sample' => [
+        'intro' => 'Ось приклад картки. Квартира вигадана:',
+        'address' => 'вул. Генуезька · Аркадія',
+        'description' => 'Здається до 15 травня',
+    ],
 ];

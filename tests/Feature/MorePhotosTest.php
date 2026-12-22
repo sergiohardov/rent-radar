@@ -6,6 +6,7 @@ use App\Models\Search;
 use App\Models\User;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Support\Facades\Exceptions;
+use SergiX44\Nutgram\Configuration;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Exceptions\TelegramException;
 use SergiX44\Nutgram\Telegram\Properties\UpdateType;
@@ -74,7 +75,7 @@ it('says so when Telegram cannot take the photos', function () {
     $bot = Nutgram::fake(responses: [
         new Response(body: json_encode(['ok' => true, 'result' => true])),
         new Response(400, body: json_encode(['ok' => false, 'error_code' => 400, 'description' => 'Bad Request: failed to get HTTP URL content'])),
-    ]);
+    ], config: new Configuration(container: app()));
     require base_path('routes/telegram.php');
 
     askForPhotos(555, cardWithPhotos(5)->id, $bot)

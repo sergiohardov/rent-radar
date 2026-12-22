@@ -5,9 +5,14 @@ namespace App\Telegram;
 use App\Models\Invite;
 use App\Models\User;
 use SergiX44\Nutgram\Nutgram;
+use SergiX44\Nutgram\Telegram\Properties\ParseMode;
 
 class StartHandler
 {
+    public function __construct(
+        private readonly SampleCard $sample,
+    ) {}
+
     public function __invoke(Nutgram $bot, ?string $code = null): void
     {
         $from = $bot->user();
@@ -35,6 +40,7 @@ class StartHandler
 
         if ($code === null) {
             $bot->sendMessage(__('bot.closed'));
+            $bot->sendMessage($this->sample->text(), parse_mode: ParseMode::HTML);
 
             return;
         }
