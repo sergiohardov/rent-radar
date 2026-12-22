@@ -16,7 +16,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(ExchangeRates::class, NbuExchangeRates::class);
-        $this->app->bind(CardSender::class, NutgramCardSender::class);
+        $this->app->singleton(CardSender::class, NutgramCardSender::class);
     }
 
     /**

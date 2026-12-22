@@ -3,6 +3,8 @@
 namespace App\Telegram;
 
 use App\Models\Decision;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Sleep;
 use RuntimeException;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Exceptions\TelegramException;
@@ -13,13 +15,24 @@ use SergiX44\Nutgram\Telegram\Types\Message\Message;
 
 /**
  * A card is one message: the main photo, the text under it and a button.
+ *
+ * There is one for the whole queue run (a singleton): it remembers when it last wrote to each chat.
  */
 final class NutgramCardSender implements CardSender
 {
-    private const BAD_REQUEST = 400;
-
     /** Telegram answers only after it has downloaded the photo */
     private const TIMEOUT_SECONDS = 15;
+
+    /** Telegram allows about one message a second in one chat */
+    private const PAUSE_MS = 1000;
+
+    /** By Kyiv, from this hour to that one cards come without a sound */
+    private const NIGHT_FROM = 23;
+
+    private const NIGHT_TO = 8;
+
+    /** @var array<int, Carbon> by chat */
+    private array $lastSentAt = [];
 
     public function __construct(
         private readonly Nutgram $bot,
@@ -28,14 +41,30 @@ final class NutgramCardSender implements CardSender
 
     public function send(Decision $decision): int
     {
-        $message = $this->photo($decision) ?? $this->bot->sendMessage(
-            text: $this->card->text($decision),
-            chat_id: $decision->search->user->telegram_id,
-            parse_mode: ParseMode::HTML,
-            reply_markup: $this->buttons($decision),
-        );
+        $this->pause($decision->search->user->telegram_id);
+
+        try {
+            $message = $this->photo($decision) ?? $this->text($decision);
+        } catch (TelegramException $e) {
+            throw match ($e->getCode()) {
+                403 => new BotBlocked($e->getMessage(), previous: $e),
+                429 => new TooManyMessages((int) $e->getParameter('retry_after', 30)),
+                default => $e,
+            };
+        }
 
         return $message->message_id ?? throw new RuntimeException('Telegram did not return the sent message');
+    }
+
+    private function pause(int $chatId): void
+    {
+        $last = $this->lastSentAt[$chatId] ?? null;
+        $left = $last === null ? 0 : self::PAUSE_MS - (int) $last->diffInMilliseconds(now());
+        if ($left > 0) {
+            Sleep::for($left)->milliseconds();
+        }
+
+        $this->lastSentAt[$chatId] = now();
     }
 
     /**
@@ -56,11 +85,12 @@ final class NutgramCardSender implements CardSender
                 chat_id: $decision->search->user->telegram_id,
                 caption: $this->card->text($decision),
                 parse_mode: ParseMode::HTML,
+                disable_notification: $this->isNight(),
                 reply_markup: $this->buttons($decision),
                 clientOpt: ['timeout' => self::TIMEOUT_SECONDS],
             );
         } catch (TelegramException $e) {
-            if ($e->getCode() !== self::BAD_REQUEST) {
+            if ($e->getCode() !== 400) {
                 throw $e;
             }
 
@@ -68,6 +98,24 @@ final class NutgramCardSender implements CardSender
 
             return null;
         }
+    }
+
+    private function text(Decision $decision): ?Message
+    {
+        return $this->bot->sendMessage(
+            text: $this->card->text($decision),
+            chat_id: $decision->search->user->telegram_id,
+            parse_mode: ParseMode::HTML,
+            disable_notification: $this->isNight(),
+            reply_markup: $this->buttons($decision),
+        );
+    }
+
+    private function isNight(): bool
+    {
+        $hour = now('Europe/Kyiv')->hour;
+
+        return $hour >= self::NIGHT_FROM || $hour < self::NIGHT_TO;
     }
 
     private function buttons(Decision $decision): InlineKeyboardMarkup

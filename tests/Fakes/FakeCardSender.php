@@ -4,26 +4,28 @@ namespace Tests\Fakes;
 
 use App\Models\Decision;
 use App\Telegram\CardSender;
-use RuntimeException;
+use Throwable;
 
 /**
- * Remembers the cards instead of sending them. It may fail the given number of times first.
+ * Remembers the cards instead of sending them. The given failures come first, one per card.
  */
 final class FakeCardSender implements CardSender
 {
     /** @var list<int> ids of the decisions */
     public array $sent = [];
 
-    public function __construct(
-        private int $failures = 0,
-    ) {}
+    /** @var list<Throwable> */
+    private array $failures;
+
+    public function __construct(Throwable ...$failures)
+    {
+        $this->failures = array_values($failures);
+    }
 
     public function send(Decision $decision): int
     {
-        if ($this->failures > 0) {
-            $this->failures--;
-
-            throw new RuntimeException('Telegram is down');
+        if ($this->failures !== []) {
+            throw array_shift($this->failures);
         }
 
         $this->sent[] = $decision->id;
