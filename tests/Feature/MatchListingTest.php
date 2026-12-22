@@ -11,9 +11,11 @@ use App\Models\Search;
 use App\Money\Currency;
 use App\Sources\RawListing;
 use App\Sources\SourceName;
+use App\Telegram\CardSender;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use Tests\Fakes\FakeCardSender;
 
 /**
  * Reads a two-room flat for 12 000 hryvnias from a site, as a poll does.
@@ -34,6 +36,7 @@ function readFlat(City $city, string $id = '1', ?int $floor = 5, int $rooms = 2,
 }
 
 beforeEach(function () {
+    app()->instance(CardSender::class, $this->sender = new FakeCardSender);
     $this->city = City::factory()->create();
 });
 
@@ -50,6 +53,15 @@ it('keeps a decision for every active search the listing suits', function () {
     expect(Decision::pluck('search_id')->all())->toBe([$suits->id, $suitsToo->id])
         ->and(Decision::first()->listing->is(Listing::sole()))->toBeTrue()
         ->and(Decision::first()->unknown->all())->toBe([]);
+});
+
+it('sends a card for every decision', function () {
+    Search::factory(2)->for($this->city)->create();
+
+    readFlat($this->city);
+
+    expect($this->sender->sent)->toBe(Decision::pluck('id')->all())
+        ->and($this->sender->sent)->toHaveCount(2);
 });
 
 it('remembers what is unknown about the listing', function () {
@@ -69,13 +81,14 @@ it('remembers that the flat is a euro two-room one', function () {
     expect(Decision::pluck('euro_two_room')->all())->toBe([true, false]);
 });
 
-it('does not repeat decisions when the job runs again', function () {
+it('does not repeat decisions and cards when the job runs again', function () {
     Search::factory()->for($this->city)->create();
     readFlat($this->city);
 
     MatchListing::dispatch(Listing::sole());
 
-    expect(Decision::count())->toBe(1);
+    expect(Decision::count())->toBe(1)
+        ->and($this->sender->sent)->toHaveCount(1);
 });
 
 it('queues one job per new listing and none for a listing read again', function () {

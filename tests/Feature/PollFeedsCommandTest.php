@@ -9,6 +9,7 @@ use App\Sources\SourceName;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Queue;
 use Tests\Fakes\FakeListingSource;
 
 /**
@@ -28,6 +29,8 @@ function cityFeed(string $city, array $attributes = []): Feed
 
 beforeEach(function () {
     $this->freezeSecond();
+    // The poll ends where the queue starts: matching and cards have their own tests
+    Queue::fake();
 });
 
 it('polls the feeds whose time has come and leaves the rest', function () {
