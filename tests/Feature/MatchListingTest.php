@@ -1,0 +1,91 @@
+<?php
+
+use App\Jobs\MatchListing;
+use App\Listings\StoreListing;
+use App\Matching\Condition;
+use App\Matching\SearchStatus;
+use App\Models\City;
+use App\Models\Decision;
+use App\Models\Listing;
+use App\Money\Currency;
+use App\Sources\RawListing;
+use App\Sources\SourceName;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
+
+/**
+ * Reads a two-room flat for 12 000 hryvnias from a site, as a poll does.
+ */
+function readFlat(City $city, string $id = '1', ?int $floor = 5): bool
+{
+    return app(StoreListing::class)->store(new RawListing(
+        source: SourceName::DimRia,
+        externalId: $id,
+        url: "https://example.test/{$id}",
+        raw: [],
+        price: 12000,
+        currency: Currency::Uah,
+        rooms: 2,
+        floor: $floor,
+    ), $city);
+}
+
+beforeEach(function () {
+    $this->city = City::factory()->create();
+});
+
+it('keeps a decision for every active search the listing suits', function () {
+    $suits = $this->city->searches()->create(['rooms_min' => 2]);
+    $suitsToo = $this->city->searches()->create(['price_max' => 15000]);
+    $this->city->searches()->create(['rooms_min' => 3]);
+    $this->city->searches()->create(['status' => SearchStatus::Paused]);
+    City::factory()->create()->searches()->create();
+
+    // the test queue runs a job at once
+    readFlat($this->city);
+
+    expect(Decision::pluck('search_id')->all())->toBe([$suits->id, $suitsToo->id])
+        ->and(Decision::first()->listing->is(Listing::sole()))->toBeTrue()
+        ->and(Decision::first()->unknown->all())->toBe([]);
+});
+
+it('remembers what is unknown about the listing', function () {
+    $this->city->searches()->create(['floor_max' => 10, 'area_min' => 40, 'rooms_min' => 2]);
+
+    readFlat($this->city, floor: null);
+
+    expect(Decision::sole()->unknown->all())->toBe([Condition::Floor, Condition::Area]);
+});
+
+it('does not repeat decisions when the job runs again', function () {
+    $this->city->searches()->create();
+    readFlat($this->city);
+
+    MatchListing::dispatch(Listing::sole());
+
+    expect(Decision::count())->toBe(1);
+});
+
+it('queues one job per new listing and none for a listing read again', function () {
+    Queue::fake();
+
+    readFlat($this->city, '1');
+    readFlat($this->city, '2');
+    readFlat($this->city, '1');
+
+    Queue::assertPushed(MatchListing::class, 2);
+});
+
+it('saves the listing and its job in one transaction', function () {
+    config(['queue.default' => 'database']);
+    readFlat($this->city, 'with a job');
+    expect(DB::table('jobs')->count())->toBe(1);
+
+    // the job cannot be saved, so the listing must not be either: the next poll takes it as new
+    config(['queue.connections.broken' => ['table' => 'no_such_table'] + config('queue.connections.database')]);
+    config(['queue.default' => 'broken']);
+
+    expect(fn () => readFlat($this->city, 'without a job'))->toThrow(QueryException::class)
+        ->and(Listing::pluck('external_id')->all())->toBe(['with a job']);
+});
