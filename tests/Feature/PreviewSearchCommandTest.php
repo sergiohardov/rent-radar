@@ -1,0 +1,92 @@
+<?php
+
+use App\Models\City;
+use App\Models\Listing;
+use App\Models\Search;
+use App\Money\Currency;
+use App\Sources\SourceName;
+
+/**
+ * A saved two-room flat for 12 000 hryvnias, with the given fields changed.
+ *
+ * @param  array<string, mixed>  $fields
+ */
+function savedFlat(City $city, string $id, array $fields = []): Listing
+{
+    return Listing::create($fields + [
+        'source' => SourceName::DimRia,
+        'external_id' => $id,
+        'city_id' => $city->id,
+        'url' => "https://example.test/{$id}",
+        'price' => 12000,
+        'currency' => Currency::Uah,
+        'rooms' => 2,
+        'floor' => 5,
+        'floors_total' => 9,
+        'area' => 50,
+        'photo_urls' => [],
+        'raw' => [],
+    ]);
+}
+
+beforeEach(function () {
+    $this->city = City::factory()->create(['name' => 'Одеса']);
+    $this->search = Search::create(['city_id' => $this->city->id, 'price_max' => 15000, 'rooms_min' => 2, 'rooms_max' => 2, 'floor_max' => 10]);
+});
+
+it('shows what suits the search and why the rest does not', function () {
+    savedFlat($this->city, 'suits');
+    savedFlat($this->city, 'in-dollars', ['price' => 400, 'currency' => Currency::Usd]);
+    savedFlat($this->city, 'too-much', ['price' => 20000, 'rooms' => 3]);
+
+    $this->artisan('searches:preview', ['search' => $this->search->id])
+        ->expectsOutputToContain('Одеса: price up to 15 000 UAH, rooms 2, floor up to 10')
+        ->expectsOutputToContain('Suits: 2 of 3')
+        ->expectsTable(['Price', 'Rooms', 'Floor', 'Area', 'Unknown', 'Link'], [
+            ['400 USD', '2', '5/9', '50 m²', 'price', 'https://example.test/in-dollars'],
+            ['12 000 UAH', '2', '5/9', '50 m²', '', 'https://example.test/suits'],
+        ])
+        ->expectsOutputToContain('Rejected: 1 of 3')
+        ->expectsTable(['Price', 'Rooms', 'Floor', 'Area', 'Rejected by', 'Link'], [
+            ['20 000 UAH', '3', '5/9', '50 m²', 'price, rooms', 'https://example.test/too-much'],
+        ])
+        ->assertSuccessful();
+});
+
+it('looks only at the city of the search', function () {
+    savedFlat(City::factory()->create(), 'elsewhere');
+
+    $this->artisan('searches:preview', ['search' => $this->search->id])
+        ->expectsOutputToContain('No saved listings in this city yet.')
+        ->assertSuccessful();
+});
+
+it('checks the newest listings up to the limit', function () {
+    savedFlat($this->city, 'older');
+    savedFlat($this->city, 'newer');
+
+    $this->artisan('searches:preview', ['search' => $this->search->id, '--limit' => 1])
+        ->expectsOutputToContain('Suits: 1 of 1')
+        ->expectsOutputToContain('https://example.test/newer')
+        ->doesntExpectOutputToContain('https://example.test/older')
+        ->assertSuccessful();
+});
+
+it('describes every kind of limit', function (array $conditions, string $description) {
+    $this->search->update(['price_max' => null, 'rooms_min' => null, 'rooms_max' => null, 'floor_max' => null, ...$conditions]);
+
+    $this->artisan('searches:preview', ['search' => $this->search->id])
+        ->expectsOutputToContain($description)
+        ->assertSuccessful();
+})->with([
+    'none' => [[], 'Одеса: no conditions'],
+    'from' => [['rooms_min' => 2], 'Одеса: rooms from 2'],
+    'between' => [['area_min' => 40, 'area_max' => 60], 'Одеса: area 40-60'],
+    'last floor' => [['not_last_floor' => true], 'Одеса: not last floor'],
+]);
+
+it('says when there is no such search', function () {
+    $this->artisan('searches:preview', ['search' => 999])
+        ->expectsOutputToContain('No search with id 999')
+        ->assertFailed();
+});
