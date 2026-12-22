@@ -82,6 +82,27 @@ it('has a text for every condition that may be unknown', function (Condition $co
     expect(__("card.unknown.{$condition->value}"))->not->toStartWith('card.');
 })->with([Condition::Price, Condition::Rooms, Condition::Floor, Condition::NotLastFloor, Condition::Area]);
 
+it('warns about the term with a quote, after what is unknown', function () {
+    $text = cardText(
+        ['area' => null, 'description' => 'Є генератор. Ціна до травня- 13000, влітку- 16000'],
+        ['unknown' => [Condition::Area]],
+    );
+
+    expect($text)->toEndWith(<<<'TEXT'
+        ❓ Площа: не вказано
+
+        ⚠️ Зверніть увагу на строк: «Ціна до травня- 13000, влітку- 16000»
+
+        DIM.RIA
+        TEXT);
+});
+
+it('does not warn when the flat is let without a limit', function () {
+    expect(cardText(['description' => 'Довгострокова оренда без виселення на літо']))->not->toContain('⚠️');
+});
+
 it('does not let the text of a site break the markup', function () {
-    expect(cardText(['address' => 'ЖК <Море> & Сонце']))->toContain('📍 ЖК &lt;Море&gt; &amp; Сонце');
+    expect(cardText(['address' => 'ЖК <Море> & Сонце', 'description' => 'Здам <b> до літа']))
+        ->toContain('📍 ЖК &lt;Море&gt; &amp; Сонце')
+        ->toContain('«Здам &lt;b&gt; до літа»');
 });
