@@ -6,6 +6,7 @@ use App\Jobs\MatchListing;
 use App\Models\City;
 use App\Models\Listing;
 use App\Sources\RawListing;
+use App\Sources\SourceName;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -14,21 +15,21 @@ use Illuminate\Support\Facades\DB;
  */
 final class StoreListing
 {
+    public function isSaved(SourceName $source, string $externalId): bool
+    {
+        return Listing::where('source', $source)->where('external_id', $externalId)->exists();
+    }
+
     /**
      * @return bool whether the listing is new
      */
     public function store(RawListing $raw, City $city): bool
     {
-        $key = ['source' => $raw->source, 'external_id' => $raw->externalId];
-        if (Listing::where($key)->exists()) {
-            return false;
-        }
-
         // The queue lives in the same database: either both the listing and its job are saved
         // or neither. A listing without a job would never be checked, as it is new only once
-        return DB::transaction(function () use ($key, $raw, $city) {
-            // The unique source + external_id pair stops a second row even if two runs race here
-            $listing = Listing::createOrFirst($key, [
+        return DB::transaction(function () use ($raw, $city) {
+            // The unique source + external_id pair stops a second row, even if two runs race here
+            $listing = Listing::createOrFirst(['source' => $raw->source, 'external_id' => $raw->externalId], [
                 'city_id' => $city->id,
                 'url' => $raw->url,
                 'title' => $raw->title,

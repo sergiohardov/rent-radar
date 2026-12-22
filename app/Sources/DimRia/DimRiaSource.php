@@ -2,6 +2,7 @@
 
 namespace App\Sources\DimRia;
 
+use App\Sources\FoundListing;
 use App\Sources\ListingSource;
 use App\Sources\RawListing;
 use App\Sources\SourceHttp;
@@ -36,7 +37,7 @@ final class DimRiaSource implements ListingSource
 
     /**
      * @param  array<string, mixed>  $params  state_id and city_id, e.g. 12 and 12 for Odesa
-     * @return Generator<int, RawListing>
+     * @return Generator<int, FoundListing>
      */
     public function fetch(array $params): Generator
     {
@@ -54,7 +55,7 @@ final class DimRiaSource implements ListingSource
 
     /**
      * @param  array{state_id: int, city_id: int}  $city
-     * @return Generator<int, RawListing>
+     * @return Generator<int, FoundListing>
      */
     private function listings(array $city): Generator
     {
@@ -69,10 +70,7 @@ final class DimRiaSource implements ListingSource
             }
 
             foreach ($ids as $id) {
-                $card = $this->card((int) $id);
-                if ($card !== null) {
-                    yield $this->mapper->map($card);
-                }
+                yield new FoundListing((string) $id, fn () => $this->read((int) $id));
             }
 
             // a short page is the last one
@@ -82,11 +80,7 @@ final class DimRiaSource implements ListingSource
         }
     }
 
-    /**
-     * @return array<string, mixed>|null null when there is nothing to read: the listing was
-     *                                   removed after the search or its owner is still filling it in
-     */
-    private function card(int $id): ?array
+    private function read(int $id): ?RawListing
     {
         $response = $this->http->request()->get(self::CARD_URL.$id, ['lang_id' => 4]); // Ukrainian
 
@@ -101,6 +95,6 @@ final class DimRiaSource implements ListingSource
 
         // The search shows a listing before it is published: no price, rooms or text yet.
         // It keeps its place in the list, so a later poll reads it once it is ready
-        return ($card['is_not_ready_to_publish'] ?? 0) === 1 ? null : $card;
+        return ($card['is_not_ready_to_publish'] ?? 0) === 1 ? null : $this->mapper->map($card);
     }
 }

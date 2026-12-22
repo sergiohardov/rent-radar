@@ -16,7 +16,12 @@ const ODESA = ['state_id' => 12, 'city_id' => 12];
 function readDimRia(array $params = ODESA, ?int $limit = null): array
 {
     $listings = [];
-    foreach (app(DimRiaSource::class)->fetch($params) as $listing) {
+    foreach (app(DimRiaSource::class)->fetch($params) as $found) {
+        $listing = $found->read();
+        if ($listing === null) {
+            continue;
+        }
+
         $listings[] = $listing;
         if (count($listings) === $limit) {
             break;
@@ -76,6 +81,20 @@ it('skips a listing its owner is still filling in, and reads it once it is ready
 
     expect(array_column(readDimRia(), 'externalId'))->toBe(['34998875'])
         ->and(readDimRia())->toHaveCount(2);
+});
+
+it('gives the ids of a page without requesting the cards', function () {
+    fakeDimRia();
+
+    $ids = [];
+    foreach (app(DimRiaSource::class)->fetch(ODESA) as $found) {
+        $ids[] = $found->externalId;
+    }
+
+    expect($ids)->toHaveCount(20)
+        ->and($ids)->toContain('34999109', '34998903', '34998875');
+    // two pages of the search, the second one empty
+    Http::assertSentCount(2);
 });
 
 it('requests a card only when it is read', function () {

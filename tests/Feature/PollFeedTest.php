@@ -64,6 +64,8 @@ it('reads down to the mark and ten more, then moves the mark', function () {
     expect($result->outcome)->toBe(PollOutcome::Complete)
         ->and([$result->read, $result->new])->toBe([14, 3])
         ->and($site->served)->toBe(14)
+        // the saved ones are known by their ids, the site is asked only for the new ones
+        ->and($site->cards)->toBe(3)
         ->and($feed->refresh()->read_until_ids)->toBe(['103', '102', '101', '100', '99']);
 });
 
@@ -90,26 +92,41 @@ it('keeps the mark when time runs out, so the next poll reads what was missed', 
         ->and([$cut->read, $cut->new])->toBe([3, 3])
         ->and($feed->refresh()->read_until_ids)->toBe(['100', '99', '98', '97', '96']);
 
-    siteNow(FakeListingSource::newestFrom(110));
+    $site = siteNow(FakeListingSource::newestFrom(110));
     $next = pollFeed($feed);
 
     expect($next->outcome)->toBe(PollOutcome::Complete)
         ->and($next->new)->toBe(7)
+        // no time goes to the three already saved: otherwise a long list would never be finished
+        ->and($site->cards)->toBe(7)
         ->and(Listing::whereBetween('external_id', ['101', '110'])->count())->toBe(10)
         ->and($feed->refresh()->read_until_ids)->toBe(['110', '109', '108', '107', '106']);
 });
 
-it('moves the mark at 40 listings and warns that some may be missed', function () {
+it('reads every new listing when many are published at once', function () {
+    $feed = feedOf(FakeListingSource::newestFrom(100));
+    pollFeed($feed);
+
+    // one account published 64 flats within seconds
+    siteNow(FakeListingSource::newestFrom(164));
+    $result = pollFeed($feed);
+
+    expect($result->outcome)->toBe(PollOutcome::Complete)
+        ->and($result->new)->toBe(64)
+        ->and($feed->refresh()->read_until_ids)->toBe(['164', '163', '162', '161', '160']);
+});
+
+it('moves the mark at 200 listings and warns that some may be missed', function () {
     Log::spy();
     $feed = feedOf(FakeListingSource::newestFrom(100));
     pollFeed($feed);
 
-    siteNow(FakeListingSource::newestFrom(150));
+    siteNow(FakeListingSource::newestFrom(350));
     $result = pollFeed($feed);
 
     expect($result->outcome)->toBe(PollOutcome::PossibleGap)
-        ->and($result->read)->toBe(40)
-        ->and($feed->refresh()->read_until_ids)->toBe(['150', '149', '148', '147', '146']);
+        ->and($result->read)->toBe(200)
+        ->and($feed->refresh()->read_until_ids)->toBe(['350', '349', '348', '347', '346']);
 
     Log::shouldHaveReceived('warning')->withArgs(fn (string $message) => str_contains($message, 'possible gap'))->once();
 });
@@ -226,7 +243,7 @@ it('warns of a gap when listings are still new at the limit, even after the mark
     $feed = feedOf(FakeListingSource::newestFrom(100));
     pollFeed($feed);
 
-    siteNow(new FakeListingSource([98, ...range(150, 99), ...range(97, 1)]));
+    siteNow(new FakeListingSource([98, ...range(350, 99), ...range(97, 1)]));
 
     expect(pollFeed($feed)->outcome)->toBe(PollOutcome::PossibleGap);
 });
@@ -235,11 +252,13 @@ it('picks up a listing that was skipped as unfinished, once it is ready', functi
     $feed = feedOf(FakeListingSource::newestFrom(100));
     pollFeed($feed);
 
-    // 101 is not ready yet, so the site does not give it; eight more came after it
-    siteNow(new FakeListingSource([...range(109, 102), ...range(100, 1)]));
-    pollFeed($feed);
-
+    // the owner of 101 is still filling it in; eight more came after it
     siteNow(FakeListingSource::newestFrom(109));
+    $feed->update(['params' => ['unfinished' => [101]]]);
+    pollFeed($feed);
+    expect(Listing::where('external_id', '101')->exists())->toBeFalse();
+
+    $feed->update(['params' => []]);
     $result = pollFeed($feed);
 
     expect($result->new)->toBe(1)

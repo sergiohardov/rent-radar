@@ -40,7 +40,12 @@ class FetchListings extends Command
 
         $rows = [];
         try {
-            foreach (app($source->adapter())->fetch($params) as $listing) {
+            foreach (app($source->adapter())->fetch($params) as $found) {
+                $listing = $found->read();
+                if ($listing === null) {
+                    continue;
+                }
+
                 $rows[] = $this->row($listing);
                 // the listings come lazily: stopping here means later pages are never requested
                 if (count($rows) >= (int) $this->option('limit')) {

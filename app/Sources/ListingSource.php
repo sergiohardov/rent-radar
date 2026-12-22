@@ -10,10 +10,10 @@ interface ListingSource
     /**
      * Rental flats of one city, newest first, fetched lazily page by page: the
      * reader stops whenever it has enough, and the pages after that are never
-     * requested. A listing its owner has not finished yet is left out until it is ready.
+     * requested. Each listing comes with its id, the reader decides whether to read it.
      *
      * @param  array<string, mixed>  $params  how this site names the city, e.g. DIM.RIA's state_id and city_id
-     * @return iterable<RawListing>
+     * @return iterable<FoundListing>
      */
     public function fetch(array $params): iterable;
 }

@@ -3,6 +3,7 @@
 namespace App\Listings;
 
 use App\Models\Feed;
+use App\Sources\FoundListing;
 use App\Sources\RawListing;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
@@ -23,14 +24,20 @@ final class PollFeed
     public const MARK_SIZE = 5;
 
     /**
-     * Listings in a row, all saved before, that end the read after the mark. New ones
+     * Listings in a row, none of them new, that end the read after the mark. New ones
      * may still follow it: one was skipped as unfinished and is ready now, one came late,
      * or a listing of the mark was raised to the top
      */
     public const AFTER_MARK = 10;
 
-    /** Listings read at most per poll: the first poll and one after a long pause stop here */
-    public const LIMIT = 40;
+    /** The first poll has no mark to stop at: it takes this many of the newest listings */
+    public const FIRST_POLL_LIMIT = 40;
+
+    /**
+     * Later polls read down to the mark. This many listings without it mean that the mark
+     * is gone, say all its listings were removed: reading on would take old listings for new
+     */
+    public const LIMIT = 200;
 
     /** As many characters as the last_error column holds */
     private const ERROR_LENGTH = 1000;
@@ -46,6 +53,7 @@ final class PollFeed
     {
         $startedAt = now();
         $mark = $feed->read_until_ids ?? [];
+        $limit = $mark === [] ? self::FIRST_POLL_LIMIT : self::LIMIT;
         $top = [];
         $read = $new = 0;
         // null until the mark is met, then how many listings in a row were already saved
@@ -53,18 +61,18 @@ final class PollFeed
         $outcome = PollOutcome::Complete;
 
         try {
-            foreach (app($feed->source->adapter())->fetch($feed->params) as $listing) {
+            foreach (app($feed->source->adapter())->fetch($feed->params) as $found) {
                 $read++;
-                $isNew = $this->save($listing, $feed);
+                $isNew = $this->saveIfNew($found, $feed);
                 $new += (int) $isNew;
 
                 if (count($top) < self::MARK_SIZE) {
-                    $top[] = $listing->externalId;
+                    $top[] = $found->externalId;
                 }
 
                 if ($afterMark !== null) {
                     $afterMark = $isNew ? 0 : $afterMark + 1;
-                } elseif (in_array($listing->externalId, $mark, true)) {
+                } elseif (in_array($found->externalId, $mark, true)) {
                     $afterMark = 0;
                 }
 
@@ -72,7 +80,7 @@ final class PollFeed
                 if ($afterMark === self::AFTER_MARK) {
                     break;
                 }
-                if ($read >= self::LIMIT) {
+                if ($read >= $limit) {
                     $outcome = match (true) {
                         $mark === [] => PollOutcome::FirstPoll,
                         $afterMark === null || $isNew => PollOutcome::PossibleGap,
@@ -108,6 +116,22 @@ final class PollFeed
         $feed->save();
 
         return new PollResult($outcome, $read, $new);
+    }
+
+    /**
+     * A saved listing is known by its id, and the site is not asked for the rest.
+     *
+     * @return bool whether the listing is new
+     */
+    private function saveIfNew(FoundListing $found, Feed $feed): bool
+    {
+        if ($this->store->isSaved($feed->source, $found->externalId)) {
+            return false;
+        }
+
+        $listing = $found->read();
+
+        return $listing !== null && $this->save($listing, $feed);
     }
 
     /**
