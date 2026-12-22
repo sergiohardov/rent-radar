@@ -55,6 +55,17 @@ it('keeps a decision for every active search the listing suits', function () {
         ->and(Decision::first()->unknown->all())->toBe([]);
 });
 
+it('does not look for those who cannot get a card', function (string $close) {
+    Search::factory()->for($this->city)->create()->user->{$close}();
+
+    readFlat($this->city);
+
+    expect(Decision::count())->toBe(0);
+})->with([
+    'an admin closed the access' => 'block',
+    'the person blocked the bot' => 'markBotBlocked',
+]);
+
 it('sends a card for every decision', function () {
     Search::factory(2)->for($this->city)->create();
 

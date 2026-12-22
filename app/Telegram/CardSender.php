@@ -10,6 +10,9 @@ interface CardSender
      * Sends the listing to the owner of the search.
      *
      * @return int the id of the message in the person's chat
+     *
+     * @throws BotBlocked there is no one to write to
+     * @throws TooManyMessages it has to wait
      */
     public function send(Decision $decision): int;
 }

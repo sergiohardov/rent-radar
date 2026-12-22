@@ -2,7 +2,12 @@
 
 use App\Jobs\SendCard;
 use App\Models\Decision;
+use App\Models\Listing;
+use App\Models\Search;
+use App\Models\User;
+use App\Telegram\BotBlocked;
 use App\Telegram\CardSender;
+use App\Telegram\TooManyMessages;
 use Tests\Fakes\FakeCardSender;
 
 it('sends a card and remembers the message', function () {
@@ -28,7 +33,7 @@ it('does not send the same card twice', function () {
 });
 
 it('leaves the card unsent when Telegram fails, so the next try sends it', function () {
-    app()->instance(CardSender::class, $sender = new FakeCardSender(failures: 1));
+    app()->instance(CardSender::class, $sender = new FakeCardSender(new RuntimeException('Telegram is down')));
     $decision = Decision::factory()->create();
 
     expect(fn () => SendCard::dispatch($decision))->toThrow(RuntimeException::class)
@@ -37,4 +42,62 @@ it('leaves the card unsent when Telegram fails, so the next try sends it', funct
     SendCard::dispatch($decision);
 
     expect($sender->sent)->toHaveCount(1);
+});
+
+it('sends one card when a flat suits two searches of the same person', function () {
+    app()->instance(CardSender::class, $sender = new FakeCardSender);
+    $searches = Search::factory(2)->for(User::factory())->create();
+    $listing = Listing::factory()->create();
+    [$first, $second] = $searches->map(fn (Search $search) => Decision::factory()->for($search)->for($listing)->create());
+
+    SendCard::dispatch($first);
+    SendCard::dispatch($second);
+
+    // the second one points to the same message
+    expect($sender->sent)->toBe([$first->id])
+        ->and($second->refresh()->telegram_message_id)->toBe(1001)
+        ->and($second->sent_at)->not->toBeNull();
+});
+
+it('sends the same flat to two people', function () {
+    app()->instance(CardSender::class, $sender = new FakeCardSender);
+    $listing = Listing::factory()->create();
+
+    Decision::factory(2)->for($listing)->create()->each(fn (Decision $decision) => SendCard::dispatch($decision));
+
+    expect($sender->sent)->toHaveCount(2);
+});
+
+it('does not write to those who closed the chat after the matching', function (string $close) {
+    app()->instance(CardSender::class, $sender = new FakeCardSender);
+    $decision = Decision::factory()->create();
+    $decision->search->user->{$close}();
+
+    SendCard::dispatch($decision);
+
+    expect($sender->sent)->toBe([])
+        ->and($decision->refresh()->sent_at)->toBeNull();
+})->with(['an admin' => 'block', 'the person' => 'markBotBlocked']);
+
+it('remembers that the bot is blocked and does not try again', function () {
+    app()->instance(CardSender::class, new FakeCardSender(new BotBlocked));
+    $decision = Decision::factory()->create();
+
+    $job = (new SendCard($decision))->withFakeQueueInteractions();
+    app()->call($job->handle(...));
+
+    $job->assertNotReleased();
+    expect($decision->search->user->refresh()->bot_blocked_at)->not->toBeNull()
+        ->and($decision->refresh()->sent_at)->toBeNull();
+});
+
+it('waits as long as Telegram asks', function () {
+    app()->instance(CardSender::class, new FakeCardSender(new TooManyMessages(retryAfter: 17)));
+    $decision = Decision::factory()->create();
+
+    $job = (new SendCard($decision))->withFakeQueueInteractions();
+    app()->call($job->handle(...));
+
+    $job->assertReleased(17);
+    expect($decision->refresh()->sent_at)->toBeNull();
 });

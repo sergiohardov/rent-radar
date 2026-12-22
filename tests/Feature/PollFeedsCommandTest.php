@@ -92,6 +92,7 @@ it('does not read a city without active searches', function () {
     app()->instance(DimRiaSource::class, $site);
     cityFeed('Одеса')->city->searches()->update(['status' => SearchStatus::Paused]);
     cityFeed('Київ')->city->searches()->delete();
+    cityFeed('Львів')->city->searches()->sole()->user->markBotBlocked();
 
     $this->artisan('feeds:poll')
         ->expectsOutputToContain('No feed is due.')
