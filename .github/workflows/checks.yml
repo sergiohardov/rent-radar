@@ -1,17 +1,18 @@
-# The same checks as `composer check`, on every pull request and on main
+# The same checks as `composer check`: on every pull request, on main and before a release
 name: Checks
 
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_call:
 
 permissions:
   contents: read
 
 # A new push to a pull request cancels its previous run
 concurrency:
-  group: checks-${{ github.ref }}
+  group: checks-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

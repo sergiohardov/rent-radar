@@ -119,6 +119,30 @@ docker compose exec php composer check
 | `node` | сборка фронтенда, запускается по команде |
 | `cloudflared` | временный публичный адрес для Telegram: `docker compose --profile tunnel up -d` |
 
+## Деплой
+
+Прод - обычный shared-хостинг: Docker и постоянных процессов там нет, снаружи к нему не подключиться. Поэтому не GitHub заходит на хостинг, а хостинг сам забирает новую версию.
+
+```
+тег v0.1.0 → GitHub Actions: проверки → сборка без dev-пакетов → GitHub Release
+cron на хостинге, раз в минуту: deploy/update.sh → новая версия? → скачать → дамп базы → миграции
+```
+
+- **Выпустить версию:** `git tag v0.1.0 && git push origin v0.1.0`. Тег должен стоять на коммите из `main`.
+- **Откатить:** пометить прошлый релиз как последний, `gh release edit v0.1.0 --latest`. Хостинг поставит его в течение минуты. База не откатывается, поэтому с новой схемой должен работать и код предыдущей версии.
+- **Установка не удалась:** скрипт возвращает прежний код и пишет на почту. Ту же версию он больше не пробует, повторить: удалить файл `failed`.
+
+Подготовка хостинга, один раз. Папка скрипта лежит рядом с папкой приложения, а не внутри:
+
+1. Поддомен с корнем в `public/` папки приложения, база MariaDB и `.env` в папке приложения по образцу [.env.example](.env.example).
+2. `~/deploy/update.sh` из [deploy/update.sh](deploy/update.sh) и `~/deploy/config` по образцу [deploy/config.example](deploy/config.example).
+3. Cron, обе строки раз в минуту. Общий замок не даёт заменить код, пока работает планировщик:
+
+   ```
+   * * * * * /bin/bash ~/deploy/update.sh >> ~/deploy/update.log 2>&1
+   * * * * * cd ~/rent.example.com && flock --shared --nonblock ~/deploy/app.lock php artisan schedule:run > /dev/null 2>&1
+   ```
+
 ## Лицензия
 
 [MIT](LICENSE)
