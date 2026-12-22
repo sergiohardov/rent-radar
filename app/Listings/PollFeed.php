@@ -24,9 +24,10 @@ final class PollFeed
 
     /**
      * Listings in a row, all saved before, that end the read after the mark. New ones
-     * may still follow it: one came late, or a listing of the mark was raised to the top
+     * may still follow it: one was skipped as unfinished and is ready now, one came late,
+     * or a listing of the mark was raised to the top
      */
-    public const AFTER_MARK = 5;
+    public const AFTER_MARK = 10;
 
     /** Listings read at most per poll: the first poll and one after a long pause stop here */
     public const LIMIT = 40;

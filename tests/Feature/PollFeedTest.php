@@ -53,17 +53,17 @@ it('reads up to 40 listings on the first poll and remembers the top five', funct
         ->and(Listing::count())->toBe(40);
 });
 
-it('reads down to the mark and five more, then moves the mark', function () {
+it('reads down to the mark and ten more, then moves the mark', function () {
     $feed = feedOf(FakeListingSource::newestFrom(100));
     pollFeed($feed);
 
     $site = siteNow(FakeListingSource::newestFrom(103));
     $result = pollFeed($feed);
 
-    // 103-101 are new, 100 is the mark, 99-95 are read in case a late listing sits just below it
+    // 103-101 are new, 100 is the mark, 99-90 are read in case a late listing sits just below it
     expect($result->outcome)->toBe(PollOutcome::Complete)
-        ->and([$result->read, $result->new])->toBe([9, 3])
-        ->and($site->served)->toBe(9)
+        ->and([$result->read, $result->new])->toBe([14, 3])
+        ->and($site->served)->toBe(14)
         ->and($feed->refresh()->read_until_ids)->toBe(['103', '102', '101', '100', '99']);
 });
 
@@ -74,9 +74,9 @@ it('finds the mark when its top listing was removed', function () {
     siteNow(new FakeListingSource([101, ...range(99, 1)]));
     $result = pollFeed($feed);
 
-    // 101 is new, 99 is the mark now, then five more
+    // 101 is new, 99 is the mark now, then ten more
     expect($result->outcome)->toBe(PollOutcome::Complete)
-        ->and([$result->read, $result->new])->toBe([7, 1]);
+        ->and([$result->read, $result->new])->toBe([12, 1]);
 });
 
 it('keeps the mark when time runs out, so the next poll reads what was missed', function () {
@@ -217,9 +217,9 @@ it('is not fooled by a listing of the mark raised back to the top', function () 
     siteNow(new FakeListingSource([98, ...range(108, 99), ...range(97, 1)]));
     $result = pollFeed($feed);
 
-    // 98, eight new, then five saved in a row: 100, 99, 97, 96, 95
+    // 98, eight new, then ten saved in a row: 100, 99, 97-90
     expect($result->outcome)->toBe(PollOutcome::Complete)
-        ->and([$result->read, $result->new])->toBe([14, 8]);
+        ->and([$result->read, $result->new])->toBe([19, 8]);
 });
 
 it('warns of a gap when listings are still new at the limit, even after the mark', function () {
@@ -229,4 +229,19 @@ it('warns of a gap when listings are still new at the limit, even after the mark
     siteNow(new FakeListingSource([98, ...range(150, 99), ...range(97, 1)]));
 
     expect(pollFeed($feed)->outcome)->toBe(PollOutcome::PossibleGap);
+});
+
+it('picks up a listing that was skipped as unfinished, once it is ready', function () {
+    $feed = feedOf(FakeListingSource::newestFrom(100));
+    pollFeed($feed);
+
+    // 101 is not ready yet, so the site does not give it; eight more came after it
+    siteNow(new FakeListingSource([...range(109, 102), ...range(100, 1)]));
+    pollFeed($feed);
+
+    siteNow(FakeListingSource::newestFrom(109));
+    $result = pollFeed($feed);
+
+    expect($result->new)->toBe(1)
+        ->and(Listing::where('external_id', '101')->exists())->toBeTrue();
 });

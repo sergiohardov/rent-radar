@@ -83,7 +83,8 @@ final class DimRiaSource implements ListingSource
     }
 
     /**
-     * @return array<string, mixed>|null null when the listing was removed after the search
+     * @return array<string, mixed>|null null when there is nothing to read: the listing was
+     *                                   removed after the search or its owner is still filling it in
      */
     private function card(int $id): ?array
     {
@@ -98,6 +99,8 @@ final class DimRiaSource implements ListingSource
             throw UnexpectedResponse::from(SourceName::DimRia, $response);
         }
 
-        return $card;
+        // The search shows a listing before it is published: no price, rooms or text yet.
+        // It keeps its place in the list, so a later poll reads it once it is ready
+        return ($card['is_not_ready_to_publish'] ?? 0) === 1 ? null : $card;
     }
 }

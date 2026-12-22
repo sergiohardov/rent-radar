@@ -64,6 +64,20 @@ it('reads cards in the search order and skips those removed meanwhile', function
     Http::assertSent(fn (Request $request) => $request->url() === 'https://dom.ria.com/realty/data/34999109?lang_id=4');
 });
 
+it('skips a listing its owner is still filling in, and reads it once it is ready', function () {
+    $unfinished = file_get_contents(__DIR__.'/../Fixtures/dimria/realty-35272766-unfinished.json');
+    $ready = file_get_contents(__DIR__.'/../Fixtures/dimria/realty-34999109.json');
+
+    Http::fake([
+        'dom.ria.com/node/*' => Http::response(['count' => 2, 'items' => [35272766, 34998875]]),
+        'dom.ria.com/realty/data/35272766*' => Http::sequence()->push($unfinished)->push($ready),
+        'dom.ria.com/realty/data/34998875*' => Http::response(file_get_contents(__DIR__.'/../Fixtures/dimria/realty-34998875.json')),
+    ]);
+
+    expect(array_column(readDimRia(), 'externalId'))->toBe(['34998875'])
+        ->and(readDimRia())->toHaveCount(2);
+});
+
 it('requests a card only when it is read', function () {
     fakeDimRia();
 
