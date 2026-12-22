@@ -17,16 +17,17 @@ use Illuminate\Support\Facades\Queue;
 /**
  * Reads a two-room flat for 12 000 hryvnias from a site, as a poll does.
  */
-function readFlat(City $city, string $id = '1', ?int $floor = 5): bool
+function readFlat(City $city, string $id = '1', ?int $floor = 5, int $rooms = 2, ?string $description = null): bool
 {
     return app(StoreListing::class)->store(new RawListing(
         source: SourceName::DimRia,
         externalId: $id,
         url: "https://example.test/{$id}",
         raw: [],
+        description: $description,
         price: 12000,
         currency: Currency::Uah,
-        rooms: 2,
+        rooms: $rooms,
         floor: $floor,
     ), $city);
 }
@@ -56,6 +57,15 @@ it('remembers what is unknown about the listing', function () {
     readFlat($this->city, floor: null);
 
     expect(Decision::sole()->unknown->all())->toBe([Condition::Floor, Condition::Area]);
+});
+
+it('remembers that the flat is a euro two-room one', function () {
+    $this->city->searches()->create(['rooms_min' => 2]);
+
+    readFlat($this->city, 'euro', rooms: 1, description: 'Здам євродвушку');
+    readFlat($this->city, 'plain');
+
+    expect(Decision::pluck('euro_two_room')->all())->toBe([true, false]);
 });
 
 it('does not repeat decisions when the job runs again', function () {

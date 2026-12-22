@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Matching\EuroTwoRoomChoice;
 use App\Matching\SearchStatus;
 use App\Money\Currency;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -15,12 +16,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @property SearchStatus $status
  * @property Currency $price_currency
+ * @property EuroTwoRoomChoice $euro_two_room
  * @property bool $not_last_floor
  * @property-read City $city a search always has a city: city_id is required
  */
 #[Fillable([
     'city_id', 'status', 'price_max', 'price_currency', 'rooms_min', 'rooms_max',
-    'floor_min', 'floor_max', 'not_last_floor', 'area_min', 'area_max',
+    'euro_two_room', 'floor_min', 'floor_max', 'not_last_floor', 'area_min', 'area_max',
 ])]
 class Search extends Model
 {
@@ -29,7 +31,7 @@ class Search extends Model
      *
      * @var array<string, mixed>
      */
-    protected $attributes = ['status' => 'active', 'price_currency' => 'UAH'];
+    protected $attributes = ['status' => 'active', 'price_currency' => 'UAH', 'euro_two_room' => 'flag'];
 
     /**
      * @return BelongsTo<City, $this>
@@ -56,6 +58,7 @@ class Search extends Model
         return [
             'status' => SearchStatus::class,
             'price_currency' => Currency::class,
+            'euro_two_room' => EuroTwoRoomChoice::class,
             'not_last_floor' => 'boolean',
         ];
     }

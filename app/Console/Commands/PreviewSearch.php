@@ -3,7 +3,9 @@
 namespace App\Console\Commands;
 
 use App\Matching\Condition;
+use App\Matching\EuroTwoRoomChoice;
 use App\Matching\FieldFilter;
+use App\Matching\FilterResult;
 use App\Models\Listing;
 use App\Models\Search;
 use Illuminate\Console\Command;
@@ -34,7 +36,7 @@ class PreviewSearch extends Command
             ->latest('id')
             ->limit((int) $this->option('limit'))
             // without the site's whole answer, which is large and not needed here
-            ->get(['id', 'url', 'price', 'currency', 'rooms', 'floor', 'floors_total', 'area']);
+            ->get(['id', 'url', 'price', 'currency', 'rooms', 'floor', 'floors_total', 'area', 'title', 'description']);
 
         if ($listings->isEmpty()) {
             $this->warn('No saved listings in this city yet.');
@@ -47,13 +49,13 @@ class PreviewSearch extends Command
             $result = $filter->check($search, $listing);
 
             if ($result->passes()) {
-                $suitable[] = $this->row($listing, $result->unknown);
+                $suitable[] = $this->row($listing, $this->notes($result));
             } else {
-                $rejected[] = $this->row($listing, $result->failed);
+                $rejected[] = $this->row($listing, array_column($result->failed, 'value'));
             }
         }
 
-        $this->printRows('Suits', 'Unknown', $suitable, $listings->count());
+        $this->printRows('Suits', 'Notes', $suitable, $listings->count());
         $this->printRows('Rejected', 'Rejected by', $rejected, $listings->count());
 
         return self::SUCCESS;
@@ -62,21 +64,34 @@ class PreviewSearch extends Command
     /**
      * @param  list<list<string>>  $rows
      */
-    private function printRows(string $title, string $conditionsHeader, array $rows, int $total): void
+    private function printRows(string $title, string $notesHeader, array $rows, int $total): void
     {
         $this->newLine();
         $this->info("{$title}: ".count($rows)." of {$total}");
 
         if ($rows !== []) {
-            $this->table(['Price', 'Rooms', 'Floor', 'Area', $conditionsHeader, 'Link'], $rows);
+            $this->table(['Price', 'Rooms', 'Floor', 'Area', $notesHeader, 'Link'], $rows);
         }
     }
 
     /**
-     * @param  list<Condition>  $conditions
+     * What the person has to know about a flat that suits.
+     *
      * @return list<string>
      */
-    private function row(Listing $listing, array $conditions): array
+    private function notes(FilterResult $result): array
+    {
+        return [
+            ...($result->euroTwoRoom ? ['euro two-room'] : []),
+            ...array_map(fn (Condition $condition) => "{$condition->value} unknown", $result->unknown),
+        ];
+    }
+
+    /**
+     * @param  list<string>  $notes
+     * @return list<string>
+     */
+    private function row(Listing $listing, array $notes): array
     {
         $unknown = '?';
 
@@ -87,7 +102,7 @@ class PreviewSearch extends Command
             (string) ($listing->rooms ?? $unknown),
             ($listing->floor ?? $unknown).'/'.($listing->floors_total ?? $unknown),
             $listing->area !== null ? "{$listing->area} m²" : $unknown,
-            implode(', ', array_column($conditions, 'value')),
+            implode(', ', $notes),
             $listing->url,
         ];
     }
@@ -100,6 +115,7 @@ class PreviewSearch extends Command
         $conditions = array_filter([
             $search->price_max !== null ? "price up to {$this->money($search->price_max)} {$search->price_currency->value}" : null,
             $this->range('rooms', $search->rooms_min, $search->rooms_max),
+            $search->euro_two_room === EuroTwoRoomChoice::Reject ? 'no euro two-room' : null,
             $this->range('floor', $search->floor_min, $search->floor_max),
             $search->not_last_floor ? 'not last floor' : null,
             $this->range('area', $search->area_min, $search->area_max),

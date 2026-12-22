@@ -9,6 +9,8 @@ enum Condition: string
 {
     case Price = 'price';
     case Rooms = 'rooms';
+    /** Only when the person does not want one, see EuroTwoRoomChoice */
+    case EuroTwoRoom = 'euro two-room';
     case Floor = 'floor';
     case NotLastFloor = 'not last floor';
     case Area = 'area';

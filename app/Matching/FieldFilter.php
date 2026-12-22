@@ -14,35 +14,58 @@ final class FieldFilter
 {
     public function __construct(
         private readonly ExchangeRates $rates,
+        private readonly EuroTwoRoomDetector $euroTwoRoom,
     ) {}
 
     public function check(Search $search, Listing $listing): FilterResult
     {
+        $euro = $this->euroTwoRoomSign($search, $listing);
         $failed = $unknown = [];
 
         foreach (Condition::cases() as $condition) {
-            match ($this->meets($condition, $search, $listing)) {
+            match ($this->meets($condition, $search, $listing, $euro)) {
                 true => null,
                 false => $failed[] = $condition,
                 null => $unknown[] = $condition,
             };
         }
 
-        return new FilterResult($failed, $unknown);
+        return new FilterResult($failed, $unknown, euroTwoRoom: $euro !== null);
     }
 
     /**
      * @return bool|null null when the search asks, but the listing does not say
      */
-    private function meets(Condition $condition, Search $search, Listing $listing): ?bool
+    private function meets(Condition $condition, Search $search, Listing $listing, ?EuroTwoRoomSign $euro): ?bool
     {
+        $euroIsFine = $search->euro_two_room === EuroTwoRoomChoice::Flag;
+
         return match ($condition) {
             Condition::Price => $this->isWithinBudget($search, $listing),
-            Condition::Rooms => $this->inRange($listing->rooms, $search->rooms_min, $search->rooms_max),
+            // One room on the site, two by the text
+            Condition::Rooms => $euro !== null && $euroIsFine
+                ? true
+                : $this->inRange($listing->rooms, $search->rooms_min, $search->rooms_max),
+            // The layout alone does not reject: it may be read wrong, and a good flat would be lost
+            Condition::EuroTwoRoom => $euroIsFine || $euro !== EuroTwoRoomSign::Named,
             Condition::Floor => $this->inRange($listing->floor, $search->floor_min, $search->floor_max),
             Condition::NotLastFloor => $search->not_last_floor ? $this->isBelowLastFloor($listing) : true,
             Condition::Area => $this->inRange($listing->area, $search->area_min, $search->area_max),
         };
+    }
+
+    /**
+     * Matters only to those who look for two rooms, and in a flat listed as one or two:
+     * three rooms with a kitchen-living room are another flat.
+     */
+    private function euroTwoRoomSign(Search $search, Listing $listing): ?EuroTwoRoomSign
+    {
+        $asksForRooms = $search->rooms_min !== null || $search->rooms_max !== null;
+        if (! $asksForRooms || $this->inRange(2, $search->rooms_min, $search->rooms_max) !== true || $listing->rooms > 2) {
+            return null;
+        }
+
+        return $this->euroTwoRoom->detect($listing->title, $listing->description);
     }
 
     /**

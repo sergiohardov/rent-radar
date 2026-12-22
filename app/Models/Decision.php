@@ -13,8 +13,9 @@ use Illuminate\Support\Collection;
  * A listing suits a search. There is one per pair, and none for a rejected listing.
  *
  * @property Collection<int, Condition> $unknown
+ * @property bool $euro_two_room
  */
-#[Fillable(['search_id', 'listing_id', 'unknown'])]
+#[Fillable(['search_id', 'listing_id', 'unknown', 'euro_two_room'])]
 class Decision extends Model
 {
     /**
@@ -38,6 +39,9 @@ class Decision extends Model
      */
     protected function casts(): array
     {
-        return ['unknown' => AsEnumCollection::of(Condition::class)];
+        return [
+            'unknown' => AsEnumCollection::of(Condition::class),
+            'euro_two_room' => 'boolean',
+        ];
     }
 }
