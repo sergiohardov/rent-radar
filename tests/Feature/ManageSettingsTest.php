@@ -3,6 +3,7 @@
 use App\Filament\ManageSettings;
 use App\Models\Admin;
 use App\Models\Invite;
+use App\Models\ModelCall;
 use App\Models\Settings;
 use App\Questions\OpenAiKey;
 use App\Telegram\BotAccount;
@@ -193,4 +194,21 @@ it('changes nothing when the fields are empty', function () {
     Livewire::test(ManageSettings::class)->call('save')->assertHasNoFormErrors()->assertNotified('Нічого не змінено');
 
     expect(app(BotAccount::class)->token())->toBe('111:old')->and(app(OpenAiKey::class)->current())->toBe('sk-old-1111');
+});
+
+it('shows what the model has cost today and in 30 days, by Kyiv time', function () {
+    // In Kyiv it is 00:30 on the 24th
+    $this->travelTo('2026-12-23 22:30:00');
+    ModelCall::factory()->create(['cost' => 71, 'created_at' => '2026-12-23 22:10:00']);
+    ModelCall::factory()->create(['cost' => 0, 'failed' => true, 'created_at' => '2026-12-23 22:05:00']);
+    ModelCall::factory()->create(['cost' => 1_500_000, 'created_at' => '2026-12-23 21:50:00']);
+    ModelCall::factory()->create(['cost' => 9_000_000, 'created_at' => '2026-11-24 21:59:59']);
+
+    $this->get('/admin/settings')
+        ->assertSee('$0.0001 · 2 запити · без відповіді: 1')
+        ->assertSee('$1.50 · 3 запити · без відповіді: 1');
+});
+
+it('shows zero before the first call', function () {
+    $this->get('/admin/settings')->assertSee('$0.0000 · 0 запитів');
 });

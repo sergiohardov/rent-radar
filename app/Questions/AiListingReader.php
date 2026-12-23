@@ -31,18 +31,15 @@ final class AiListingReader implements ListingReader
             throw new ReadingFailed("{$model}: {$e->getMessage()}", previous: $e);
         }
 
+        $paid = new Reading([], $model, $response->usage->inputTokens, $response->usage->outputTokens);
+
         // A refusal and an answer cut in the middle do not throw, they come back empty
         $answers = $response['answers'] ?? null;
         if (! is_array($answers)) {
-            throw new ReadingFailed("{$model} gave no answers.");
+            throw new ReadingFailed("{$model} gave no answers.", $paid);
         }
 
-        return new Reading(
-            $this->answers($answers, $questions, $model),
-            $model,
-            $response->usage->inputTokens,
-            $response->usage->outputTokens,
-        );
+        return $paid->withAnswers($this->answers($answers, $questions, $paid));
     }
 
     /**
@@ -62,14 +59,14 @@ final class AiListingReader implements ListingReader
      * @param  array<int, string>  $questions
      * @return list<ModelAnswer>
      */
-    private function answers(array $answers, array $questions, string $model): array
+    private function answers(array $answers, array $questions, Reading $paid): array
     {
         $answered = array_column($answers, 'id');
         $asked = array_keys($questions);
         sort($answered);
         sort($asked);
         if ($answered !== $asked) {
-            throw new ReadingFailed("{$model} was asked ".implode(', ', $asked).' and answered '.(implode(', ', $answered) ?: 'nothing').'.');
+            throw new ReadingFailed("{$paid->model} was asked ".implode(', ', $asked).' and answered '.(implode(', ', $answered) ?: 'nothing').'.', $paid);
         }
 
         return array_map(
