@@ -7,7 +7,7 @@ PHP=/opt/alt/php84/usr/bin/php
 
 GITHUB_URL=https://github.com/sergiohardov/rent-radar
 
-# Where the result of an update goes. The address from the admin panel, if it is set there,
-# is used instead of MAIL_TO
+# The result of an update goes to the address from the admin panel. MAIL_TO gets it only
+# when the database cannot tell the address
 MAIL_FROM=noreply@example.com
 MAIL_TO=you@example.com

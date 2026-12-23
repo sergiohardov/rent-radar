@@ -170,8 +170,7 @@ it('rejects by the answers it has when the model keeps failing', function () {
 
 it('sends the card at once without asking when the day has cost too much', function () {
     Mail::fake();
-    Admin::factory()->create(['email' => 'one@example.com']);
-    Admin::factory()->create(['email' => 'two@example.com']);
+    Settings::current()->fill(['technical_email' => 'tech@example.com'])->save();
     ModelCall::factory()->create(['cost' => 500_000]);
     [$first, $second] = [decisionWithWishes($this->listing, Criterion::factory()->create()), decisionWithWishes($this->listing, Criterion::factory()->create())];
 
@@ -180,27 +179,25 @@ it('sends the card at once without asking when the day has cost too much', funct
 
     expect($this->reader->calls)->toBe([])->and(ListingAnswer::count())->toBe(0);
     Queue::assertPushed(SendCard::class, 2);
-    // One letter a day to each
-    Mail::assertQueuedCount(2);
-    Mail::assertQueued(DailyLimitMail::class, 'one@example.com');
-    Mail::assertQueued(DailyLimitMail::class, 'two@example.com');
-});
-
-it('writes about the limit only to the technical address when there is one', function () {
-    Mail::fake();
-    Admin::factory()->create();
-    Settings::current()->fill(['technical_email' => 'tech@example.com'])->save();
-    ModelCall::factory()->create(['cost' => 500_000]);
-
-    app()->call([new AnswerWishes(decisionWithWishes($this->listing, Criterion::factory()->create())), 'handle']);
-
+    // One letter a day
     Mail::assertQueuedCount(1);
     Mail::assertQueued(DailyLimitMail::class, 'tech@example.com');
 });
 
-it('asks again after midnight in Kyiv, and writes again when it is too much again', function () {
+it('writes to nobody about the limit when there is no address', function () {
     Mail::fake();
     Admin::factory()->create();
+    ModelCall::factory()->create(['cost' => 500_000]);
+
+    app()->call([new AnswerWishes(decisionWithWishes($this->listing, Criterion::factory()->create())), 'handle']);
+
+    Queue::assertPushed(SendCard::class, 1);
+    Mail::assertNothingQueued();
+});
+
+it('asks again after midnight in Kyiv, and writes again when it is too much again', function () {
+    Mail::fake();
+    Settings::current()->fill(['technical_email' => 'tech@example.com'])->save();
     $this->travelTo('2026-12-23 21:50:00');
     ModelCall::factory()->create(['cost' => 500_000]);
     app()->call([new AnswerWishes(decisionWithWishes($this->listing, Criterion::factory()->create())), 'handle']);
@@ -218,8 +215,7 @@ it('asks again after midnight in Kyiv, and writes again when it is too much agai
 
 it('uses the limit set by an admin and still rejects by the answers it has', function () {
     Mail::fake();
-    Admin::factory()->create();
-    Settings::current()->fill(['daily_limit_cents' => 0])->save();
+    Settings::current()->fill(['daily_limit_cents' => 0, 'technical_email' => 'tech@example.com'])->save();
     $decision = Decision::factory()->for($this->listing)->create();
     [$answered] = SearchCriterion::factory(2)->create(['search_id' => $decision->search_id, 'required' => true]);
     ListingAnswer::factory()->create(['listing_id' => $this->listing->id, 'criterion_id' => $answered->criterion_id, 'answer' => Answer::No, 'quote' => 'без тварин']);

@@ -43,7 +43,7 @@ class AnswerWishes implements ShouldQueue
         foreach ($this->questions()->chunk(self::QUESTIONS_AT_ONCE) as $questions) {
             // The card does not wait for tomorrow: a good flat is gone in hours
             if ($limit->isReached()) {
-                $limit->tellAdmins();
+                $limit->sendLetter();
 
                 break;
             }
