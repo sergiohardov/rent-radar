@@ -6,12 +6,14 @@ use App\Matching\Condition;
 use App\Matching\EuroTwoRoomChoice;
 use App\Matching\FieldFilter;
 use App\Matching\FilterResult;
+use App\Matching\WishFilter;
 use App\Models\Listing;
 use App\Models\Search;
 use Illuminate\Console\Command;
 
 /**
  * Compares a search with the listings already saved and only prints: nothing is stored or sent.
+ * The wishes are checked by the answers already saved, the model is not asked.
  */
 class PreviewSearch extends Command
 {
@@ -21,9 +23,9 @@ class PreviewSearch extends Command
 
     protected $description = 'Show which saved listings suit a search and why the rest do not';
 
-    public function handle(FieldFilter $filter): int
+    public function handle(FieldFilter $filter, WishFilter $wishes): int
     {
-        $search = Search::with('city')->find($this->argument('search'));
+        $search = Search::with('city', 'wishes')->find($this->argument('search'));
         if ($search === null) {
             $this->error("No search with id {$this->argument('search')}");
 
@@ -32,7 +34,7 @@ class PreviewSearch extends Command
 
         $this->info("{$search->city->name}: {$this->conditions($search)}");
 
-        $listings = Listing::where('city_id', $search->city_id)
+        $listings = Listing::with('answers')->where('city_id', $search->city_id)
             ->latest('id')
             ->limit((int) $this->option('limit'))
             // without the site's whole answer, which is large and not needed here
@@ -48,10 +50,13 @@ class PreviewSearch extends Command
         foreach ($listings as $listing) {
             $result = $filter->check($search, $listing);
 
-            if ($result->passes()) {
-                $suitable[] = $this->row($listing, $this->notes($result));
+            // The model is asked only about what suits by the fields, so the wishes go second
+            $reasons = $result->passes() ? $wishes->reasons($search, $listing) : array_column($result->failed, 'value');
+
+            if ($reasons === []) {
+                $suitable[] = $this->row($listing, $this->notes($search, $listing, $result));
             } else {
-                $rejected[] = $this->row($listing, array_column($result->failed, 'value'));
+                $rejected[] = $this->row($listing, $reasons);
             }
         }
 
@@ -79,11 +84,14 @@ class PreviewSearch extends Command
      *
      * @return list<string>
      */
-    private function notes(FilterResult $result): array
+    private function notes(Search $search, Listing $listing, FilterResult $result): array
     {
+        $unanswered = $search->wishes->whereNotIn('criterion_id', $listing->answers->pluck('criterion_id'));
+
         return [
             ...($result->euroTwoRoom ? ['euro two-room'] : []),
             ...array_map(fn (Condition $condition) => "{$condition->value} unknown", $result->unknown),
+            ...($unanswered->isNotEmpty() ? ['wishes not checked'] : []),
         ];
     }
 
@@ -108,10 +116,12 @@ class PreviewSearch extends Command
     }
 
     /**
-     * "price up to 15 000 UAH, rooms 2, floor up to 10"
+     * "price up to 15 000 UAH, rooms 2, floor up to 10, required: Можна з котом"
      */
     private function conditions(Search $search): string
     {
+        $required = $search->wishes->where('required', true)->pluck('wish');
+
         $conditions = array_filter([
             $search->price_max !== null ? "price up to {$this->money($search->price_max)} {$search->price_currency->value}" : null,
             $this->range('rooms', $search->rooms_min, $search->rooms_max),
@@ -119,6 +129,7 @@ class PreviewSearch extends Command
             $this->range('floor', $search->floor_min, $search->floor_max),
             $search->not_last_floor ? 'not last floor' : null,
             $this->range('area', $search->area_min, $search->area_max),
+            $required->isNotEmpty() ? 'required: '.$required->implode(', ') : null,
         ]);
 
         return $conditions === [] ? 'no conditions' : implode(', ', $conditions);
