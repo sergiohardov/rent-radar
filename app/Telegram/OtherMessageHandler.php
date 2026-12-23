@@ -6,8 +6,8 @@ use App\Models\User;
 use SergiX44\Nutgram\Nutgram;
 
 /**
- * A message that is not a command or a button of the menu. When the bot has asked for
- * a description or a city, this is the answer. Otherwise the bot does not understand it and gives a hint.
+ * A message that is not a command or a button of the menu. While the person is creating
+ * a search, it is about that search. Otherwise the bot does not understand it and gives a hint.
  */
 class OtherMessageHandler
 {
@@ -20,7 +20,7 @@ class OtherMessageHandler
         $user = User::where('telegram_id', $bot->userId())->firstOrFail();
         $draft = $user->searchDraft;
 
-        if ($draft !== null && ($draft->needsText() || $draft->needsCity())) {
+        if ($draft !== null) {
             $this->create->describe($bot, $draft);
 
             return;

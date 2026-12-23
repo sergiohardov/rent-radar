@@ -37,9 +37,16 @@ final class DraftMessage
             return $markup->addRow($this->button('cancel', $draft));
         }
 
+        if ($draft->isComplete()) {
+            return $markup->addRow(
+                new InlineKeyboardButton(__('draft.buttons.confirm'), callback_data: "draft:confirm:{$draft->id}:{$draft->version()}"),
+                $this->button('cancel', $draft),
+            );
+        }
+
         if ($draft->description === null) {
             $markup->addRow($this->button('retry', $draft));
-        } elseif ($draft->needsCity()) {
+        } else {
             foreach ($this->citiesToChoose($draft->description) as $city) {
                 $markup->addRow(new InlineKeyboardButton($city->name, callback_data: "draft:city:{$draft->id}:{$city->id}"));
             }
@@ -82,7 +89,7 @@ final class DraftMessage
             $this->summary->details($description->search($city)),
             $this->places($description),
             $description->unclear !== [] ? __('draft.unclear', ['what' => e(implode('; ', $description->unclear))]) : null,
-            __('draft.not_yet'),
+            __('draft.confirm'),
         ])
             ->filter()
             ->implode("\n\n");
@@ -100,7 +107,7 @@ final class DraftMessage
             return '• '.($place->wanted ? $name : __('draft.places.except', ['place' => $name]));
         }, $description->places);
 
-        return '<b>'.__('draft.places.title')."</b>\n".implode("\n", $lines);
+        return '<b>'.__('draft.places.title')."</b>\n".implode("\n", $lines)."\n\n".__('draft.places.not_yet');
     }
 
     /**

@@ -124,11 +124,14 @@ it('shows how it has understood the description', function () {
             • район Сахарова (посёлок &lt;Котовского&gt;)
             • крім: Черёмушки
 
+            Враховувати місце я ще вчуся: поки що шукатиму по всьому місту.
+
             В оголошеннях цього не перевірити: тихий двор; уютная.
 
-            Опис збережено, але шукати за ним я ще не вмію. Скоро навчуся.
+            Якщо все правильно, натисніть «Підтвердити».
+            Якщо щось не так, просто напишіть, що змінити, наприклад: «до 17 тисяч» або «посудомийна машина обов'язково».
             TEXT], 1)
-        ->assertRaw(fn ($request) => draftButtons($request) === ['Написати інакше', 'Скасувати'], 1);
+        ->assertRaw(fn ($request) => draftButtons($request) === ['Підтвердити', 'Скасувати'], 1);
 
     expect($reader->texts)->toBe([DESCRIPTION])
         ->and(SearchDraft::sole())->text->toBe(DESCRIPTION)->city_id->toBe($this->odesa->id)
@@ -253,7 +256,10 @@ it('takes the city from a button without the model', function () {
     pressUnderDraft("draft:city:{$draft->id}:{$this->odesa->id}")
         ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), 'Місто: Одеса'), 1);
 
-    expect($draft->refresh()->city_id)->toBe($this->odesa->id)
+    expect($draft->refresh())
+        ->city_id->toBe($this->odesa->id)
+        // a correction later makes the model read the text again, the city must be there
+        ->text->toBe("Двушка до 15 тысяч\nМісто: Одеса")
         ->and($reader->texts)->toBe([]);
 });
 
@@ -287,13 +293,13 @@ it('asks for the city again when the answer is about something else', function (
         ->description->priceMax->toBe(15000);
 })->with(['no city' => [['cities' => []]], 'not a search' => [['isSearch' => false, 'cities' => []]]]);
 
-it('does not take a later message for the description', function () {
-    ($this->draft)(['text' => DESCRIPTION, 'description' => FakeDescriptionReader::description(), 'city_id' => $this->odesa->id]);
-    $reader = modelSays();
+it('takes a description sent again after a failure', function () {
+    ($this->draft)(['text' => 'Двушка']);
+    $reader = modelSays(FakeDescriptionReader::description());
 
-    tell('А ще хочу балкон і ліфт')->assertReplyText(__('bot.hint.create_search'));
+    tell(DESCRIPTION);
 
-    expect($reader->texts)->toBe([])
+    expect($reader->texts)->toBe([DESCRIPTION])
         ->and(SearchDraft::sole()->text)->toBe(DESCRIPTION);
 });
 
@@ -327,7 +333,7 @@ it('does not let anyone touch the draft of another person', function (string $bu
 
     expect($draft->fresh()?->text)->toBe(DESCRIPTION)
         ->and($reader->texts)->toBe([]);
-})->with(['draft:retry:%d', 'draft:city:%d:1', 'draft:rewrite:%d', 'draft:cancel:%d']);
+})->with(['draft:retry:%d', 'draft:city:%d:1', 'draft:confirm:%d:abc', 'draft:rewrite:%d', 'draft:cancel:%d']);
 
 it('shows the search instead of creating a second one', function () {
     Search::factory()->for($this->user)->create();

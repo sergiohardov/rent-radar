@@ -17,9 +17,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * no text - the bot waits for the description;
  * no description - the model has not read the text;
  * no city - the bot has asked which one;
- * everything is there - the bot has shown how it understood.
+ * everything is there - the bot has shown how it understood, and waits for a confirmation
+ * or a correction.
  *
- * @property string|null $text what the person wrote
+ * @property string|null $text what the person wrote, corrections are added line by line
  * @property Description|null $description how the model understood it
  * @property int|null $city_id
  * @property-read City|null $city
@@ -33,7 +34,7 @@ class SearchDraft extends Model
     /** Shorter says nothing about a flat */
     public const MIN_LENGTH = 10;
 
-    /** As the column holds */
+    /** Of one message */
     public const MAX_LENGTH = 1000;
 
     /**
@@ -52,6 +53,23 @@ class SearchDraft extends Model
     public function needsCity(): bool
     {
         return $this->description !== null && $this->city_id === null;
+    }
+
+    /**
+     * Whether everything is known and the person has only to agree.
+     */
+    public function isComplete(): bool
+    {
+        return $this->description !== null && $this->city_id !== null;
+    }
+
+    /**
+     * Changes with every reading. A button knows for which one it was made: pressed under
+     * an old message, it must not confirm what the person has not seen there.
+     */
+    public function version(): string
+    {
+        return substr(md5($this->text.$this->city_id), 0, 8);
     }
 
     /**

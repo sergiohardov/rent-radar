@@ -20,7 +20,7 @@ final class ReadDraft
     ) {}
 
     /**
-     * @param  string  $text  the description, or the one in the draft with the city added to it
+     * @param  string  $text  the description, or the one in the draft with an answer or a correction added to it
      */
     public function read(SearchDraft $draft, string $text): DraftOutcome
     {
@@ -43,12 +43,18 @@ final class ReadDraft
 
     private function understand(SearchDraft $draft, string $text): DraftOutcome
     {
+        $isFirst = $draft->description === null;
+
         // Before the call: if it fails, the person does not write everything again
-        if ($draft->needsText()) {
+        if ($isFirst) {
             $draft->update(['text' => $text]);
         }
 
         $description = $this->reader->read($text);
+
+        if (SearchDraft::whereKey($draft->id)->doesntExist()) {
+            return DraftOutcome::Gone;
+        }
 
         $outcome = match (true) {
             ! $description->isSearch => DraftOutcome::NotSearch,
@@ -56,16 +62,23 @@ final class ReadDraft
             default => DraftOutcome::Understood,
         };
 
-        // The answer to "which city?" had no city in it: the bot asks again, the description stays as it was
-        if ($draft->needsCity() && ($outcome !== DraftOutcome::Understood || $description->cities === [])) {
+        if ($outcome !== DraftOutcome::Understood) {
+            // Nothing was understood before - start again. Otherwise only the last message is of no use
+            if ($isFirst) {
+                $draft->clear();
+            }
+
+            return $outcome;
+        }
+
+        // The answer to "which city?" had no city in it: the bot asks again
+        if ($draft->needsCity() && $description->cities === []) {
             return DraftOutcome::Understood;
         }
 
-        $outcome === DraftOutcome::Understood
-            ? $draft->update(['text' => $text, 'description' => $description, 'city_id' => $this->cityId($description)])
-            : $draft->clear();
+        $draft->update(['text' => $text, 'description' => $description, 'city_id' => $this->cityId($description)]);
 
-        return $outcome;
+        return DraftOutcome::Understood;
     }
 
     /**
