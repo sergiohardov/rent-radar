@@ -1,39 +1,19 @@
 <?php
 
 use App\Ai\ModelFailed;
-use App\Ai\ModelUsage;
 use App\Descriptions\DescribedWish;
-use App\Descriptions\Description;
 use App\Descriptions\DescriptionReader;
-use App\Descriptions\Housing;
 use App\Descriptions\MentionedPlace;
 use App\Matching\EuroTwoRoomChoice;
-use App\Money\Currency;
 use App\Questions\Answer;
-
-function readerThatGives(Description|ModelFailed $result): DescriptionReader
-{
-    return new class($result) implements DescriptionReader
-    {
-        public function __construct(private Description|ModelFailed $result) {}
-
-        public function read(string $text, ?string $model = null): Description
-        {
-            return $this->result instanceof Description ? $this->result : throw $this->result;
-        }
-    };
-}
+use Tests\Fakes\FakeDescriptionReader;
 
 it('prints how the model has understood the person', function () {
-    app()->instance(DescriptionReader::class, readerThatGives(new Description(
-        isSearch: true, housing: Housing::Flat, cities: ['Одеса'],
-        priceMax: 15000, currency: Currency::Uah,
-        roomsMin: 2, roomsMax: 2, euroTwoRoom: EuroTwoRoomChoice::Reject,
-        floorMin: null, floorMax: 10, notLastFloor: true, areaMin: null, areaMax: null,
+    app()->instance(DescriptionReader::class, new FakeDescriptionReader(FakeDescriptionReader::description(
+        priceMax: 15000, roomsMin: 2, roomsMax: 2, euroTwoRoom: EuroTwoRoomChoice::Reject, floorMax: 10, notLastFloor: true,
         places: [new MentionedPlace('район Сахарова', 'посёлок Котовского', wanted: true), new MentionedPlace('Черёмушки', null, wanted: false)],
         wishes: [new DescribedWish('Без комісії', 4, 'Чи треба платити комісію?', Answer::No, required: false)],
         unclear: ['уютная'],
-        usage: new ModelUsage('gpt-6-luna', 1000, 200),
     )));
 
     $this->artisan('descriptions:read', ['text' => 'двушка'])
@@ -57,7 +37,7 @@ it('prints how the model has understood the person', function () {
 });
 
 it('explains what went wrong', function (array $options, string $message) {
-    app()->instance(DescriptionReader::class, readerThatGives(new ModelFailed('The model is overloaded.')));
+    app()->instance(DescriptionReader::class, new FakeDescriptionReader(new ModelFailed('The model is overloaded.')));
 
     $this->artisan('descriptions:read', ['text' => 'двушка'] + $options)
         ->expectsOutputToContain($message)

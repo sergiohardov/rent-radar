@@ -4,7 +4,11 @@ namespace App\Descriptions;
 
 use App\Ai\ModelUsage;
 use App\Matching\EuroTwoRoomChoice;
+use App\Models\City;
+use App\Models\Search;
+use App\Models\SearchCriterion;
 use App\Money\Currency;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
  * How the model has understood the person. An empty condition means that they did not name it.
@@ -37,4 +41,32 @@ final readonly class Description
         public array $unclear,
         public ModelUsage $usage,
     ) {}
+
+    /**
+     * The search as it would be. It is not saved: the person has not confirmed it.
+     */
+    public function search(City $city): Search
+    {
+        $search = new Search([
+            'price_max' => $this->priceMax,
+            'price_currency' => $this->currency,
+            'rooms_min' => $this->roomsMin,
+            'rooms_max' => $this->roomsMax,
+            'euro_two_room' => $this->euroTwoRoom,
+            'floor_min' => $this->floorMin,
+            'floor_max' => $this->floorMax,
+            'not_last_floor' => $this->notLastFloor,
+            'area_min' => $this->areaMin,
+            'area_max' => $this->areaMax,
+        ]);
+
+        return $search
+            ->setRelation('city', $city)
+            ->setRelation('wishes', new Collection(array_map(fn (DescribedWish $wish) => new SearchCriterion([
+                'criterion_id' => $wish->criterionId,
+                'wish' => $wish->wish,
+                'expected' => $wish->expected,
+                'required' => $wish->required,
+            ]), $this->wishes)));
+    }
 }

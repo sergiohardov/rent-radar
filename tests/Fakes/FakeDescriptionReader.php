@@ -1,0 +1,52 @@
+<?php
+
+namespace Tests\Fakes;
+
+use App\Ai\ModelFailed;
+use App\Ai\ModelUsage;
+use App\Descriptions\Description;
+use App\Descriptions\DescriptionReader;
+use App\Descriptions\Housing;
+use App\Matching\EuroTwoRoomChoice;
+use App\Money\Currency;
+
+/**
+ * Gives the results it was made with, one for each call, and remembers the texts it was shown.
+ */
+final class FakeDescriptionReader implements DescriptionReader
+{
+    /** @var list<string> */
+    public array $texts = [];
+
+    /** @var list<Description|ModelFailed> */
+    private array $results;
+
+    public function __construct(Description|ModelFailed ...$results)
+    {
+        $this->results = array_values($results);
+    }
+
+    public function read(string $text, ?string $model = null): Description
+    {
+        $this->texts[] = $text;
+        $result = array_shift($this->results) ?? new ModelFailed('Nothing more to say.');
+
+        return $result instanceof Description ? $result : throw $result;
+    }
+
+    /**
+     * A flat in Odesa without conditions, except for the given ones.
+     */
+    public static function description(mixed ...$conditions): Description
+    {
+        return new Description(...$conditions + [
+            'isSearch' => true, 'housing' => Housing::Flat, 'cities' => ['Одеса'],
+            'priceMax' => null, 'currency' => Currency::Uah,
+            'roomsMin' => null, 'roomsMax' => null, 'euroTwoRoom' => EuroTwoRoomChoice::Flag,
+            'floorMin' => null, 'floorMax' => null, 'notLastFloor' => false,
+            'areaMin' => null, 'areaMax' => null,
+            'places' => [], 'wishes' => [], 'unclear' => [],
+            'usage' => new ModelUsage('gpt-6-luna', 1000, 200),
+        ]);
+    }
+}

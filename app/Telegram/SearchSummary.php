@@ -15,14 +15,24 @@ final class SearchSummary
 {
     public function text(Search $search): string
     {
+        return implode("\n\n", [
+            '<b>'.__($search->isPaused() ? 'search.paused' : 'search.active').'</b>',
+            $this->details($search),
+            __('search.unknown'),
+        ]);
+    }
+
+    /**
+     * Only the conditions and the wishes, also of a search that is not saved yet.
+     */
+    public function details(Search $search): string
+    {
         [$required, $optional] = $search->wishes->partition(fn (SearchCriterion $wish) => $wish->required);
 
         return collect([
-            '<b>'.__($search->isPaused() ? 'search.paused' : 'search.active').'</b>',
             $this->conditions($search),
             $this->wishes(__('search.required'), $required),
             $this->wishes(__('search.optional'), $optional),
-            __('search.unknown'),
         ])
             ->filter()
             ->implode("\n\n");
