@@ -43,10 +43,10 @@ final class ReadDraft
 
     private function understand(SearchDraft $draft, string $text): DraftOutcome
     {
-        $isFirst = $draft->description === null;
+        $isBlank = $draft->isBlank();
 
         // Before the call: if it fails, the person does not write everything again
-        if ($isFirst) {
+        if ($isBlank) {
             $draft->update(['text' => $text]);
         }
 
@@ -64,7 +64,7 @@ final class ReadDraft
 
         if ($outcome !== DraftOutcome::Understood) {
             // Nothing was understood before - start again. Otherwise only the last message is of no use
-            if ($isFirst) {
+            if ($isBlank) {
                 $draft->clear();
             }
 

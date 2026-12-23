@@ -47,12 +47,13 @@ beforeEach(function () {
     $this->id = $this->search->id;
 });
 
-it('offers to pause and to delete an active search', function () {
+it('offers to change, to pause and to delete an active search', function () {
     app(Nutgram::class)->hearMessage([
         'text' => 'Мій пошук',
         'from' => ['id' => 1, 'first_name' => 'Олена'],
         'chat' => ['id' => 1, 'type' => 'private'],
     ])->reply()->assertRaw(fn ($request) => buttonsIn($request) === [
+        'Змінити' => "search:change:{$this->id}",
         'Поставити на паузу' => "search:pause:{$this->id}",
         'Видалити' => "search:delete:{$this->id}",
     ]);
@@ -63,7 +64,7 @@ it('pauses the search and changes the same message', function () {
         ->assertReply('answerCallbackQuery', index: 0)
         ->assertReply('editMessageText', ['chat_id' => 1, 'message_id' => 77], 1)
         ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), '<b>Пошук на паузі</b>')
-            && array_key_first(buttonsIn($request)) === 'Відновити', 1);
+            && array_keys(buttonsIn($request)) === ['Змінити', 'Відновити', 'Видалити'], 1);
 
     expect($this->search->refresh()->status)->toBe(SearchStatus::Paused);
 });
@@ -73,7 +74,7 @@ it('resumes the search', function () {
 
     press("search:resume:{$this->id}")
         ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), '<b>Шукаю для вас квартиру</b>')
-            && array_key_first(buttonsIn($request)) === 'Поставити на паузу', 1);
+            && array_keys(buttonsIn($request)) === ['Змінити', 'Поставити на паузу', 'Видалити'], 1);
 
     expect($this->search->refresh()->status)->toBe(SearchStatus::Active);
 });
@@ -109,7 +110,7 @@ it('deletes the search with its wishes and decisions, the listings and the quest
 it('shows the search again when the person changes their mind', function () {
     press("search:delete-no:{$this->id}")
         ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), '<b>Шукаю для вас квартиру</b>')
-            && array_keys(buttonsIn($request)) === ['Поставити на паузу', 'Видалити'], 1);
+            && array_keys(buttonsIn($request)) === ['Змінити', 'Поставити на паузу', 'Видалити'], 1);
 
     expect($this->search->fresh())->not->toBeNull();
 });
@@ -122,7 +123,7 @@ it('does not let anyone touch the search of another person', function (string $a
         ->assertReply('answerCallbackQuery', ['text' => 'Цього пошуку вже немає'], 0);
 
     expect($this->search->fresh()?->status)->toBe(SearchStatus::Active);
-})->with(['pause', 'resume', 'delete', 'delete-yes', 'delete-no']);
+})->with(['change', 'pause', 'resume', 'delete', 'delete-yes', 'delete-no']);
 
 it('answers when the search is no longer there', function (string $id) {
     press("search:pause:{$id}")->assertReply('answerCallbackQuery', ['text' => 'Цього пошуку вже немає'], 0);

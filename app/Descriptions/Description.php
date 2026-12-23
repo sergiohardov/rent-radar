@@ -47,7 +47,22 @@ final readonly class Description
      */
     public function search(City $city): Search
     {
-        $search = new Search([
+        return (new Search($this->conditions()))
+            ->setRelation('city', $city)
+            ->setRelation('wishes', new Collection(array_map(fn (DescribedWish $wish) => new SearchCriterion([
+                'criterion_id' => $wish->criterionId,
+                'wish' => $wish->wish,
+                'expected' => $wish->expected,
+                'required' => $wish->required,
+            ]), $this->wishes)));
+    }
+
+    /**
+     * @return array<string, mixed> by the columns of a search
+     */
+    public function conditions(): array
+    {
+        return [
             'price_max' => $this->priceMax,
             'price_currency' => $this->currency,
             'rooms_min' => $this->roomsMin,
@@ -58,15 +73,6 @@ final readonly class Description
             'not_last_floor' => $this->notLastFloor,
             'area_min' => $this->areaMin,
             'area_max' => $this->areaMax,
-        ]);
-
-        return $search
-            ->setRelation('city', $city)
-            ->setRelation('wishes', new Collection(array_map(fn (DescribedWish $wish) => new SearchCriterion([
-                'criterion_id' => $wish->criterionId,
-                'wish' => $wish->wish,
-                'expected' => $wish->expected,
-                'required' => $wish->required,
-            ]), $this->wishes)));
+        ];
     }
 }

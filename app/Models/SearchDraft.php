@@ -11,21 +11,23 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * A search the person is describing. The bot sees by it where the talk has stopped, so
+ * A search the person is describing, or a change of the one they have. The bot sees by it where the talk has stopped, so
  * the person may close the chat and go on tomorrow:
  *
  * no text - the bot waits for the description;
- * no description - the model has not read the text;
+ * no description - the model has not read the text, or the bot waits for the first change;
  * no city - the bot has asked which one;
  * everything is there - the bot has shown how it understood, and waits for a confirmation
  * or a correction.
  *
+ * @property int|null $search_id the search to change, null for a new one
+ * @property-read Search|null $search
  * @property string|null $text what the person wrote, corrections are added line by line
  * @property Description|null $description how the model understood it
  * @property int|null $city_id
  * @property-read City|null $city
  */
-#[Fillable(['text', 'description', 'city_id'])]
+#[Fillable(['search_id', 'text', 'description', 'city_id'])]
 class SearchDraft extends Model
 {
     /** @use HasFactory<SearchDraftFactory> */
@@ -45,6 +47,14 @@ class SearchDraft extends Model
         return $this->belongsTo(City::class);
     }
 
+    /**
+     * @return BelongsTo<Search, $this>
+     */
+    public function search(): BelongsTo
+    {
+        return $this->belongsTo(Search::class);
+    }
+
     public function needsText(): bool
     {
         return $this->text === null;
@@ -53,6 +63,14 @@ class SearchDraft extends Model
     public function needsCity(): bool
     {
         return $this->description !== null && $this->city_id === null;
+    }
+
+    /**
+     * Whether there is nothing to lose yet: no conditions have been read, and there is no search behind.
+     */
+    public function isBlank(): bool
+    {
+        return $this->description === null && $this->search_id === null;
     }
 
     /**
@@ -73,11 +91,11 @@ class SearchDraft extends Model
     }
 
     /**
-     * To write it again from the start.
+     * To write it again from the start. A change starts from the search as it is.
      */
     public function clear(): void
     {
-        $this->update(['text' => null, 'description' => null, 'city_id' => null]);
+        $this->update(['text' => $this->search?->text, 'description' => null, 'city_id' => $this->search?->city_id]);
     }
 
     /**

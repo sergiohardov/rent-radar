@@ -114,7 +114,10 @@ class MySearchHandler
         return User::where('telegram_id', $bot->userId())->firstOrFail();
     }
 
-    private function show(Nutgram $bot, Search $search): void
+    /**
+     * In place of the message whose button was pressed.
+     */
+    public function show(Nutgram $bot, Search $search): void
     {
         PressedMessage::edit($bot, $this->summary->text($search), $this->buttons($search));
     }
@@ -123,7 +126,9 @@ class MySearchHandler
     {
         $switch = $search->isPaused() ? 'resume' : 'pause';
 
-        return (new InlineKeyboardMarkup)->addRow($this->button($switch, $search), $this->button('delete', $search));
+        return (new InlineKeyboardMarkup)
+            ->addRow($this->button('change', $search), $this->button($switch, $search))
+            ->addRow($this->button('delete', $search));
     }
 
     /**
