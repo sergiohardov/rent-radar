@@ -11,6 +11,7 @@ use App\Models\SearchCriterion;
 use App\Questions\AskListing;
 use App\Questions\DailyLimit;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Collection;
 
@@ -32,12 +33,20 @@ class AnswerWishes implements ShouldQueue
     /** Seconds before another try after a failure */
     public int $backoff = 60;
 
+    /** The person has deleted the search: there is nobody to ask for, and that is not a failure */
+    public bool $deleteWhenMissingModels = true;
+
     public function __construct(
         public readonly Decision $decision,
     ) {}
 
     public function handle(AskListing $ask, DailyLimit $limit, WishFilter $filter): void
     {
+        // Paused after the matching: the card will not go, so there is nothing to pay for
+        if ($this->decision->search->isPaused()) {
+            return;
+        }
+
         $listing = $this->decision->listing;
 
         foreach ($this->questions()->chunk(self::QUESTIONS_AT_ONCE) as $questions) {
@@ -94,7 +103,9 @@ class AnswerWishes implements ShouldQueue
 
         return Criterion::query()
             ->whereIn('id', SearchCriterion::select('criterion_id')
-                ->whereIn('search_id', Decision::select('search_id')->where('listing_id', $listingId)))
+                ->whereIn('search_id', Decision::select('search_id')
+                    ->where('listing_id', $listingId)
+                    ->whereHas('search', fn (Builder $search) => $search->active())))
             ->whereNotIn('id', ListingAnswer::select('criterion_id')->where('listing_id', $listingId))
             ->orderBy('id')
             ->pluck('question', 'id');

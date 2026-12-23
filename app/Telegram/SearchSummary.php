@@ -3,7 +3,6 @@
 namespace App\Telegram;
 
 use App\Matching\EuroTwoRoomChoice;
-use App\Matching\SearchStatus;
 use App\Models\Search;
 use App\Models\SearchCriterion;
 use Illuminate\Support\Collection;
@@ -19,7 +18,7 @@ final class SearchSummary
         [$required, $optional] = $search->wishes->partition(fn (SearchCriterion $wish) => $wish->required);
 
         return collect([
-            '<b>'.__($search->status === SearchStatus::Paused ? 'search.paused' : 'search.active').'</b>',
+            '<b>'.__($search->isPaused() ? 'search.paused' : 'search.active').'</b>',
             $this->conditions($search),
             $this->wishes(__('search.required'), $required),
             $this->wishes(__('search.optional'), $optional),

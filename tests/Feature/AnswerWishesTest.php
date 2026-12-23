@@ -5,6 +5,7 @@ use App\Jobs\MatchListing;
 use App\Jobs\SendCard;
 use App\Mail\DailyLimitMail;
 use App\Matching\DecisionStatus;
+use App\Matching\SearchStatus;
 use App\Models\Admin;
 use App\Models\City;
 use App\Models\Criterion;
@@ -103,6 +104,16 @@ it('asks once for everybody and does not pay for a ready answer', function () {
 
     expect(array_map(array_keys(...), $this->reader->calls))->toBe([[$cat->id, $lift->id]]);
     Queue::assertPushed(SendCard::class, 2);
+});
+
+it('does not ask for a search that is paused', function () {
+    [$ours, $theirs] = Criterion::factory(2)->create();
+    $active = decisionWithWishes($this->listing, $ours);
+    decisionWithWishes($this->listing, $theirs)->search->update(['status' => SearchStatus::Paused]);
+
+    app()->call([new AnswerWishes($active), 'handle']);
+
+    expect(array_map(array_keys(...), $this->reader->calls))->toBe([[$ours->id]]);
 });
 
 it('asks fifteen questions at once and keeps what is paid when the next call fails', function () {
