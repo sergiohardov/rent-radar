@@ -3,11 +3,13 @@
 namespace App\Filament;
 
 use App\Models\Settings;
+use App\Questions\ModelSpending;
 use App\Questions\OpenAiKey;
 use App\Telegram\BotAccount;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
@@ -20,7 +22,7 @@ use Illuminate\Http\Client\HttpClientException;
 use Illuminate\Validation\ValidationException;
 
 /**
- * The bot and the language model. An empty field leaves the saved value as it is.
+ * The bot, the language model and what it costs. An empty field leaves the saved value as it is.
  *
  * @property-read Schema $form
  */
@@ -81,6 +83,16 @@ class ManageSettings extends Page
                     $this->secretInput('openai_key')
                         ->label(__('admin.settings.model.key'))
                         ->helperText(fn (): string => $this->keyInUse()),
+                ]),
+            Section::make(__('admin.settings.spending.title'))
+                ->columns(2)
+                ->schema([
+                    TextEntry::make('today')
+                        ->label(__('admin.settings.spending.today'))
+                        ->state(fn (): string => $this->spent(ModelSpending::today())),
+                    TextEntry::make('month')
+                        ->label(__('admin.settings.spending.month'))
+                        ->state(fn (): string => $this->spent(ModelSpending::lastDays(30))),
                 ]),
         ]);
     }
@@ -178,6 +190,19 @@ class ManageSettings extends Page
         $key = app(OpenAiKey::class)->current();
 
         return blank($key) ? __('admin.settings.model.no_key') : __('admin.settings.model.key_now', ['end' => substr($key, -4)]);
+    }
+
+    /**
+     * "$0.0043 · 14 запитів · без відповіді: 2"
+     */
+    private function spent(ModelSpending $spending): string
+    {
+        return implode(' · ', array_filter([
+            // A day costs less than a cent, two digits would show nothing
+            '$'.number_format($spending->usd, $spending->usd < 1 ? 4 : 2),
+            trans_choice('admin.settings.spending.calls', $spending->calls),
+            $spending->failedCalls > 0 ? (string) __('admin.settings.spending.failed', ['count' => $spending->failedCalls]) : null,
+        ]));
     }
 
     private function fail(string $field, string $message): never
