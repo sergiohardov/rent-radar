@@ -3,6 +3,7 @@
 use App\Filament\Resources\Invites\ListInvites;
 use App\Models\Admin;
 use App\Models\Invite;
+use App\Models\Settings;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Livewire\Livewire;
@@ -12,6 +13,7 @@ beforeEach(function () {
 });
 
 it('creates an invite with a random code and a link to copy', function () {
+    Settings::current()->fill(['bot_username' => 'some_bot'])->save();
     $this->travelTo('2026-12-21 12:00:00');
 
     Livewire::test(ListInvites::class)
@@ -28,6 +30,16 @@ it('creates an invite with a random code and a link to copy', function () {
     $this->get('/admin/invites')->assertOk()->assertSee($invite->code);
     $column = Livewire::test(ListInvites::class)->instance()->getTable()->getColumn('code')->record($invite);
     expect($column->getCopyableState($invite->code))->toBe($invite->link());
+});
+
+it('has no link to copy until there is a bot', function () {
+    $invite = Invite::factory()->create();
+
+    $column = Livewire::test(ListInvites::class)->instance()->getTable()->getColumn('code')->record($invite);
+
+    expect($invite->link())->toBeNull()
+        ->and($column->isCopyable($invite->code))->toBeFalse()
+        ->and($column->getTooltip())->toBe('Спочатку підключіть бота в налаштуваннях');
 });
 
 it('lets one person in for 30 days by default', function () {

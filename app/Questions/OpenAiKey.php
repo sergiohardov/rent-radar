@@ -8,13 +8,13 @@ use Illuminate\Support\Facades\Http;
 use SensitiveParameter;
 
 /**
- * The key for the calls to OpenAI: the one from the admin panel, or else from .env.
+ * The key for the calls to OpenAI, an admin sets it in the panel.
  */
 final class OpenAiKey
 {
     public function current(): ?string
     {
-        return Settings::current()->openai_key ?? config('ai.providers.openai.key');
+        return Settings::current()->openai_key;
     }
 
     /**

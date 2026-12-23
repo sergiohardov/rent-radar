@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Http;
 use SensitiveParameter;
 
 /**
- * Which bot the app speaks for: the one from the admin panel, or else from .env.
+ * Which bot the app speaks for, an admin sets it in the panel.
  *
  * The token is a part of the address of every request, so the exceptions from here
  * may have it in their text: do not log them.
@@ -18,13 +18,13 @@ final class BotAccount
 {
     public function token(): ?string
     {
-        return Settings::current()->bot_token ?? config('nutgram.token');
+        return Settings::current()->bot_token;
     }
 
     /** Without @ */
     public function username(): ?string
     {
-        return Settings::current()->bot_username ?? config('nutgram.config.bot_name');
+        return Settings::current()->bot_username;
     }
 
     /**

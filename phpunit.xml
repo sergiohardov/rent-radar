@@ -26,7 +26,10 @@
         <env name="DB_CONNECTION" value="mariadb"/>
         <!-- Laravel reads $_SERVER first: this keeps tests away from the working database -->
         <server name="DB_DATABASE" value="rent_radar_test" force="true"/>
-        <server name="TELEGRAM_BOT_USERNAME" value="some_bot" force="true"/>
+        <!-- A migration moves these to the database: the real ones must not get into tests -->
+        <server name="TELEGRAM_TOKEN" value="" force="true"/>
+        <server name="TELEGRAM_BOT_USERNAME" value="" force="true"/>
+        <server name="OPENAI_API_KEY" value="" force="true"/>
         <!-- Expected errors in tests are not written to the development log -->
         <server name="LOG_CHANNEL" value="null" force="true"/>
         <env name="DB_URL" value=""/>

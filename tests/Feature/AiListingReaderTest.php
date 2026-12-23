@@ -11,11 +11,10 @@ use Illuminate\Support\Facades\Http;
 const CLAUDE = 'claude-haiku-5-5';
 const GPT = 'gpt-6-luna';
 
-beforeEach(fn () => config([
-    'ai.model' => CLAUDE,
-    'ai.providers.anthropic.key' => 'anthropic-key',
-    'ai.providers.openai.key' => 'openai-key',
-]));
+beforeEach(function () {
+    config(['ai.model' => CLAUDE, 'ai.providers.anthropic.key' => 'anthropic-key']);
+    Settings::current()->fill(['openai_key' => 'panel-key'])->save();
+});
 
 function claudeResponse(string $text, string $stopReason = 'end_turn'): array
 {
@@ -105,8 +104,7 @@ it('says which model is not known', function () {
     app(AiListingReader::class)->ask('Здам квартиру', ['Чи є ліфт?'], 'some-model');
 })->throws(InvalidArgumentException::class, 'some-model');
 
-it('uses the key from the admin panel instead of the one from .env', function () {
-    Settings::current()->fill(['openai_key' => 'panel-key'])->save();
+it('uses the key from the admin panel', function () {
     Http::fake(['api.openai.com/*' => Http::response(gptResponse(['type' => 'output_text', 'text' => answersJson(0)]))]);
 
     app(AiListingReader::class)->ask('Здам', ['Чи можна з котом?'], GPT);

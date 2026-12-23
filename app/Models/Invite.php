@@ -34,10 +34,14 @@ class Invite extends Model
 
     /**
      * Telegram opens the bot and sends it "/start <code>".
+     *
+     * @return string|null null until an admin has set the bot
      */
-    public function link(): string
+    public function link(): ?string
     {
-        return "https://t.me/{$this->botName()}?start={$this->code}";
+        $bot = app(BotAccount::class)->username();
+
+        return $bot !== null ? "https://t.me/{$bot}?start={$this->code}" : null;
     }
 
     /**
@@ -93,10 +97,5 @@ class Invite extends Model
             'expires_at' => 'datetime',
             'revoked_at' => 'datetime',
         ];
-    }
-
-    private function botName(): string
-    {
-        return (string) app(BotAccount::class)->username();
     }
 }
