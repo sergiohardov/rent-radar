@@ -23,6 +23,7 @@ class SearchCriterionFactory extends Factory
             'criterion_id' => Criterion::factory(),
             'wish' => 'Можна з котом',
             'expected' => Answer::Yes,
+            'required' => false,
         ];
     }
 }

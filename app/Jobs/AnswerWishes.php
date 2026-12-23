@@ -2,6 +2,8 @@
 
 namespace App\Jobs;
 
+use App\Matching\DecisionStatus;
+use App\Matching\WishFilter;
 use App\Models\Criterion;
 use App\Models\Decision;
 use App\Models\ListingAnswer;
@@ -12,7 +14,8 @@ use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Collection;
 
 /**
- * Finds out from the listing what the person wishes to know, then sends the card.
+ * Finds out from the listing what the person wishes to know, then sends the card
+ * or rejects the listing if it breaks a required wish.
  * The questions of all the searches the listing suits go to the model at once, so
  * the next searches find their answers ready.
  */
@@ -32,7 +35,7 @@ class AnswerWishes implements ShouldQueue
         public readonly Decision $decision,
     ) {}
 
-    public function handle(AskListing $ask): void
+    public function handle(AskListing $ask, WishFilter $filter): void
     {
         $listing = $this->decision->listing;
 
@@ -49,15 +52,29 @@ class AnswerWishes implements ShouldQueue
             }
         }
 
-        SendCard::dispatch($this->decision);
+        $this->decide($filter);
     }
 
     /**
      * A flat is worth more than the answers: the card goes and says what was not checked.
+     * The answers of the calls that worked still count.
      */
     public function failed(): void
     {
-        SendCard::dispatch($this->decision);
+        $this->decide(app(WishFilter::class));
+    }
+
+    private function decide(WishFilter $filter): void
+    {
+        $reasons = $filter->reasons($this->decision->search, $this->decision->listing);
+
+        if ($reasons === []) {
+            SendCard::dispatch($this->decision);
+
+            return;
+        }
+
+        $this->decision->update(['status' => DecisionStatus::Rejected, 'reason' => implode("\n", $reasons)]);
     }
 
     /**

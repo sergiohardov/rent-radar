@@ -12,18 +12,19 @@ use Illuminate\Database\Seeder;
 
 /**
  * A sample search, until people create theirs in the bot: "a two-room flat in
- * Odesa, up to the 10th floor, up to 15 thousand hryvnias, cats allowed, water
- * during outages, a dishwasher, no commission". It goes to the first
+ * Odesa, up to the 10th floor, up to 15 thousand hryvnias, cats allowed and water
+ * during outages, better with a dishwasher and no commission". It goes to the first
  * person who has entered the bot. Safe to run again.
  */
 class SearchSeeder extends Seeder
 {
+    /** The wish, the question, the wanted answer, is it required */
     private const WISHES = [
-        ['Можна з котом', 'Чи можна жити з котом?', Answer::Yes],
-        ['Вода без світла', 'Чи є вода, коли немає світла?', Answer::Yes],
-        ['Посудомийна машина', 'Чи є посудомийна машина?', Answer::Yes],
+        ['Можна з котом', 'Чи можна жити з котом?', Answer::Yes, true],
+        ['Вода без світла', 'Чи є вода, коли немає світла?', Answer::Yes, true],
+        ['Посудомийна машина', 'Чи є посудомийна машина?', Answer::Yes, false],
         // The question is about the commission, the wish is to do without it
-        ['Без комісії', 'Чи треба платити комісію?', Answer::No],
+        ['Без комісії', 'Чи треба платити комісію?', Answer::No, false],
     ];
 
     public function run(): void
@@ -45,10 +46,10 @@ class SearchSeeder extends Seeder
             'floor_max' => 10,
         ]);
 
-        foreach (self::WISHES as [$wish, $question, $expected]) {
+        foreach (self::WISHES as [$wish, $question, $expected, $required]) {
             $search->wishes()->updateOrCreate(
                 ['criterion_id' => Criterion::firstOrCreate(['question' => $question])->id],
-                ['wish' => $wish, 'expected' => $expected],
+                ['wish' => $wish, 'expected' => $expected, 'required' => $required],
             );
         }
     }

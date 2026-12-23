@@ -25,7 +25,8 @@ it('adds a sample search in Odesa for the first person in the bot', function () 
             'Вода без світла' => Answer::Yes,
             'Посудомийна машина' => Answer::Yes,
             'Без комісії' => Answer::No,
-        ]);
+        ])
+        ->and($search->wishes->where('required', true)->pluck('wish')->all())->toBe(['Можна з котом', 'Вода без світла']);
 });
 
 it('can run again without a second search and does not resume a paused one', function () {
