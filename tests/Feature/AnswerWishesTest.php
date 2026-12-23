@@ -1,5 +1,7 @@
 <?php
 
+use App\Ai\ModelFailed;
+use App\Ai\ModelUsage;
 use App\Jobs\AnswerWishes;
 use App\Jobs\MatchListing;
 use App\Jobs\SendCard;
@@ -20,7 +22,6 @@ use App\Questions\Answer;
 use App\Questions\ListingReader;
 use App\Questions\ModelAnswer;
 use App\Questions\Reading;
-use App\Questions\ReadingFailed;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 
@@ -39,11 +40,11 @@ function agreeingReader(?int $failsAfter = null): ListingReader
         public function ask(string $text, array $questions, ?string $model = null): Reading
         {
             if (count($this->calls) === $this->failsAfter) {
-                throw new ReadingFailed('The model is overloaded.');
+                throw new ModelFailed('The model is overloaded.');
             }
             $this->calls[] = $questions;
 
-            return new Reading(array_map(fn (int $id) => new ModelAnswer($id, Answer::Yes, 'Можна'), array_keys($questions)), 'gpt-6-luna', 1000, 200);
+            return new Reading(array_map(fn (int $id) => new ModelAnswer($id, Answer::Yes, 'Можна'), array_keys($questions)), new ModelUsage('gpt-6-luna', 1000, 200));
         }
     };
 }
@@ -120,7 +121,7 @@ it('asks fifteen questions at once and keeps what is paid when the next call fai
     app()->instance(ListingReader::class, $reader = agreeingReader(failsAfter: 1));
     $decision = decisionWithWishes($this->listing, ...Criterion::factory(20)->create());
 
-    expect(fn () => app()->call([new AnswerWishes($decision), 'handle']))->toThrow(ReadingFailed::class)
+    expect(fn () => app()->call([new AnswerWishes($decision), 'handle']))->toThrow(ModelFailed::class)
         ->and($reader->calls)->toHaveCount(1)
         ->and(ListingAnswer::count())->toBe(15);
     Queue::assertNothingPushed();

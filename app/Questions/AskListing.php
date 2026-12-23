@@ -2,6 +2,8 @@
 
 namespace App\Questions;
 
+use App\Ai\ModelFailed;
+use App\Ai\ModelUsage;
 use App\Models\Listing;
 use App\Models\ModelCall;
 
@@ -19,7 +21,7 @@ final class AskListing
     /**
      * @param  non-empty-array<int, string>  $questions
      *
-     * @throws ReadingFailed
+     * @throws ModelFailed
      */
     public function ask(Listing $listing, array $questions, ?string $model = null): Reading
     {
@@ -28,34 +30,20 @@ final class AskListing
 
         try {
             $reading = $this->reader->ask($text, $questions, $model);
-        } catch (ReadingFailed $e) {
-            $this->writeDown($listing, $e->paid ?? new Reading([], $model ?? config('ai.model'), 0, 0), $startedAt, failed: true);
+        } catch (ModelFailed $e) {
+            ModelCall::record($e->paid ?? new ModelUsage($model ?? config('ai.model'), 0, 0), $startedAt, failed: true, listing: $listing);
 
             throw $e;
         }
 
-        $this->writeDown($listing, $reading, $startedAt, failed: false);
+        ModelCall::record($reading->usage, $startedAt, failed: false, listing: $listing);
 
-        return $reading->withAnswers(array_map(
+        return new Reading(array_map(
             fn (ModelAnswer $answer) => $this->isProven($answer, $text)
                 ? $answer
                 : new ModelAnswer($answer->question, Answer::Unknown, null),
             $reading->answers,
-        ));
-    }
-
-    private function writeDown(Listing $listing, Reading $reading, int $startedAt, bool $failed): void
-    {
-        ModelCall::create([
-            // models:compare asks about listings that are not in the database
-            'listing_id' => $listing->id,
-            'model' => $reading->model,
-            'input_tokens' => $reading->inputTokens,
-            'output_tokens' => $reading->outputTokens,
-            'cost' => (int) ceil(round($reading->costUsd() * 1_000_000, 3)),
-            'duration_ms' => intdiv(hrtime(true) - $startedAt, 1_000_000),
-            'failed' => $failed,
-        ]);
+        ), $reading->usage);
     }
 
     private function text(Listing $listing): string

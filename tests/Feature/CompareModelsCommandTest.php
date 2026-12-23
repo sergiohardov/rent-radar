@@ -1,10 +1,10 @@
 <?php
 
+use App\Ai\ModelFailed;
 use App\Questions\Answer;
 use App\Questions\ListingReader;
 use App\Questions\ModelAnswer;
 use App\Questions\Reading;
-use App\Questions\ReadingFailed;
 use Tests\Fakes\FakeListingReader;
 
 const CASES = 'tests/Fixtures/model-eval/cases.json';
@@ -47,7 +47,7 @@ it('counts the listings a model gave no answer about', function () {
     {
         public function ask(string $text, array $questions, ?string $model = null): Reading
         {
-            throw new ReadingFailed('The model is overloaded.');
+            throw new ModelFailed('The model is overloaded.');
         }
     });
 

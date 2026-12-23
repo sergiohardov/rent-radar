@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Ai\ModelUsage;
 use Database\Factories\ModelCallFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -21,6 +22,23 @@ class ModelCall extends Model
     use HasFactory;
 
     public const UPDATED_AT = null;
+
+    /**
+     * @param  int  $startedAt  hrtime(true) before the call
+     */
+    public static function record(ModelUsage $usage, int $startedAt, bool $failed, ?Listing $listing = null): void
+    {
+        self::create([
+            // models:compare asks about listings that are not in the database
+            'listing_id' => $listing?->id,
+            'model' => $usage->model,
+            'input_tokens' => $usage->inputTokens,
+            'output_tokens' => $usage->outputTokens,
+            'cost' => (int) ceil(round($usage->costUsd() * 1_000_000, 3)),
+            'duration_ms' => intdiv(hrtime(true) - $startedAt, 1_000_000),
+            'failed' => $failed,
+        ]);
+    }
 
     /**
      * @return array<string, string>
