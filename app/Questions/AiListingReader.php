@@ -14,7 +14,8 @@ final class AiListingReader implements ListingReader
     public function ask(string $text, array $questions, ?string $model = null): Reading
     {
         $model ??= config('ai.model');
-        $provider = config("ai.models.{$model}.provider")
+        // Not config("ai.models.{$model}"): a name may have a dot in it
+        $provider = config('ai.models')[$model]['provider']
             ?? throw new InvalidArgumentException("The model {$model} is not in config/ai.php.");
 
         try {

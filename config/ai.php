@@ -19,6 +19,9 @@ return [
     'models' => [
         'claude-haiku-5-5' => ['provider' => 'anthropic', 'input_usd' => 0.10, 'output_usd' => 0.50],
         'gpt-6-luna' => ['provider' => 'openai', 'input_usd' => 0.10, 'output_usd' => 0.50],
+        // Stronger ones, to see what the cheap ones miss
+        'claude-sonnet-5-6' => ['provider' => 'anthropic', 'input_usd' => 2.00, 'output_usd' => 10.00],
+        'gpt-6.2-sol' => ['provider' => 'openai', 'input_usd' => 2.00, 'output_usd' => 10.00],
     ],
 
     /*
