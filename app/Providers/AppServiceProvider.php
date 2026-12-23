@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Descriptions\AiDescriptionReader;
+use App\Descriptions\DescriptionReader;
 use App\Money\ExchangeRates;
 use App\Money\NbuExchangeRates;
 use App\Questions\AiListingReader;
@@ -21,6 +23,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->bind(ExchangeRates::class, NbuExchangeRates::class);
         $this->app->bind(ListingReader::class, AiListingReader::class);
+        $this->app->bind(DescriptionReader::class, AiDescriptionReader::class);
         $this->app->singleton(CardSender::class, NutgramCardSender::class);
 
         // Nutgram takes its bot from the config when it is first needed
