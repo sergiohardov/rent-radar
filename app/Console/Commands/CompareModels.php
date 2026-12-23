@@ -1,0 +1,93 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Models\Listing;
+use App\Questions\Answer;
+use App\Questions\AskListing;
+use App\Questions\ModelScore;
+use App\Questions\ReadingFailed;
+use Illuminate\Console\Command;
+
+/**
+ * Asks real models about real listings with known answers. For development: the
+ * listings are not in the production build. Spends money, less than a dollar for
+ * all the models.
+ */
+class CompareModels extends Command
+{
+    protected $signature = 'models:compare
+        {--model=* : models from config/ai.php, all of them if omitted}
+        {--cases=tests/Fixtures/model-eval/cases.json : labelled listings}';
+
+    protected $description = 'Compare language models on listings with known answers (calls the real APIs)';
+
+    public function handle(AskListing $ask): int
+    {
+        $data = json_decode((string) file_get_contents(base_path((string) $this->option('cases'))), true);
+        /** @var list<string> $models */
+        $models = $this->option('model') ?: array_keys(config('ai.models'));
+        $rows = [];
+
+        foreach ($models as $model) {
+            $this->info($model);
+            $score = new ModelScore;
+
+            foreach ($data['cases'] as $case) {
+                $this->check($ask, $model, $case, $data['questions'], $score);
+            }
+
+            $rows[] = [
+                $model,
+                $score->right,
+                $score->wrong,
+                $score->vague,
+                $score->failed,
+                sprintf('$%.5f', $score->costPerListing()),
+                sprintf('%.1f s', $score->secondsPerListing()),
+            ];
+        }
+
+        $this->newLine();
+        $this->table(['Model', 'Right', 'Wrong yes/no', 'Vague', 'No answer', 'Cost per listing', 'Time per listing'], $rows);
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * @param  array{id: string, listing: array<string, string|null>, expected: array<string, list<string>>}  $case
+     * @param  array<string, string>  $allQuestions
+     */
+    private function check(AskListing $ask, string $model, array $case, array $allQuestions, ModelScore $score): void
+    {
+        // The model gets numbers, as in the app, the keys are only for people
+        $keys = array_keys($case['expected']);
+        $questions = array_map(fn (string $key) => $allQuestions[$key], $keys);
+        $startedAt = microtime(true);
+
+        try {
+            /** @var non-empty-list<string> $questions */
+            $reading = $ask->ask(new Listing($case['listing']), $questions, $model);
+        } catch (ReadingFailed $e) {
+            $score->failed++;
+            $this->error("  {$case['id']}: {$e->getMessage()}");
+
+            return;
+        }
+
+        $score->addReading($reading, microtime(true) - $startedAt);
+
+        foreach ($reading->answers as $answer) {
+            $key = $keys[$answer->question];
+            $expected = array_map(Answer::from(...), $case['expected'][$key]);
+
+            if (! $score->add($expected, $answer->answer)) {
+                $this->line(sprintf(
+                    '  %s %s: %s, expected %s%s',
+                    $case['id'], $key, $answer->answer->value, implode(' or ', $case['expected'][$key]),
+                    $answer->quote !== null ? " \"{$answer->quote}\"" : '',
+                ));
+            }
+        }
+    }
+}
