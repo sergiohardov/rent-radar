@@ -95,6 +95,18 @@ it('shows only the end of the key in use', function () {
     openSecret('openai_key')->assertSet('mountedActions.0.data.openai_key', null)->assertDontSee('sk-secret');
 });
 
+it('shows the beginning of a key, which is no secret', function (array $saved, string $shown) {
+    Settings::current()->fill($saved)->save();
+
+    $this->get('/admin/settings')->assertSee($shown)->assertDontSee('SECRET');
+})->with([
+    'project key' => [['openai_key' => 'sk-proj-SECRET-4444'], 'sk-proj-••••4444'],
+    'service key' => [['openai_key' => 'sk-svcacct-SECRET-4444'], 'sk-svcacct-••••4444'],
+    'old key' => [['openai_key' => 'sk-SECRET-4444'], 'sk-••••4444'],
+    'unknown kind' => [['openai_key' => 'SECRET-4444'], '••••4444'],
+    'bot' => [['bot_token' => '8123456789:SECRET-4444'], '8123456789:••••4444'],
+]);
+
 it('checks a key without saving it', function () {
     Http::fake(['api.openai.com/v1/models' => Http::sequence()->push(['data' => []])->push([], 401)]);
 

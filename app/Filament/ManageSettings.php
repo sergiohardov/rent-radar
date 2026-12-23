@@ -41,6 +41,12 @@ class ManageSettings extends Page
     // Below the other sections, the admins included
     protected static ?int $navigationSort = 200;
 
+    /** The beginning of a token: the number of the bot, anyone can see it in Telegram */
+    private const string BOT_ID = '/^\d+:/';
+
+    /** The beginning of a key. Only the known kinds: in an old key the secret part starts right after "sk-" */
+    private const string KEY_KIND = '/^sk-((proj|svcacct|admin)-)?/';
+
     /** @var array<string, mixed>|null What is typed in the form */
     public ?array $data = [];
 
@@ -70,14 +76,14 @@ class ManageSettings extends Page
             Section::make(__('admin.settings.bot.title'))
                 ->description(fn (BotAccount $bot): ?string => filled($bot->username()) ? (string) __('admin.settings.bot.now', ['name' => $bot->username()]) : null)
                 ->schema([
-                    $this->secretEntry('bot_token', app(BotAccount::class)->token(...), 'bot.none')
+                    $this->secretEntry('bot_token', app(BotAccount::class)->token(...), self::BOT_ID, 'bot.none')
                         ->label(__('admin.settings.bot.token'))
                         ->suffixAction($this->editBot()),
                 ]),
             Section::make(__('admin.settings.model.title'))
                 ->description(__('admin.settings.model.uses', ['model' => config('ai.model')]))
                 ->schema([
-                    $this->secretEntry('openai_key', app(OpenAiKey::class)->current(...), 'model.no_key')
+                    $this->secretEntry('openai_key', app(OpenAiKey::class)->current(...), self::KEY_KIND, 'model.no_key')
                         ->label(__('admin.settings.model.key'))
                         ->suffixAction($this->editKey()),
                 ]),
@@ -151,11 +157,11 @@ class ManageSettings extends Page
     /**
      * @param  Closure(): ?string  $secret
      */
-    private function secretEntry(string $name, Closure $secret, string $none): TextEntry
+    private function secretEntry(string $name, Closure $secret, string $openPart, string $none): TextEntry
     {
         return TextEntry::make($name)
             // Not a placeholder: with it Filament does not show the button
-            ->state(fn (): string => $this->masked($secret()) ?? __("admin.settings.{$none}"))
+            ->state(fn (): string => $this->masked($secret(), $openPart) ?? __("admin.settings.{$none}"))
             ->color(fn (): ?string => blank($secret()) ? 'gray' : null)
             // Otherwise the button goes to the far edge of the page, away from the key
             ->extraEntryWrapperAttributes(['style' => 'width: fit-content'])
@@ -308,11 +314,18 @@ class ManageSettings extends Page
     }
 
     /**
-     * The end is enough to tell which key it is. The rest must not get to the browser.
+     * "sk-proj-••••1234": the beginning is no secret, and the end tells which key it is.
+     * The rest must not get to the browser.
      */
-    private function masked(#[SensitiveParameter] ?string $secret): ?string
+    private function masked(#[SensitiveParameter] ?string $secret, string $openPart): ?string
     {
-        return blank($secret) ? null : '••••'.substr($secret, -4);
+        if (blank($secret)) {
+            return null;
+        }
+
+        preg_match($openPart, $secret, $beginning);
+
+        return ($beginning[0] ?? '').'••••'.substr($secret, -4);
     }
 
     /**
