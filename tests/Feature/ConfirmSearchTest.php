@@ -7,7 +7,6 @@ use App\Descriptions\Description;
 use App\Descriptions\DescriptionReader;
 use App\Descriptions\Housing;
 use App\Matching\EuroTwoRoomChoice;
-use App\Matching\SearchStatus;
 use App\Models\City;
 use App\Models\Criterion;
 use App\Models\Search;
@@ -143,20 +142,29 @@ it('creates the search when the person confirms', function () {
         ->assertRaw(fn ($request) => $request->getRaw('reply_markup')['keyboard'][0][0]['text'] === 'Мій пошук', 2);
 
     $search = Search::active()->sole();
-    expect($search->text)->toBe(UNDERSTOOD)
-        ->and($search->only('user_id', 'city_id', 'status', 'price_max', 'price_currency', 'rooms_min', 'rooms_max', 'euro_two_room',
-            'floor_min', 'floor_max', 'not_last_floor', 'area_min', 'area_max'))->toBe([
-                'user_id' => $this->user->id, 'city_id' => $this->odesa->id, 'status' => SearchStatus::Active,
-                'price_max' => 400, 'price_currency' => Currency::Usd, 'rooms_min' => 1, 'rooms_max' => 2, 'euro_two_room' => EuroTwoRoomChoice::Reject,
-                'floor_min' => 2, 'floor_max' => 9, 'not_last_floor' => true, 'area_min' => 40, 'area_max' => 60,
-            ])
-        ->and($search->wishes->map(fn ($wish) => [$wish->wish, $wish->criterion->question, $wish->expected, $wish->required])->all())->toBe([
-                ['Є посудомийна машина', 'Чи є посудомийна машина?', Answer::Yes, false],
-                ['Можна з котом', 'Чи можна жити з котом?', Answer::Yes, true],
-                ['Без комісії', 'Чи треба платити комісію?', Answer::No, true],
-            ])
-        // the known question is not added twice
-        ->and(Criterion::count())->toBe(3)
+    $wishes = $search->wishes->map(fn ($wish) => [$wish->wish, $wish->criterion->question, $wish->expected, $wish->required]);
+
+    expect($search)
+        ->user_id->toBe($this->user->id)
+        ->city_id->toBe($this->odesa->id)
+        ->text->toBe(UNDERSTOOD)
+        ->price_max->toBe(400)
+        ->price_currency->toBe(Currency::Usd)
+        ->rooms_min->toBe(1)
+        ->rooms_max->toBe(2)
+        ->euro_two_room->toBe(EuroTwoRoomChoice::Reject)
+        ->floor_min->toBe(2)
+        ->floor_max->toBe(9)
+        ->not_last_floor->toBeTrue()
+        ->area_min->toBe(40)
+        ->area_max->toBe(60);
+    expect($wishes->all())->toBe([
+        ['Є посудомийна машина', 'Чи є посудомийна машина?', Answer::Yes, false],
+        ['Можна з котом', 'Чи можна жити з котом?', Answer::Yes, true],
+        ['Без комісії', 'Чи треба платити комісію?', Answer::No, true],
+    ]);
+    // the known question is not added twice
+    expect(Criterion::count())->toBe(3)
         ->and(SearchDraft::count())->toBe(0);
 });
 
