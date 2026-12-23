@@ -78,10 +78,13 @@ backup_database() {
     find backups -name '*.sql.gz' | sort -r | tail -n "+$((KEEP_BACKUPS + 1))" | xargs -r rm -f
 }
 
-# bootstrap/cache is replaced too: the config cached by another version must not survive
+# Nothing cached by another version may survive in bootstrap/cache. It is emptied once more
+# at the end: /up answers in maintenance mode too, and a request in the middle of the copying
+# makes Laravel save the list of packages while vendor is still old
 put_code() {
     rsync -a --checksum --delete "${KEEP_FILES[@]}" "$1/" "$APP_DIR/" \
-        && rsync -a --ignore-existing "$1/storage/" "$APP_DIR/storage/"
+        && rsync -a --ignore-existing "$1/storage/" "$APP_DIR/storage/" \
+        && rm -f "$APP_DIR"/bootstrap/cache/*.php
 }
 
 # A failed release is not tried again every minute; delete the file "failed" to retry

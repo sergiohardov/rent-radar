@@ -160,6 +160,21 @@ test('a new release replaces the code and keeps what belongs to the hosting', fu
     }
 });
 
+test('a request in the middle of the update does not leave the packages of the old version', function () {
+    publishRelease('v0.1.0', ['bootstrap/cache/.gitignore' => '*']);
+    runUpdate();
+    publishRelease('v0.2.0', ['bootstrap/cache/.gitignore' => '*']);
+    // /up answers in maintenance mode too, and Laravel writes the list of packages when there is none
+    $rsync = trim((new Process(['which', 'rsync']))->mustRun()->getOutput());
+    executable("{$this->root}/bin/rsync", "{$rsync} \"\$@\" && echo old > {$this->root}/app/bootstrap/cache/packages.php");
+
+    runUpdate();
+
+    expect(appVersion())->toBe('v0.2.0')
+        ->and("{$this->root}/app/bootstrap/cache/packages.php")->not->toBeFile()
+        ->and("{$this->root}/app/bootstrap/cache/.gitignore")->toBeFile();
+});
+
 test('the database is saved before the update, five copies are kept', function () {
     foreach (range(1, 7) as $n) {
         $this->files->ensureDirectoryExists("{$this->root}/deploy/backups");
