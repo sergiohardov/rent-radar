@@ -45,7 +45,7 @@ final class ModelScore
     public function addReading(Reading $reading, float $seconds): void
     {
         $this->listings++;
-        $this->costUsd += $reading->costUsd();
+        $this->costUsd += $reading->usage->costUsd();
         $this->seconds += $seconds;
     }
 

@@ -1,10 +1,10 @@
 <?php
 
+use App\Ai\ModelFailed;
 use App\Models\Settings;
 use App\Questions\AiListingReader;
 use App\Questions\Answer;
 use App\Questions\ModelAnswer;
-use App\Questions\ReadingFailed;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
@@ -47,8 +47,8 @@ it('asks Claude and reads the answer', function () {
     $reading = app(AiListingReader::class)->ask('Здам, можна з котом', [7 => 'Чи можна з котом?']);
 
     expect($reading->answers)->toEqual([new ModelAnswer(7, Answer::Yes, 'можна з котом')])
-        ->and($reading->model)->toBe(CLAUDE)
-        ->and($reading->costUsd())->toEqualWithDelta((900 * 0.10 + 60 * 0.50) / 1_000_000, 1e-9);
+        ->and($reading->usage->model)->toBe(CLAUDE)
+        ->and($reading->usage->costUsd())->toEqualWithDelta((900 * 0.10 + 60 * 0.50) / 1_000_000, 1e-9);
     Http::assertSent(fn (Request $request) => $request['model'] === CLAUDE
         && $request['output_config']['format']['type'] === 'json_schema'
         && $request['output_config']['effort'] === 'low'
@@ -61,7 +61,7 @@ it('asks OpenAI, which must not keep the text', function () {
     $reading = app(AiListingReader::class)->ask('Здам, можна з котом', ['Чи можна з котом?'], GPT);
 
     expect($reading->answers[0]->answer)->toBe(Answer::Yes)
-        ->and($reading->model)->toBe(GPT);
+        ->and($reading->usage->model)->toBe(GPT);
     Http::assertSent(fn (Request $request) => $request['model'] === GPT
         && $request['store'] === false
         && $request['text']['format']['strict'] === true
@@ -80,7 +80,7 @@ it('does not take silence for "the listing does not say"', function (string $mod
     'overloaded' => [CLAUDE, ['type' => 'error', 'error' => ['type' => 'overloaded_error', 'message' => 'Busy']], 529],
     'a wrong request' => [CLAUDE, ['type' => 'error', 'error' => ['type' => 'invalid_request_error', 'message' => 'Bad']], 400],
     'a wrong key' => [GPT, ['error' => ['message' => 'Bad key']], 401],
-])->throws(ReadingFailed::class);
+])->throws(ModelFailed::class);
 
 it('needs every question answered once', function (int ...$ids) {
     Http::fake(['*' => Http::response(claudeResponse(answersJson(...$ids)))]);
@@ -90,14 +90,14 @@ it('needs every question answered once', function (int ...$ids) {
     'one is missing' => [1],
     'one is extra' => [1, 2, 3],
     'one is twice' => [1, 1, 2],
-])->throws(ReadingFailed::class);
+])->throws(ModelFailed::class);
 
 it('knows a model with a dot in its name', function () {
     Http::fake(['*' => Http::response(gptResponse(['type' => 'output_text', 'text' => answersJson(0)]))]);
 
     $reading = app(AiListingReader::class)->ask('Здам, можна з котом', ['Чи можна з котом?'], 'gpt-6.2-sol');
 
-    expect($reading->costUsd())->toEqualWithDelta((800 * 2 + 70 * 10) / 1_000_000, 1e-9);
+    expect($reading->usage->costUsd())->toEqualWithDelta((800 * 2 + 70 * 10) / 1_000_000, 1e-9);
 });
 
 it('says which model is not known', function () {
@@ -117,7 +117,7 @@ it('tells what a useless reply has cost', function (string $reply) {
 
     try {
         app(AiListingReader::class)->ask('Здам', [1 => 'Чи можна з котом?'], GPT);
-    } catch (ReadingFailed $e) {
+    } catch (ModelFailed $e) {
         expect([$e->paid->inputTokens, $e->paid->outputTokens])->toBe([800, 70]);
 
         return;

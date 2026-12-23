@@ -2,9 +2,9 @@
 
 namespace App\Console\Commands;
 
+use App\Ai\ModelFailed;
 use App\Models\Listing;
 use App\Questions\AskListing;
-use App\Questions\ReadingFailed;
 use Illuminate\Console\Command;
 
 /**
@@ -41,7 +41,7 @@ class AskAboutListing extends Command
 
         try {
             $reading = $ask->ask($listing, $questions, $model);
-        } catch (ReadingFailed $e) {
+        } catch (ModelFailed $e) {
             $this->error($e->getMessage());
 
             return self::FAILURE;
@@ -54,7 +54,7 @@ class AskAboutListing extends Command
         ));
         $this->line(sprintf(
             '%s: %d tokens in, %d out, $%.5f, %.1f s',
-            $reading->model, $reading->inputTokens, $reading->outputTokens, $reading->costUsd(), microtime(true) - $startedAt,
+            $reading->usage->model, $reading->usage->inputTokens, $reading->usage->outputTokens, $reading->usage->costUsd(), microtime(true) - $startedAt,
         ));
 
         return self::SUCCESS;

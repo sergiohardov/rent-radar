@@ -1,5 +1,7 @@
 <?php
 
+use App\Ai\ModelFailed;
+use App\Ai\ModelUsage;
 use App\Models\Listing;
 use App\Models\ModelCall;
 use App\Questions\Answer;
@@ -7,7 +9,6 @@ use App\Questions\AskListing;
 use App\Questions\ListingReader;
 use App\Questions\ModelAnswer;
 use App\Questions\Reading;
-use App\Questions\ReadingFailed;
 use Tests\Fakes\FakeListingReader;
 
 function checkedAnswer(string $description, Answer $answer, ?string $quote): ModelAnswer
@@ -77,20 +78,20 @@ it('writes down what a call has cost', function () {
         ->toBe(['listing_id' => $listing->id, 'model' => 'gpt-6-luna', 'input_tokens' => 1000, 'output_tokens' => 200, 'cost' => 200, 'failed' => false]);
 });
 
-it('writes down a failed call and what was paid for it', function (?Reading $paid, int $cost) {
+it('writes down a failed call and what was paid for it', function (?ModelUsage $paid, int $cost) {
     $reader = new class($paid) implements ListingReader
     {
-        public function __construct(private ?Reading $paid) {}
+        public function __construct(private ?ModelUsage $paid) {}
 
         public function ask(string $text, array $questions, ?string $model = null): Reading
         {
-            throw new ReadingFailed('No answers.', $this->paid);
+            throw new ModelFailed('No answers.', $this->paid);
         }
     };
 
-    expect(fn () => (new AskListing($reader))->ask(Listing::factory()->make(), ['Чи можна з котом?']))->toThrow(ReadingFailed::class)
+    expect(fn () => (new AskListing($reader))->ask(Listing::factory()->make(), ['Чи можна з котом?']))->toThrow(ModelFailed::class)
         ->and(ModelCall::sole()->only('listing_id', 'cost', 'failed'))->toBe(['listing_id' => null, 'cost' => $cost, 'failed' => true]);
 })->with([
-    'a reply of no use' => [new Reading([], 'gpt-6-luna', 1000, 200), 200],
+    'a reply of no use' => [new ModelUsage('gpt-6-luna', 1000, 200), 200],
     'no reply at all' => [null, 0],
 ]);

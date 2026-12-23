@@ -1,11 +1,11 @@
 <?php
 
+use App\Ai\ModelFailed;
 use App\Models\Listing;
 use App\Questions\Answer;
 use App\Questions\ListingReader;
 use App\Questions\ModelAnswer;
 use App\Questions\Reading;
-use App\Questions\ReadingFailed;
 use Tests\Fakes\FakeListingReader;
 
 it('prints the answers, the quotes and the price', function () {
@@ -30,7 +30,7 @@ it('explains what went wrong', function (Closure $arguments, string $message) {
     {
         public function ask(string $text, array $questions, ?string $model = null): Reading
         {
-            throw new ReadingFailed('The model is overloaded.');
+            throw new ModelFailed('The model is overloaded.');
         }
     });
 

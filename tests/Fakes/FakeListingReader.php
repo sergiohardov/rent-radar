@@ -2,6 +2,7 @@
 
 namespace Tests\Fakes;
 
+use App\Ai\ModelUsage;
 use App\Questions\ListingReader;
 use App\Questions\ModelAnswer;
 use App\Questions\Reading;
@@ -25,6 +26,6 @@ final class FakeListingReader implements ListingReader
     {
         $this->text = $text;
 
-        return new Reading($this->answers, $model ?? 'claude-haiku-5-5', 1000, 200);
+        return new Reading($this->answers, new ModelUsage($model ?? 'claude-haiku-5-5', 1000, 200));
     }
 }

@@ -1,0 +1,161 @@
+<?php
+
+use App\Ai\ModelFailed;
+use App\Descriptions\AiDescriptionReader;
+use App\Descriptions\DescribedWish;
+use App\Descriptions\Description;
+use App\Descriptions\Housing;
+use App\Descriptions\MentionedPlace;
+use App\Matching\EuroTwoRoomChoice;
+use App\Models\Criterion;
+use App\Models\ModelCall;
+use App\Models\SearchCriterion;
+use App\Models\Settings;
+use App\Money\Currency;
+use App\Questions\Answer;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+
+/**
+ * Reads a description with OpenAI answering this. Not given means that the person did not say it.
+ *
+ * @param  array<string, mixed>  $answer
+ */
+function understand(array $answer, string $text = 'Двокімнатна в Одесі до 15к'): Description
+{
+    Http::fake(['api.openai.com/*' => Http::response([
+        'id' => 'resp_1', 'status' => 'completed', 'model' => 'gpt-6-luna',
+        'output' => [['type' => 'message', 'id' => 'msg_1', 'role' => 'assistant', 'status' => 'completed', 'content' => [
+            ['type' => 'output_text', 'text' => json_encode($answer + [
+                'is_search' => true, 'housing' => 'flat', 'cities' => ['Одеса'],
+                'price_max' => null, 'currency' => 'UAH',
+                'rooms_min' => null, 'rooms_max' => null, 'euro_two_room' => 'flag',
+                'floor_min' => null, 'floor_max' => null, 'not_last_floor' => false,
+                'area_min' => null, 'area_max' => null,
+                'places' => [], 'wishes' => [], 'unclear' => [],
+            ])],
+        ]]],
+        'usage' => ['input_tokens' => 1000, 'output_tokens' => 400],
+    ])]);
+
+    return app(AiDescriptionReader::class)->read($text);
+}
+
+/**
+ * @return array<string, mixed>
+ */
+function wish(string $question, ?int $id = null, string $expected = 'yes', bool $required = true, string $wish = 'Бажання'): array
+{
+    return ['wish' => $wish, 'criterion_id' => $id, 'question' => $question, 'expected' => $expected, 'required' => $required];
+}
+
+beforeEach(function () {
+    Settings::current()->fill(['openai_key' => 'panel-key'])->save();
+});
+
+it('turns the answer into the conditions of a search', function () {
+    $cat = Criterion::factory()->create(['question' => 'Чи можна жити з котом?']);
+
+    $description = understand([
+        'price_max' => 400, 'currency' => 'USD', 'rooms_min' => 2, 'rooms_max' => 2, 'euro_two_room' => 'reject',
+        'floor_min' => 2, 'floor_max' => 10, 'not_last_floor' => true, 'area_min' => 40,
+        'places' => [['mention' => 'район Сахарова', 'within' => 'посёлок Котовского', 'wanted' => true]],
+        'wishes' => [wish('Чи можна жити з котом?', $cat->id, wish: 'Можна з котом'), wish('Чи є балкон?', required: false, wish: 'Балкон')],
+        'unclear' => ['уютная'],
+    ]);
+
+    expect($description)
+        ->isSearch->toBeTrue()
+        ->housing->toBe(Housing::Flat)
+        ->cities->toBe(['Одеса'])
+        ->priceMax->toBe(400)
+        ->currency->toBe(Currency::Usd)
+        ->roomsMin->toBe(2)
+        ->roomsMax->toBe(2)
+        ->euroTwoRoom->toBe(EuroTwoRoomChoice::Reject)
+        ->floorMin->toBe(2)
+        ->floorMax->toBe(10)
+        ->notLastFloor->toBeTrue()
+        ->areaMin->toBe(40)
+        ->areaMax->toBeNull()
+        ->places->toEqual([new MentionedPlace('район Сахарова', 'посёлок Котовского', wanted: true)])
+        ->wishes->toEqual([
+            new DescribedWish('Можна з котом', $cat->id, 'Чи можна жити з котом?', Answer::Yes, required: true),
+            new DescribedWish('Балкон', null, 'Чи є балкон?', Answer::Yes, required: false),
+        ])
+        ->unclear->toBe(['уютная']);
+});
+
+it('shows the model the most used questions and the message as data', function () {
+    $rare = Criterion::factory()->create(['question' => 'Чи є камін?']);
+    $popular = Criterion::factory()->create(['question' => 'Чи є ліфт?']);
+    SearchCriterion::factory(2)->for($popular)->create();
+
+    understand([], text: 'Двушка до 15к');
+
+    Http::assertSent(fn (Request $request) => str_contains(
+        json_encode($request['input'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+        "Known questions:\\n{$popular->id}. Чи є ліфт?\\n{$rare->id}. Чи є камін?\\n\\n<message>\\nДвушка до 15к\\n</message>",
+    ) && $request['store'] === false);
+});
+
+it('does not trust the number of a question', function () {
+    $lift = Criterion::factory()->create(['question' => 'Чи є ліфт?']);
+
+    $wishes = understand(['wishes' => [
+        wish('Чи є балкон?', id: 999),
+        // a known question without its number
+        wish('Чи є ліфт?'),
+    ]])->wishes;
+
+    expect(array_map(fn (DescribedWish $wish) => [$wish->criterionId, $wish->question], $wishes))
+        ->toBe([[null, 'Чи є балкон?'], [$lift->id, 'Чи є ліфт?']]);
+});
+
+it('does not repeat in the name that a wish is optional', function () {
+    $wishes = understand(['wishes' => [wish('Чи є балкон?', required: false, wish: 'Бажано з балконом')]])->wishes;
+
+    expect($wishes[0])->wish->toBe('З балконом')->required->toBeFalse();
+});
+
+it('asks one question once', function () {
+    expect(understand(['wishes' => [wish('Чи є ліфт?'), wish('чи є ліфт?', required: false)]])->wishes)->toHaveCount(1);
+});
+
+it('drops a larger place named twice, but not one named for itself', function () {
+    $places = understand(['places' => [
+        ['mention' => 'район Сахарова', 'within' => 'посёлок Котовского', 'wanted' => true],
+        ['mention' => 'Посёлок Котовского', 'within' => null, 'wanted' => true],
+        ['mention' => 'Черёмушки', 'within' => null, 'wanted' => false],
+    ]])->places;
+
+    expect(array_column($places, 'mention'))->toBe(['район Сахарова', 'Черёмушки']);
+});
+
+it('takes a senseless answer for a failure of the model', function (array $answer) {
+    expect(fn () => understand($answer))->toThrow(ModelFailed::class);
+
+    // it is paid all the same
+    expect(ModelCall::sole()->only('failed', 'input_tokens', 'listing_id'))
+        ->toBe(['failed' => true, 'input_tokens' => 1000, 'listing_id' => null]);
+})->with([
+    'from more to less' => [['rooms_min' => 3, 'rooms_max' => 2]],
+    'a free flat' => [['price_max' => 0]],
+    'a tower' => [['floor_max' => 500]],
+    'an endless wish' => [['wishes' => [wish(str_repeat('ї', 256))]]],
+]);
+
+it('writes down what the call has cost', function () {
+    understand([]);
+
+    expect(ModelCall::sole()->only('model', 'cost', 'failed'))
+        // 1000 tokens in and 400 out, in millionths of a dollar
+        ->toBe(['model' => 'gpt-6-luna', 'cost' => 300, 'failed' => false]);
+});
+
+it('writes down a call without an answer', function () {
+    Http::fake(['*' => Http::response(['error' => ['message' => 'Bad key']], 401)]);
+
+    expect(fn () => app(AiDescriptionReader::class)->read('Двушка до 15к'))->toThrow(ModelFailed::class)
+        ->and(ModelCall::sole()->only('failed', 'cost'))->toBe(['failed' => true, 'cost' => 0]);
+});

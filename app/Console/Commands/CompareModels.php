@@ -2,11 +2,11 @@
 
 namespace App\Console\Commands;
 
+use App\Ai\ModelFailed;
 use App\Models\Listing;
 use App\Questions\Answer;
 use App\Questions\AskListing;
 use App\Questions\ModelScore;
-use App\Questions\ReadingFailed;
 use Illuminate\Console\Command;
 
 /**
@@ -68,7 +68,7 @@ class CompareModels extends Command
         try {
             /** @var non-empty-list<string> $questions */
             $reading = $ask->ask(new Listing($case['listing']), $questions, $model);
-        } catch (ReadingFailed $e) {
+        } catch (ModelFailed $e) {
             $score->failed++;
             $this->error("  {$case['id']}: {$e->getMessage()}");
 
