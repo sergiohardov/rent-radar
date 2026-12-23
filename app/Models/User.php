@@ -19,6 +19,9 @@ class User extends Model
     /** @use HasFactory<UserFactory> */
     use HasFactory;
 
+    /** Since the last message or button about the search */
+    private const BUSY_MINUTES = 5;
+
     /**
      * One search per person: the bot keeps to it, the table does not forbid more.
      *
@@ -35,6 +38,15 @@ class User extends Model
     public function searchDraft(): HasOne
     {
         return $this->hasOne(SearchDraft::class);
+    }
+
+    /**
+     * Whether the person is in the middle of describing or changing a search. A card now would
+     * push that message away. They may have left it, so it counts only for a few minutes.
+     */
+    public function isBusyWithSearch(): bool
+    {
+        return $this->searchDraft()->where('updated_at', '>', now()->subMinutes(self::BUSY_MINUTES))->exists();
     }
 
     public function isBlocked(): bool

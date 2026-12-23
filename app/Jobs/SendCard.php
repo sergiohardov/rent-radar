@@ -19,8 +19,11 @@ class SendCard implements ShouldQueue
 {
     use Queueable;
 
-    /** Waiting for Telegram's limit is not a failure, so failures are counted, not tries */
+    /** Waiting for Telegram's limit or for the person is not a failure, so failures are counted, not tries */
     public int $maxExceptions = 3;
+
+    /** How often to look whether the person has finished with the search, the queue runs once a minute */
+    private const WAIT_SECONDS = 60;
 
     /** Seconds before another try after a failure */
     public int $backoff = 60;
@@ -45,6 +48,13 @@ class SendCard implements ShouldQueue
         // The job may run twice, the card must not come twice. And meanwhile the search
         // may have been paused or the chat closed
         if ($this->decision->sent_at !== null || $search->isPaused() || ! $user->isReachable()) {
+            return;
+        }
+
+        // The person is changing the search: the card would push that message away
+        if ($user->isBusyWithSearch()) {
+            $this->release(self::WAIT_SECONDS);
+
             return;
         }
 

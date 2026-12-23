@@ -4,6 +4,7 @@ use App\Jobs\SendCard;
 use App\Models\Decision;
 use App\Models\Listing;
 use App\Models\Search;
+use App\Models\SearchDraft;
 use App\Models\User;
 use App\Telegram\BotBlocked;
 use App\Telegram\CardSender;
@@ -66,6 +67,33 @@ it('sends the same flat to two people', function () {
     Decision::factory(2)->for($listing)->create()->each(fn (Decision $decision) => SendCard::dispatch($decision));
 
     expect($sender->sent)->toHaveCount(2);
+});
+
+it('waits while the person is changing the search', function () {
+    $decision = Decision::factory()->create();
+    SearchDraft::factory()->create(['user_id' => $decision->search->user_id]);
+    $sender = new FakeCardSender;
+
+    $job = (new SendCard($decision))->withFakeQueueInteractions();
+    $job->handle($sender);
+
+    $job->assertReleased(60);
+    expect($sender->sent)->toBe([]);
+
+    // They have left it halfway: a good flat is gone in hours
+    $this->travel(5)->minutes();
+    (new SendCard($decision))->handle($sender);
+
+    expect($sender->sent)->toBe([$decision->id]);
+});
+
+it('does not wait for another person', function () {
+    app()->instance(CardSender::class, $sender = new FakeCardSender);
+    SearchDraft::factory()->create();
+
+    SendCard::dispatch(Decision::factory()->create());
+
+    expect($sender->sent)->toHaveCount(1);
 });
 
 it('does not write to those who closed the chat after the matching', function (string $close) {
