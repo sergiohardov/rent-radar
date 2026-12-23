@@ -6,7 +6,6 @@ use App\Matching\SearchStatus;
 use App\Models\Search;
 use App\Models\User;
 use SergiX44\Nutgram\Nutgram;
-use SergiX44\Nutgram\Telegram\Exceptions\TelegramException;
 use SergiX44\Nutgram\Telegram\Properties\ParseMode;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
@@ -23,10 +22,11 @@ class MySearchHandler
 
     public function __invoke(Nutgram $bot): void
     {
-        $search = $this->person($bot)?->search;
+        $user = $this->person($bot);
+        $search = $user->search;
 
         if ($search === null) {
-            $bot->sendMessage(__('search.none'), reply_markup: Menu::keyboard());
+            $bot->sendMessage(__('search.none'), reply_markup: Menu::keyboard($user));
 
             return;
         }
@@ -51,7 +51,7 @@ class MySearchHandler
             return;
         }
 
-        $this->edit($bot, __('search.delete'), (new InlineKeyboardMarkup)->addRow(
+        PressedMessage::edit($bot, __('search.delete'), (new InlineKeyboardMarkup)->addRow(
             $this->button('delete-yes', $search),
             $this->button('delete-no', $search),
         ));
@@ -68,7 +68,9 @@ class MySearchHandler
         }
 
         $search->delete();
-        $this->edit($bot, __('search.deleted'));
+        PressedMessage::edit($bot, __('search.deleted'));
+        // An edited message cannot change the menu, and it still offers the deleted search
+        $bot->sendMessage(__('search.none'), reply_markup: Menu::keyboard($this->person($bot)));
     }
 
     public function keep(Nutgram $bot, string $id): void
@@ -96,7 +98,7 @@ class MySearchHandler
      */
     private function pressed(Nutgram $bot, string $id): ?Search
     {
-        $search = $this->person($bot)?->search()->find($id);
+        $search = $this->person($bot)->search()->find($id);
 
         // Until this the button shows that it is loading
         $search === null
@@ -106,29 +108,15 @@ class MySearchHandler
         return $search;
     }
 
-    private function person(Nutgram $bot): ?User
+    /** OnlyPeopleInside has already checked that they are here */
+    private function person(Nutgram $bot): User
     {
-        return User::firstWhere('telegram_id', $bot->userId());
+        return User::where('telegram_id', $bot->userId())->firstOrFail();
     }
 
     private function show(Nutgram $bot, Search $search): void
     {
-        $this->edit($bot, $this->summary->text($search), $this->buttons($search));
-    }
-
-    /**
-     * Changes the message the pressed button is under.
-     */
-    private function edit(Nutgram $bot, string $text, ?InlineKeyboardMarkup $buttons = null): void
-    {
-        try {
-            $bot->editMessageText($text, parse_mode: ParseMode::HTML, reply_markup: $buttons);
-        } catch (TelegramException $e) {
-            // A second quick press: the first one has already changed the message
-            if (! str_contains($e->getMessage(), 'message is not modified')) {
-                throw $e;
-            }
-        }
+        PressedMessage::edit($bot, $this->summary->text($search), $this->buttons($search));
     }
 
     private function buttons(Search $search): InlineKeyboardMarkup

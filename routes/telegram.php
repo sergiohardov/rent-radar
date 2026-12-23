@@ -5,10 +5,11 @@
 /** @var Nutgram $bot */
 
 use App\Telegram\BotBlockHandler;
-use App\Telegram\HintHandler;
+use App\Telegram\CreateSearchHandler;
 use App\Telegram\MorePhotosHandler;
 use App\Telegram\MySearchHandler;
 use App\Telegram\OnlyPeopleInside;
+use App\Telegram\OtherMessageHandler;
 use App\Telegram\RejectBlockedUsers;
 use App\Telegram\StartHandler;
 use SergiX44\Nutgram\Nutgram;
@@ -24,6 +25,7 @@ $bot->onCommand('start {code}', StartHandler::class);
 $bot->group(function (Nutgram $bot) {
     // A button of the menu sends its own text, as if the person wrote it
     $bot->onText(__('bot.menu.my_search'), MySearchHandler::class);
+    $bot->onText(__('bot.menu.create_search'), CreateSearchHandler::class);
 
     // The buttons under the search
     $bot->onCallbackQueryData('search:pause:{id}', [MySearchHandler::class, 'pause']);
@@ -32,8 +34,12 @@ $bot->group(function (Nutgram $bot) {
     $bot->onCallbackQueryData('search:delete-yes:{id}', [MySearchHandler::class, 'delete']);
     $bot->onCallbackQueryData('search:delete-no:{id}', [MySearchHandler::class, 'keep']);
 
-    // Any other message: unknown words, a photo, a voice
-    $bot->fallbackOn(UpdateType::MESSAGE, HintHandler::class);
+    // The buttons under the description of a new search
+    $bot->onCallbackQueryData('draft:rewrite:{id}', [CreateSearchHandler::class, 'rewrite']);
+    $bot->onCallbackQueryData('draft:cancel:{id}', [CreateSearchHandler::class, 'cancel']);
+
+    // Any other message: the description the bot has asked for, or something it does not understand
+    $bot->fallbackOn(UpdateType::MESSAGE, OtherMessageHandler::class);
 })->middleware(OnlyPeopleInside::class);
 
 // The buttons under a card

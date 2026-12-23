@@ -29,6 +29,14 @@ class User extends Model
         return $this->hasOne(Search::class);
     }
 
+    /**
+     * @return HasOne<SearchDraft, $this>
+     */
+    public function searchDraft(): HasOne
+    {
+        return $this->hasOne(SearchDraft::class);
+    }
+
     public function isBlocked(): bool
     {
         return $this->blocked_at !== null;
