@@ -6,7 +6,6 @@ use App\Matching\SearchStatus;
 use App\Models\Search;
 use App\Models\User;
 use SergiX44\Nutgram\Nutgram;
-use SergiX44\Nutgram\Telegram\Exceptions\TelegramException;
 use SergiX44\Nutgram\Telegram\Properties\ParseMode;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
@@ -51,7 +50,7 @@ class MySearchHandler
             return;
         }
 
-        $this->edit($bot, __('search.delete'), (new InlineKeyboardMarkup)->addRow(
+        PressedMessage::edit($bot, __('search.delete'), (new InlineKeyboardMarkup)->addRow(
             $this->button('delete-yes', $search),
             $this->button('delete-no', $search),
         ));
@@ -68,7 +67,7 @@ class MySearchHandler
         }
 
         $search->delete();
-        $this->edit($bot, __('search.deleted'));
+        PressedMessage::edit($bot, __('search.deleted'));
     }
 
     public function keep(Nutgram $bot, string $id): void
@@ -113,22 +112,7 @@ class MySearchHandler
 
     private function show(Nutgram $bot, Search $search): void
     {
-        $this->edit($bot, $this->summary->text($search), $this->buttons($search));
-    }
-
-    /**
-     * Changes the message the pressed button is under.
-     */
-    private function edit(Nutgram $bot, string $text, ?InlineKeyboardMarkup $buttons = null): void
-    {
-        try {
-            $bot->editMessageText($text, parse_mode: ParseMode::HTML, reply_markup: $buttons);
-        } catch (TelegramException $e) {
-            // A second quick press: the first one has already changed the message
-            if (! str_contains($e->getMessage(), 'message is not modified')) {
-                throw $e;
-            }
-        }
+        PressedMessage::edit($bot, $this->summary->text($search), $this->buttons($search));
     }
 
     private function buttons(Search $search): InlineKeyboardMarkup
