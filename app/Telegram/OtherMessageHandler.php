@@ -2,7 +2,6 @@
 
 namespace App\Telegram;
 
-use App\Models\User;
 use SergiX44\Nutgram\Nutgram;
 
 /**
@@ -12,16 +11,16 @@ use SergiX44\Nutgram\Nutgram;
 class OtherMessageHandler
 {
     public function __construct(
-        private readonly CreateSearchHandler $create,
+        private readonly DraftHandler $draft,
     ) {}
 
     public function __invoke(Nutgram $bot): void
     {
-        $user = User::where('telegram_id', $bot->userId())->firstOrFail();
+        $user = CurrentUser::of($bot);
         $draft = $user->searchDraft;
 
         if ($draft !== null) {
-            $this->create->describe($bot, $draft);
+            $this->draft->answer($bot, $draft);
 
             return;
         }

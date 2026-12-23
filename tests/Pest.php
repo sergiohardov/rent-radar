@@ -1,8 +1,19 @@
 <?php
 
+use App\Ai\ModelFailed;
+use App\Descriptions\Description;
+use App\Descriptions\DescriptionReader;
+use App\Models\City;
+use App\Sources\SourceName;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use SergiX44\Nutgram\Nutgram;
+use SergiX44\Nutgram\Telegram\Properties\ChatType;
+use SergiX44\Nutgram\Telegram\Properties\UpdateType;
+use SergiX44\Nutgram\Testing\FakeNutgram;
+use SergiX44\Nutgram\Testing\RequestData;
+use Tests\Fakes\FakeDescriptionReader;
 use Tests\TestCase;
 
 pest()->extend(TestCase::class)
@@ -30,4 +41,66 @@ function fakeDimRia(?array $search = null): void
 
         return is_file($card) ? Http::response(file_get_contents($card)) : Http::response('Not Found', 404);
     });
+}
+
+/**
+ * A person writes to the bot or presses a button of the menu: for Telegram it is the same.
+ *
+ * @param  string|array<string, mixed>  $message  a text, or a photo and the like as Telegram describes it
+ */
+function say(string|array $message, int $telegramId = 1, ChatType $chat = ChatType::PRIVATE): FakeNutgram
+{
+    return app(Nutgram::class)->hearMessage([
+        'from' => ['id' => $telegramId, 'first_name' => 'Олена'],
+        'chat' => ['id' => $telegramId, 'type' => $chat->value],
+        ...(is_string($message) ? ['text' => $message] : $message),
+    ])->reply();
+}
+
+/**
+ * A person presses a button under the message 77 of the bot.
+ */
+function press(string $button, int $telegramId = 1, ?FakeNutgram $bot = null): FakeNutgram
+{
+    return ($bot ?? app(Nutgram::class))->hearUpdateType(UpdateType::CALLBACK_QUERY, [
+        'from' => ['id' => $telegramId, 'first_name' => 'Олена'],
+        'message' => ['message_id' => 77, 'date' => 1, 'chat' => ['id' => $telegramId, 'type' => 'private']],
+        'data' => $button,
+    ])->reply();
+}
+
+/**
+ * @return array<string, string> what is written on a button => what it sends
+ */
+function buttonsIn(RequestData $request): array
+{
+    $markup = $request->getRaw('reply_markup') ?? [];
+    // Nutgram sends an edited message as a form, there the buttons are a JSON string
+    $markup = is_string($markup) ? json_decode($markup, true) : $markup;
+
+    return collect($markup['inline_keyboard'] ?? [])
+        ->flatten(1)
+        ->pluck('callback_data', 'text')
+        ->all();
+}
+
+/**
+ * The model will understand descriptions like this, one after another.
+ */
+function modelUnderstands(Description|ModelFailed ...$results): FakeDescriptionReader
+{
+    app()->instance(DescriptionReader::class, $reader = new FakeDescriptionReader(...$results));
+
+    return $reader;
+}
+
+/**
+ * A city where the bot can search: a site is read there.
+ */
+function cityWithFeed(string $name): City
+{
+    $city = City::factory()->create(['name' => $name]);
+    $city->feeds()->create(['source' => SourceName::DimRia, 'params' => []]);
+
+    return $city;
 }

@@ -20,9 +20,9 @@ final class ReadDraft
     ) {}
 
     /**
-     * @param  string  $text  the description, or the one in the draft with an answer or a correction added to it
+     * @param  string  $message  the description, the city or a correction, by the step of the draft
      */
-    public function read(SearchDraft $draft, string $text): DraftOutcome
+    public function read(SearchDraft $draft, string $message): DraftOutcome
     {
         // A second press or message while the model thinks would be paid twice
         $lock = Cache::lock("read-draft:{$draft->id}", self::LOCK_SECONDS);
@@ -31,7 +31,7 @@ final class ReadDraft
         }
 
         try {
-            return $this->understand($draft, $text);
+            return $this->understand($draft, $draft->textWith($message));
         } catch (ModelFailed $e) {
             report($e);
 
@@ -43,10 +43,10 @@ final class ReadDraft
 
     private function understand(SearchDraft $draft, string $text): DraftOutcome
     {
-        $isBlank = $draft->isBlank();
+        $step = $draft->step();
 
         // Before the call: if it fails, the person does not write everything again
-        if ($isBlank) {
+        if ($step->isFirst()) {
             $draft->update(['text' => $text]);
         }
 
@@ -64,15 +64,15 @@ final class ReadDraft
 
         if ($outcome !== DraftOutcome::Understood) {
             // Nothing was understood before - start again. Otherwise only the last message is of no use
-            if ($isBlank) {
-                $draft->clear();
+            if ($step->isFirst()) {
+                $draft->startOver();
             }
 
             return $outcome;
         }
 
         // The answer to "which city?" had no city in it: the bot asks again
-        if ($draft->needsCity() && $description->cities === []) {
+        if ($step === DraftStep::City && $description->cities === []) {
             return DraftOutcome::Understood;
         }
 

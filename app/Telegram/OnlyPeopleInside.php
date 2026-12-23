@@ -17,12 +17,15 @@ class OnlyPeopleInside
             return;
         }
 
-        if (User::where('telegram_id', $bot->userId())->doesntExist()) {
+        $user = User::firstWhere('telegram_id', $bot->userId());
+
+        if ($user === null) {
             $bot->sendMessage(__('bot.closed'));
 
             return;
         }
 
+        CurrentUser::remember($bot, $user);
         $next($bot);
     }
 }

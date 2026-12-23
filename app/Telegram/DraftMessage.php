@@ -3,16 +3,15 @@
 namespace App\Telegram;
 
 use App\Descriptions\Description;
+use App\Descriptions\DraftStep;
 use App\Descriptions\MentionedPlace;
 use App\Models\City;
-use App\Models\Search;
 use App\Models\SearchDraft;
-use Illuminate\Database\Eloquent\Collection;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
 
 /**
- * What the bot says about a draft and which buttons it gives, by what the draft still lacks. Telegram HTML.
+ * What the bot says about a draft and which buttons it gives, at each step. Telegram HTML.
  */
 final class DraftMessage
 {
@@ -22,48 +21,41 @@ final class DraftMessage
 
     public function text(SearchDraft $draft): string
     {
-        return match (true) {
-            $draft->needsText() => __('draft.ask', ['max' => SearchDraft::MAX_LENGTH]),
-            $draft->description === null && $draft->search !== null => $this->changeQuestion($draft->search),
-            $draft->description === null => __('draft.failed'),
-            $draft->city === null => $this->cityQuestion($draft->description),
-            default => $this->understood($draft->description, $draft->city),
+        return match ($draft->step()) {
+            DraftStep::Describe => __('draft.ask', ['max' => SearchDraft::MAX_LENGTH]),
+            DraftStep::Retry => __('draft.failed'),
+            DraftStep::Change => $this->changeQuestion($draft),
+            DraftStep::City => $this->cityQuestion($draft),
+            DraftStep::Confirm => $this->understood($draft),
         };
     }
 
     public function buttons(SearchDraft $draft): InlineKeyboardMarkup
     {
-        $markup = new InlineKeyboardMarkup;
+        $cancel = $this->button('cancel', $draft);
+        $rewrite = $this->button('rewrite', $draft);
 
-        if ($draft->needsText() || ($draft->description === null && ! $draft->isBlank())) {
-            return $markup->addRow($this->button('cancel', $draft));
-        }
+        $rows = match ($draft->step()) {
+            DraftStep::Describe, DraftStep::Change => [[$cancel]],
+            DraftStep::Retry => [[$this->button('retry', $draft)], [$rewrite, $cancel]],
+            DraftStep::City => [...$this->cityRows($draft), [$rewrite, $cancel]],
+            DraftStep::Confirm => [[$this->button('confirm', $draft, $draft->version()), $cancel]],
+        };
 
-        if ($draft->isComplete()) {
-            return $markup->addRow(
-                new InlineKeyboardButton(__('draft.buttons.confirm'), callback_data: "draft:confirm:{$draft->id}:{$draft->version()}"),
-                $this->button('cancel', $draft),
-            );
-        }
-
-        if ($draft->description === null) {
-            $markup->addRow($this->button('retry', $draft));
-        } else {
-            foreach ($this->citiesToChoose($draft->description) as $city) {
-                $markup->addRow(new InlineKeyboardButton($city->name, callback_data: "draft:city:{$draft->id}:{$city->id}"));
-            }
-        }
-
-        return $markup->addRow($this->button('rewrite', $draft), $this->button('cancel', $draft));
+        return array_reduce($rows, fn (InlineKeyboardMarkup $markup, array $row) => $markup->addRow(...$row), new InlineKeyboardMarkup);
     }
 
-    private function changeQuestion(Search $search): string
+    private function changeQuestion(SearchDraft $draft): string
     {
-        return implode("\n\n", ['<b>'.__('draft.change.now').'</b>', $this->summary->details($search), __('draft.change.ask')]);
+        assert($draft->search !== null);
+
+        return implode("\n\n", ['<b>'.__('draft.change.now').'</b>', $this->summary->details($draft->search), __('draft.change.ask')]);
     }
 
-    private function cityQuestion(Description $description): string
+    private function cityQuestion(SearchDraft $draft): string
     {
+        $description = $draft->description;
+        assert($description !== null);
         $named = e(implode(', ', $description->cities));
 
         return implode("\n\n", [
@@ -77,23 +69,31 @@ final class DraftMessage
     }
 
     /**
-     * Those the person has named, when the bot searches there, otherwise all of them.
+     * Cities the person has named, when the bot searches there, otherwise all of them.
      *
-     * @return Collection<int, City>
+     * @return list<list<InlineKeyboardButton>>
      */
-    private function citiesToChoose(Description $description): Collection
+    private function cityRows(SearchDraft $draft): array
     {
         $all = City::searchable()->orderBy('name')->get();
-        $named = $all->whereIn('name', $description->cities);
+        $named = $all->whereIn('name', $draft->description->cities ?? []);
 
-        return $named->isNotEmpty() ? $named : $all;
+        $rows = [];
+        foreach ($named->isNotEmpty() ? $named : $all as $city) {
+            $rows[] = [new InlineKeyboardButton($city->name, callback_data: "draft:city:{$draft->id}:{$city->id}")];
+        }
+
+        return $rows;
     }
 
-    private function understood(Description $description, City $city): string
+    private function understood(SearchDraft $draft): string
     {
+        $description = $draft->description;
+        assert($description !== null && $draft->city !== null);
+
         return collect([
             '<b>'.__('draft.understood').'</b>',
-            $this->summary->details($description->search($city)),
+            $this->summary->details($description->search($draft->city)),
             $this->places($description),
             $description->unclear !== [] ? __('draft.unclear', ['what' => e(implode('; ', $description->unclear))]) : null,
             __('draft.confirm'),
@@ -119,9 +119,13 @@ final class DraftMessage
 
     /**
      * @param  string  $action  a key in lang/uk/draft.php and a route in routes/telegram.php
+     * @param  string  ...$parameters  what the route takes after the id
      */
-    private function button(string $action, SearchDraft $draft): InlineKeyboardButton
+    private function button(string $action, SearchDraft $draft, string ...$parameters): InlineKeyboardButton
     {
-        return new InlineKeyboardButton(__("draft.buttons.{$action}"), callback_data: "draft:{$action}:{$draft->id}");
+        return new InlineKeyboardButton(
+            __("draft.buttons.{$action}"),
+            callback_data: implode(':', ['draft', $action, $draft->id, ...$parameters]),
+        );
     }
 }

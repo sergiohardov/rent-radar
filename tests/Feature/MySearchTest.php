@@ -7,21 +7,7 @@ use App\Models\Search;
 use App\Models\SearchCriterion;
 use App\Models\User;
 use App\Money\Currency;
-use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Properties\ChatType;
-use SergiX44\Nutgram\Testing\FakeNutgram;
-
-/**
- * A person with this Telegram id writes to the bot or presses a button of the menu: for Telegram it is the same.
- */
-function write(int $telegramId, string $text, ChatType $chat = ChatType::PRIVATE): FakeNutgram
-{
-    return app(Nutgram::class)->hearMessage([
-        'text' => $text,
-        'from' => ['id' => $telegramId, 'first_name' => 'Олена'],
-        'chat' => ['id' => $telegramId, 'type' => $chat->value],
-    ])->reply();
-}
 
 /**
  * @param  array<string, mixed>  $conditions
@@ -43,7 +29,7 @@ it('shows what the bot is looking for', function () {
     SearchCriterion::factory()->create(['search_id' => $search->id, 'wish' => 'Вода без світла', 'required' => true]);
     SearchCriterion::factory()->create(['search_id' => $search->id, 'wish' => 'Посудомийна машина']);
 
-    write(1, 'Мій пошук')->assertCalled('sendMessage')->assertReply('sendMessage', [
+    say('Мій пошук')->assertCalled('sendMessage')->assertReply('sendMessage', [
         'parse_mode' => 'HTML',
         'text' => <<<'TEXT'
             <b>Шукаю для вас квартиру</b>
@@ -69,7 +55,7 @@ it('shows what the bot is looking for', function () {
 it('says that a condition the person did not set may be anything', function () {
     searchOf(1);
 
-    write(1, 'Мій пошук')->assertReplyText(<<<'TEXT'
+    say('Мій пошук')->assertReplyText(<<<'TEXT'
         <b>Шукаю для вас квартиру</b>
 
         Місто: Одеса
@@ -85,7 +71,7 @@ it('says that a condition the person did not set may be anything', function () {
 it('words every kind of limit', function (array $conditions, string $line) {
     searchOf(1, $conditions);
 
-    write(1, 'Мій пошук')->assertRaw(fn ($request) => in_array($line, explode("\n", $request->getRaw('text')), true));
+    say('Мій пошук')->assertRaw(fn ($request) => in_array($line, explode("\n", $request->getRaw('text')), true));
 })->with([
     [['rooms_min' => 2], 'Кімнати: від 2'],
     [['rooms_max' => 3], 'Кімнати: до 3'],
@@ -103,37 +89,37 @@ it('words every kind of limit', function (array $conditions, string $line) {
 it('says when the search is paused', function () {
     searchOf(1, ['status' => SearchStatus::Paused]);
 
-    write(1, 'Мій пошук')->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), '<b>Пошук на паузі</b>'));
+    say('Мій пошук')->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), '<b>Пошук на паузі</b>'));
 });
 
 it('does not let the words of a person break the markup', function () {
     SearchCriterion::factory()->create(['search_id' => searchOf(1)->id, 'wish' => 'Ціна <b>без торгу']);
 
-    write(1, 'Мій пошук')->assertRaw(fn ($request) => str_contains($request->getRaw('text'), '• Ціна &lt;b&gt;без торгу'));
+    say('Мій пошук')->assertRaw(fn ($request) => str_contains($request->getRaw('text'), '• Ціна &lt;b&gt;без торгу'));
 });
 
 it('says that there is no search yet and shows nobody else\'s', function () {
     searchOf(2);
     User::factory()->create(['telegram_id' => 1]);
 
-    write(1, 'Мій пошук')->assertReplyText(__('search.none'));
+    say('Мій пошук')->assertReplyText(__('search.none'));
 });
 
 it('shows a search only to people inside', function () {
-    write(1, 'Мій пошук')->assertCalled('sendMessage')->assertReplyText(__('bot.closed'));
+    say('Мій пошук')->assertCalled('sendMessage')->assertReplyText(__('bot.closed'));
 });
 
 it('keeps the search out of group chats', function () {
     searchOf(1);
 
-    write(1, 'Мій пошук', ChatType::GROUP)->assertNoReply();
+    say('Мій пошук', chat: ChatType::GROUP)->assertNoReply();
 });
 
 it('gives the menu to a person who is inside', function (string $button, bool $hasSearch) {
     $user = User::factory()->create(['telegram_id' => 1]);
     $hasSearch && Search::factory()->for($user)->create();
 
-    write(1, '/start')->assertRaw(function ($request) use ($button) {
+    say('/start')->assertRaw(function ($request) use ($button) {
         $keyboard = $request->getRaw('reply_markup');
 
         return ($keyboard['keyboard'][0][0]['text'] ?? null) === $button && $keyboard['is_persistent'];

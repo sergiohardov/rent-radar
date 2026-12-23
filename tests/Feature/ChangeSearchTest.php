@@ -11,36 +11,6 @@ use GuzzleHttp\Psr7\Response;
 use Illuminate\Support\Facades\Exceptions;
 use SergiX44\Nutgram\Configuration;
 use SergiX44\Nutgram\Nutgram;
-use SergiX44\Nutgram\Telegram\Properties\UpdateType;
-use SergiX44\Nutgram\Testing\FakeNutgram;
-use SergiX44\Nutgram\Testing\RequestData;
-
-/**
- * A person with this Telegram id presses a button under "my search".
- */
-function press(string $button, int $telegramId = 1, ?FakeNutgram $bot = null): FakeNutgram
-{
-    return ($bot ?? app(Nutgram::class))->hearUpdateType(UpdateType::CALLBACK_QUERY, [
-        'from' => ['id' => $telegramId, 'first_name' => 'Олена'],
-        'message' => ['message_id' => 77, 'date' => 1, 'chat' => ['id' => $telegramId, 'type' => 'private']],
-        'data' => $button,
-    ])->reply();
-}
-
-/**
- * @return array<string, string> what is written on a button => what it sends
- */
-function buttonsIn(RequestData $request): array
-{
-    $markup = $request->getRaw('reply_markup') ?? [];
-    // Nutgram sends an edited message as a form, there the buttons are a JSON string
-    $markup = is_string($markup) ? json_decode($markup, true) : $markup;
-
-    return collect($markup['inline_keyboard'] ?? [])
-        ->flatten(1)
-        ->pluck('callback_data', 'text')
-        ->all();
-}
 
 beforeEach(function () {
     $this->search = Search::factory()->for(User::factory()->state(['telegram_id' => 1]))->create();
@@ -48,11 +18,7 @@ beforeEach(function () {
 });
 
 it('offers to change, to pause and to delete an active search', function () {
-    app(Nutgram::class)->hearMessage([
-        'text' => 'Мій пошук',
-        'from' => ['id' => 1, 'first_name' => 'Олена'],
-        'chat' => ['id' => 1, 'type' => 'private'],
-    ])->reply()->assertRaw(fn ($request) => buttonsIn($request) === [
+    say('Мій пошук')->assertRaw(fn ($request) => buttonsIn($request) === [
         'Змінити' => "search:change:{$this->id}",
         'Поставити на паузу' => "search:pause:{$this->id}",
         'Видалити' => "search:delete:{$this->id}",

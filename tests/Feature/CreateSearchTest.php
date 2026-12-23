@@ -2,8 +2,7 @@
 
 use App\Ai\ModelFailed;
 use App\Descriptions\DescribedWish;
-use App\Descriptions\Description;
-use App\Descriptions\DescriptionReader;
+use App\Descriptions\DraftStep;
 use App\Descriptions\Housing;
 use App\Descriptions\MentionedPlace;
 use App\Matching\EuroTwoRoomChoice;
@@ -13,66 +12,12 @@ use App\Models\Search;
 use App\Models\SearchDraft;
 use App\Models\User;
 use App\Questions\Answer;
-use App\Sources\SourceName;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Exceptions;
-use SergiX44\Nutgram\Nutgram;
-use SergiX44\Nutgram\Telegram\Properties\UpdateType;
-use SergiX44\Nutgram\Testing\FakeNutgram;
-use SergiX44\Nutgram\Testing\RequestData;
 use Tests\Fakes\FakeDescriptionReader;
 
 const DESCRIPTION = 'Двокімнатна в Одесі, до 15 тисяч гривень, можна з котом';
-
-/**
- * A person with the Telegram id 1 sends a message.
- *
- * @param  string|array<string, mixed>  $message  a text, or a whole message as Telegram describes it
- */
-function tell(string|array $message): FakeNutgram
-{
-    return app(Nutgram::class)->hearMessage([
-        'from' => ['id' => 1, 'first_name' => 'Олена'],
-        'chat' => ['id' => 1, 'type' => 'private'],
-        ...(is_string($message) ? ['text' => $message] : $message),
-    ])->reply();
-}
-
-function pressUnderDraft(string $button, int $telegramId = 1): FakeNutgram
-{
-    return app(Nutgram::class)->hearUpdateType(UpdateType::CALLBACK_QUERY, [
-        'from' => ['id' => $telegramId, 'first_name' => 'Олена'],
-        'message' => ['message_id' => 77, 'date' => 1, 'chat' => ['id' => $telegramId, 'type' => 'private']],
-        'data' => $button,
-    ])->reply();
-}
-
-/** The model will understand the messages like this, one after another */
-function modelSays(Description|ModelFailed ...$results): FakeDescriptionReader
-{
-    app()->instance(DescriptionReader::class, $reader = new FakeDescriptionReader(...$results));
-
-    return $reader;
-}
-
-/** @return list<string> */
-function draftButtons(RequestData $request): array
-{
-    $markup = $request->getRaw('reply_markup');
-    $markup = is_string($markup) ? json_decode($markup, true) : $markup;
-
-    return collect($markup['inline_keyboard'])->flatten(1)->pluck('text')->all();
-}
-
-/** A city where a site is read */
-function cityWithFeed(string $name): City
-{
-    $city = City::factory()->create(['name' => $name]);
-    $city->feeds()->create(['source' => SourceName::DimRia, 'params' => []]);
-
-    return $city;
-}
 
 beforeEach(function () {
     $this->user = User::factory()->create(['telegram_id' => 1]);
@@ -81,7 +26,7 @@ beforeEach(function () {
 });
 
 it('asks to describe the flat and waits', function () {
-    tell('Створити пошук')
+    say('Створити пошук')
         ->assertCalled('sendMessage')
         ->assertReplyText(__('draft.ask', ['max' => 1000]));
 
@@ -93,7 +38,7 @@ it('asks to describe the flat and waits', function () {
 it('shows how it has understood the description', function () {
     $cat = Criterion::factory()->create();
     ($this->draft)();
-    $reader = modelSays(FakeDescriptionReader::description(
+    $reader = modelUnderstands(FakeDescriptionReader::description(
         priceMax: 15000, roomsMin: 2, roomsMax: 2, euroTwoRoom: EuroTwoRoomChoice::Reject, floorMax: 10,
         places: [new MentionedPlace('район Сахарова', 'посёлок <Котовского>', wanted: true), new MentionedPlace('Черёмушки', null, wanted: false)],
         wishes: [
@@ -103,7 +48,7 @@ it('shows how it has understood the description', function () {
         unclear: ['тихий двор', 'уютная'],
     ));
 
-    tell('  '.DESCRIPTION.'  ')
+    say('  '.DESCRIPTION.'  ')
         ->assertReply('sendChatAction', ['action' => 'typing'], 0)
         ->assertReply('sendMessage', ['parse_mode' => 'HTML', 'text' => <<<'TEXT'
             <b>Зрозумів так</b>
@@ -131,7 +76,7 @@ it('shows how it has understood the description', function () {
             Якщо все правильно, натисніть «Підтвердити».
             Якщо щось не так, просто напишіть, що змінити, наприклад: «до 17 тисяч» або «посудомийна машина обов'язково».
             TEXT], 1)
-        ->assertRaw(fn ($request) => draftButtons($request) === ['Підтвердити', 'Скасувати'], 1);
+        ->assertRaw(fn ($request) => array_keys(buttonsIn($request)) === ['Підтвердити', 'Скасувати'], 1);
 
     expect($reader->texts)->toBe([DESCRIPTION])
         ->and(SearchDraft::sole())->text->toBe(DESCRIPTION)->city_id->toBe($this->odesa->id)
@@ -145,10 +90,10 @@ it('keeps what the model understood and does not pay again', function () {
         priceMax: 400, places: [new MentionedPlace('Аркадія', null, wanted: true)],
         wishes: [new DescribedWish('Є ліфт', null, 'Чи є ліфт?', Answer::Yes, required: true)],
     );
-    $reader = modelSays($description);
+    $reader = modelUnderstands($description);
 
-    tell(DESCRIPTION);
-    tell('Створити пошук')->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), '<b>Зрозумів так</b>'));
+    say(DESCRIPTION);
+    say('Створити пошук')->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), '<b>Зрозумів так</b>'));
 
     expect($reader->texts)->toHaveCount(1)
         ->and(SearchDraft::sole()->description)->toEqual($description);
@@ -156,12 +101,12 @@ it('keeps what the model understood and does not pay again', function () {
 
 it('refuses what it cannot read and waits for another try', function (string|array $message, string $answer) {
     ($this->draft)();
-    $reader = modelSays();
+    $reader = modelUnderstands();
 
-    tell($message)->assertCalled('sendMessage')->assertReplyText($answer);
+    say($message)->assertCalled('sendMessage')->assertReplyText($answer);
 
     expect($reader->texts)->toBe([])
-        ->and(SearchDraft::sole()->needsText())->toBeTrue();
+        ->and(SearchDraft::sole()->step())->toBe(DraftStep::Describe);
 })->with([
     'too short' => ['Привіт!', fn () => __('draft.too_short')],
     'too long' => [str_repeat('і', 1001), fn () => __('draft.too_long', ['length' => 1001, 'max' => 1000])],
@@ -171,22 +116,22 @@ it('refuses what it cannot read and waits for another try', function (string|arr
 
 it('takes the longest description, emoji too', function () {
     ($this->draft)();
-    modelSays(FakeDescriptionReader::description());
+    modelUnderstands(FakeDescriptionReader::description());
 
-    tell(str_repeat('🏠', 1000));
+    say(str_repeat('🏠', 1000));
 
     expect(mb_strlen(SearchDraft::sole()->text))->toBe(1000);
 });
 
 it('says what it does not look for and waits for another description', function (array $understood, string $answer) {
     ($this->draft)();
-    modelSays(FakeDescriptionReader::description(...$understood));
+    modelUnderstands(FakeDescriptionReader::description(...$understood));
 
-    tell('Яка сьогодні погода?')
+    say('Яка сьогодні погода?')
         ->assertReply('sendMessage', ['text' => __($answer)], 1)
-        ->assertRaw(fn ($request) => draftButtons($request) === ['Скасувати'], 1);
+        ->assertRaw(fn ($request) => array_keys(buttonsIn($request)) === ['Скасувати'], 1);
 
-    expect(SearchDraft::sole()->needsText())->toBeTrue();
+    expect(SearchDraft::sole()->step())->toBe(DraftStep::Describe);
 })->with([
     'not a search' => [['isSearch' => false], 'draft.not_search'],
     'a house' => [['housing' => Housing::House], 'draft.other_housing'],
@@ -197,12 +142,12 @@ it('says what it does not look for and waits for another description', function 
 it('keeps the text when the model fails, and reads it on another try', function () {
     Exceptions::fake();
     $draft = ($this->draft)();
-    $reader = modelSays(new ModelFailed('Overloaded.'), FakeDescriptionReader::description());
+    $reader = modelUnderstands(new ModelFailed('Overloaded.'), FakeDescriptionReader::description());
 
-    tell(DESCRIPTION)
+    say(DESCRIPTION)
         ->assertReply('sendMessage', ['text' => __('draft.failed')], 1)
-        ->assertRaw(fn ($request) => draftButtons($request) === ['Спробувати ще раз', 'Написати інакше', 'Скасувати'], 1);
-    pressUnderDraft("draft:retry:{$draft->id}")
+        ->assertRaw(fn ($request) => array_keys(buttonsIn($request)) === ['Спробувати ще раз', 'Написати інакше', 'Скасувати'], 1);
+    press("draft:retry:{$draft->id}")
         ->assertReply('answerCallbackQuery', index: 0)
         ->assertReply('sendChatAction', index: 1)
         ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), '<b>Зрозумів так</b>'), 2);
@@ -213,9 +158,9 @@ it('keeps the text when the model fails, and reads it on another try', function 
 
 it('does not read again what is read already', function () {
     $draft = ($this->draft)(['text' => DESCRIPTION, 'description' => FakeDescriptionReader::description(), 'city_id' => $this->odesa->id]);
-    $reader = modelSays();
+    $reader = modelUnderstands();
 
-    pressUnderDraft("draft:retry:{$draft->id}")
+    press("draft:retry:{$draft->id}")
         ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), '<b>Зрозумів так</b>'), 1);
 
     expect($reader->texts)->toBe([]);
@@ -223,10 +168,10 @@ it('does not read again what is read already', function () {
 
 it('does not read two messages at once', function () {
     $draft = ($this->draft)();
-    $reader = modelSays(FakeDescriptionReader::description());
+    $reader = modelUnderstands(FakeDescriptionReader::description());
     Cache::lock("read-draft:{$draft->id}", 60)->get();
 
-    tell(DESCRIPTION)->assertReply('sendMessage', ['text' => __('draft.busy')], 1);
+    say(DESCRIPTION)->assertReply('sendMessage', ['text' => __('draft.busy')], 1);
 
     expect($reader->texts)->toBe([]);
 });
@@ -236,13 +181,13 @@ it('asks for the city when there is not exactly one it knows', function (array $
     // A city without sites is not offered
     City::factory()->create(['name' => 'Луцьк']);
     ($this->draft)();
-    modelSays(FakeDescriptionReader::description(cities: $cities));
+    modelUnderstands(FakeDescriptionReader::description(cities: $cities));
 
-    tell('Двушка до 15 тысяч')
+    say('Двушка до 15 тысяч')
         ->assertReply('sendMessage', ['text' => "{$question}\n\nЗараз я шукаю тут: Київ, Одеса. Натисніть кнопку або напишіть місто."], 1)
-        ->assertRaw(fn ($request) => draftButtons($request) === [...$buttons, 'Написати інакше', 'Скасувати'], 1);
+        ->assertRaw(fn ($request) => array_keys(buttonsIn($request)) === [...$buttons, 'Написати інакше', 'Скасувати'], 1);
 
-    expect(SearchDraft::sole())->city_id->toBeNull()->needsCity()->toBeTrue();
+    expect(SearchDraft::sole())->step()->toBe(DraftStep::City);
 })->with([
     'none' => [[], 'У якому місті шукати?', ['Київ', 'Одеса']],
     'unknown' => [['Луцьк'], 'У місті Луцьк я ще не шукаю.', ['Київ', 'Одеса']],
@@ -251,9 +196,9 @@ it('asks for the city when there is not exactly one it knows', function (array $
 
 it('takes the city from a button without the model', function () {
     $draft = ($this->draft)(['text' => 'Двушка до 15 тысяч', 'description' => FakeDescriptionReader::description(cities: [])]);
-    $reader = modelSays();
+    $reader = modelUnderstands();
 
-    pressUnderDraft("draft:city:{$draft->id}:{$this->odesa->id}")
+    press("draft:city:{$draft->id}:{$this->odesa->id}")
         ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), 'Місто: Одеса'), 1);
 
     expect($draft->refresh())
@@ -267,16 +212,16 @@ it('does not take a city it does not search in', function () {
     $draft = ($this->draft)(['text' => 'Двушка до 15 тысяч', 'description' => FakeDescriptionReader::description(cities: [])]);
     $lutsk = City::factory()->create();
 
-    pressUnderDraft("draft:city:{$draft->id}:{$lutsk->id}");
+    press("draft:city:{$draft->id}:{$lutsk->id}");
 
     expect($draft->refresh()->city_id)->toBeNull();
 });
 
 it('takes the city from a message, however short', function () {
     ($this->draft)(['text' => 'Двушка до 15 тысяч', 'description' => FakeDescriptionReader::description(cities: [])]);
-    $reader = modelSays(FakeDescriptionReader::description());
+    $reader = modelUnderstands(FakeDescriptionReader::description());
 
-    tell('Одесса')->assertRaw(fn ($request) => str_contains($request->getRaw('text'), 'Місто: Одеса'), 1);
+    say('Одесса')->assertRaw(fn ($request) => str_contains($request->getRaw('text'), 'Місто: Одеса'), 1);
 
     expect($reader->texts)->toBe(["Двушка до 15 тысяч\nМісто: Одесса"])
         ->and(SearchDraft::sole()->city_id)->toBe($this->odesa->id);
@@ -284,9 +229,9 @@ it('takes the city from a message, however short', function () {
 
 it('asks for the city again when the answer is about something else', function (array $understood) {
     ($this->draft)(['text' => 'Двушка до 15 тысяч', 'description' => FakeDescriptionReader::description(cities: [], priceMax: 15000)]);
-    modelSays(FakeDescriptionReader::description(...$understood));
+    modelUnderstands(FakeDescriptionReader::description(...$understood));
 
-    tell('а що ти вмієш?')->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'У якому місті шукати?'), 1);
+    say('а що ти вмієш?')->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'У якому місті шукати?'), 1);
 
     expect(SearchDraft::sole())
         ->text->toBe('Двушка до 15 тысяч')
@@ -295,9 +240,9 @@ it('asks for the city again when the answer is about something else', function (
 
 it('takes a description sent again after a failure', function () {
     ($this->draft)(['text' => 'Двушка']);
-    $reader = modelSays(FakeDescriptionReader::description());
+    $reader = modelUnderstands(FakeDescriptionReader::description());
 
-    tell(DESCRIPTION);
+    say(DESCRIPTION);
 
     expect($reader->texts)->toBe([DESCRIPTION])
         ->and(SearchDraft::sole()->text)->toBe(DESCRIPTION);
@@ -306,7 +251,7 @@ it('takes a description sent again after a failure', function () {
 it('lets the person write it again', function () {
     $draft = ($this->draft)(['text' => DESCRIPTION, 'description' => FakeDescriptionReader::description(), 'city_id' => $this->odesa->id]);
 
-    pressUnderDraft("draft:rewrite:{$draft->id}")
+    press("draft:rewrite:{$draft->id}")
         ->assertReply('answerCallbackQuery', index: 0)
         ->assertReply('editMessageText', ['message_id' => 77, 'text' => __('draft.ask', ['max' => 1000])], 1);
 
@@ -316,8 +261,8 @@ it('lets the person write it again', function () {
 it('cancels, and the next message is not a description', function () {
     $draft = ($this->draft)();
 
-    pressUnderDraft("draft:cancel:{$draft->id}")->assertReply('editMessageText', ['text' => __('draft.canceled')], 1);
-    tell(DESCRIPTION)->assertReplyText(__('bot.hint.create_search'));
+    press("draft:cancel:{$draft->id}")->assertReply('editMessageText', ['text' => __('draft.canceled')], 1);
+    say(DESCRIPTION)->assertReplyText(__('bot.hint.create_search'));
 
     expect(SearchDraft::count())->toBe(0);
 });
@@ -325,9 +270,9 @@ it('cancels, and the next message is not a description', function () {
 it('does not let anyone touch the draft of another person', function (string $button) {
     $draft = ($this->draft)(['text' => DESCRIPTION]);
     User::factory()->create(['telegram_id' => 666]);
-    $reader = modelSays();
+    $reader = modelUnderstands();
 
-    pressUnderDraft(sprintf($button, $draft->id), telegramId: 666)
+    press(sprintf($button, $draft->id), telegramId: 666)
         ->assertCalled('editMessageText', 0)
         ->assertReply('answerCallbackQuery', ['text' => 'Цього опису вже немає'], 0);
 
@@ -338,7 +283,7 @@ it('does not let anyone touch the draft of another person', function (string $bu
 it('shows the search instead of creating a second one', function () {
     Search::factory()->for($this->user)->create();
 
-    tell('Створити пошук')->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), '<b>Шукаю для вас квартиру</b>'));
+    say('Створити пошук')->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), '<b>Шукаю для вас квартиру</b>'));
 
     expect(SearchDraft::count())->toBe(0);
 });
