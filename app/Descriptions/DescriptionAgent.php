@@ -32,7 +32,7 @@ final class DescriptionAgent implements Agent, HasProviderOptions, HasStructured
 
             Write down only what the person says. Never add what is typical or what they probably want. What they do not name is null, false or an empty list.
 
-            is_search: false when the message does not describe a home to rent: a greeting, a question, a joke, an offer to let a flat. Then leave the rest empty.
+            is_search: true only when the person looks for a home to live in: "сниму", "шукаю", or just the conditions. False for a greeting, a question, a joke, and for a landlord who offers a home, however detailed: "сдам", "здам", "здається". When it is false, leave the rest empty.
 
             housing: flat, unless the person asks for a house, for a room in a shared home, or for a rent by the day.
 
