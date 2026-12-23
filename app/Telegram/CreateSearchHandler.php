@@ -2,21 +2,25 @@
 
 namespace App\Telegram;
 
+use App\Descriptions\DraftOutcome;
+use App\Descriptions\ReadDraft;
+use App\Models\City;
 use App\Models\SearchDraft;
 use App\Models\User;
 use SergiX44\Nutgram\Nutgram;
+use SergiX44\Nutgram\Telegram\Properties\ChatAction;
 use SergiX44\Nutgram\Telegram\Properties\ParseMode;
-use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
-use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
 
 /**
  * The button "create a search" of the menu: the bot asks to describe the flat in one
- * message and keeps it as a draft.
+ * message, gives it to the model and shows how it was understood.
  */
 class CreateSearchHandler
 {
     public function __construct(
         private readonly MySearchHandler $mySearch,
+        private readonly ReadDraft $reader,
+        private readonly DraftMessage $message,
     ) {}
 
     public function __invoke(Nutgram $bot): void
@@ -32,30 +36,66 @@ class CreateSearchHandler
 
         $draft = $user->searchDraft()->firstOrCreate();
 
-        $bot->sendMessage($this->text($draft), parse_mode: ParseMode::HTML, reply_markup: $this->buttons($draft));
+        $this->send($bot, $draft, $this->message->text($draft));
     }
 
     /**
-     * The message that came after the bot had asked for a description.
+     * A message while the bot waits for one: the description, or the city that was not in it.
      */
     public function describe(Nutgram $bot, SearchDraft $draft): void
     {
-        $text = trim((string) $bot->message()?->text);
-        $problem = $this->problem($text);
+        $answer = trim((string) $bot->message()?->text);
+        $text = $draft->needsCity() ? "{$draft->text}\nМісто: {$answer}" : $answer;
+
+        $problem = match (true) {
+            // A photo has no text at all
+            $answer === '' => 'only_text',
+            mb_strlen($text) < SearchDraft::MIN_LENGTH => 'too_short',
+            mb_strlen($text) > SearchDraft::MAX_LENGTH => 'too_long',
+            default => null,
+        };
 
         // The draft still waits, so the next message is a new try
         if ($problem !== null) {
-            $bot->sendMessage(
-                __("draft.{$problem}", ['length' => mb_strlen($text), 'max' => SearchDraft::MAX_LENGTH]),
-                reply_markup: $this->buttons($draft),
-            );
+            $this->send($bot, $draft, __("draft.{$problem}", ['length' => mb_strlen($text), 'max' => SearchDraft::MAX_LENGTH]));
 
             return;
         }
 
-        $draft->update(['text' => $text]);
+        $this->send($bot, $draft, $this->read($bot, $draft, $text));
+    }
 
-        $bot->sendMessage($this->text($draft), parse_mode: ParseMode::HTML, reply_markup: $this->buttons($draft));
+    /**
+     * The model has failed, the text is in the draft.
+     */
+    public function retry(Nutgram $bot, string $id): void
+    {
+        $draft = $this->pressed($bot, $id);
+        if ($draft === null) {
+            return;
+        }
+
+        // An old button: the text has been read since then or is being written again
+        $text = $draft->description === null && $draft->text !== null
+            ? $this->read($bot, $draft, $draft->text)
+            : $this->message->text($draft);
+
+        PressedMessage::edit($bot, $text, $this->message->buttons($draft));
+    }
+
+    public function chooseCity(Nutgram $bot, string $id, string $cityId): void
+    {
+        $draft = $this->pressed($bot, $id);
+        if ($draft === null) {
+            return;
+        }
+
+        $city = City::searchable()->find($cityId);
+        if ($city !== null && $draft->needsCity()) {
+            $draft->update(['city_id' => $city->id]);
+        }
+
+        PressedMessage::edit($bot, $this->message->text($draft), $this->message->buttons($draft));
     }
 
     public function rewrite(Nutgram $bot, string $id): void
@@ -65,8 +105,8 @@ class CreateSearchHandler
             return;
         }
 
-        $draft->update(['text' => null]);
-        PressedMessage::edit($bot, $this->text($draft), $this->buttons($draft));
+        $draft->clear();
+        PressedMessage::edit($bot, $this->message->text($draft), $this->message->buttons($draft));
     }
 
     public function cancel(Nutgram $bot, string $id): void
@@ -81,18 +121,26 @@ class CreateSearchHandler
     }
 
     /**
-     * Why the message is not a description: a key in lang/uk/draft.php. A photo has no text at all.
+     * Takes a few seconds, meanwhile the person sees that the bot is typing.
+     *
+     * @return string what to answer
      */
-    private function problem(string $text): ?string
+    private function read(Nutgram $bot, SearchDraft $draft, string $text): string
     {
-        $length = mb_strlen($text);
+        $bot->sendChatAction(ChatAction::TYPING);
 
-        return match (true) {
-            $length === 0 => 'only_text',
-            $length < SearchDraft::MIN_LENGTH => 'too_short',
-            $length > SearchDraft::MAX_LENGTH => 'too_long',
-            default => null,
+        return match ($this->reader->read($draft, $text)) {
+            DraftOutcome::Understood => $this->message->text($draft),
+            DraftOutcome::NotSearch => __('draft.not_search'),
+            DraftOutcome::OtherHousing => __('draft.other_housing'),
+            DraftOutcome::Failed => __('draft.failed'),
+            DraftOutcome::Busy => __('draft.busy'),
         };
+    }
+
+    private function send(Nutgram $bot, SearchDraft $draft, string $text): void
+    {
+        $bot->sendMessage($text, parse_mode: ParseMode::HTML, reply_markup: $this->message->buttons($draft));
     }
 
     /**
@@ -115,25 +163,5 @@ class CreateSearchHandler
     private function person(Nutgram $bot): User
     {
         return User::where('telegram_id', $bot->userId())->firstOrFail();
-    }
-
-    private function text(SearchDraft $draft): string
-    {
-        return $draft->isWaiting()
-            ? __('draft.ask', ['max' => SearchDraft::MAX_LENGTH])
-            : __('draft.saved', ['text' => e($draft->text)]);
-    }
-
-    private function buttons(SearchDraft $draft): InlineKeyboardMarkup
-    {
-        $actions = $draft->isWaiting() ? ['cancel'] : ['rewrite', 'cancel'];
-
-        return (new InlineKeyboardMarkup)->addRow(...array_map(
-            fn (string $action) => new InlineKeyboardButton(
-                __("draft.buttons.{$action}"),
-                callback_data: "draft:{$action}:{$draft->id}",
-            ),
-            $actions,
-        ));
     }
 }

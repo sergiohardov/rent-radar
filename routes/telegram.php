@@ -35,6 +35,8 @@ $bot->group(function (Nutgram $bot) {
     $bot->onCallbackQueryData('search:delete-no:{id}', [MySearchHandler::class, 'keep']);
 
     // The buttons under the description of a new search
+    $bot->onCallbackQueryData('draft:retry:{id}', [CreateSearchHandler::class, 'retry']);
+    $bot->onCallbackQueryData('draft:city:{id}:{cityId}', [CreateSearchHandler::class, 'chooseCity']);
     $bot->onCallbackQueryData('draft:rewrite:{id}', [CreateSearchHandler::class, 'rewrite']);
     $bot->onCallbackQueryData('draft:cancel:{id}', [CreateSearchHandler::class, 'cancel']);
 

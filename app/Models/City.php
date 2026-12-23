@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Database\Factories\CityFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -31,5 +33,16 @@ class City extends Model
     public function searches(): HasMany
     {
         return $this->hasMany(Search::class);
+    }
+
+    /**
+     * Cities the bot can search in: at least one site is read there.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function searchable(Builder $query): void
+    {
+        $query->whereHas('feeds', fn (Builder $feed) => $feed->where('enabled', true));
     }
 }

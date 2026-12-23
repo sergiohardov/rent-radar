@@ -57,13 +57,13 @@ class Search extends Model
     }
 
     /**
-     * What a language model looks for in the text of a listing.
+     * What a language model looks for in the text of a listing, in the order the person named it.
      *
      * @return HasMany<SearchCriterion, $this>
      */
     public function wishes(): HasMany
     {
-        return $this->hasMany(SearchCriterion::class);
+        return $this->hasMany(SearchCriterion::class)->orderBy('id');
     }
 
     public function isPaused(): bool
