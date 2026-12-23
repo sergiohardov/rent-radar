@@ -1,0 +1,190 @@
+<?php
+
+use App\Filament\ManageSettings;
+use App\Models\Admin;
+use App\Models\Invite;
+use App\Models\Settings;
+use App\Questions\OpenAiKey;
+use App\Telegram\BotAccount;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Livewire\Livewire;
+use SergiX44\Nutgram\Nutgram;
+
+beforeEach(function () {
+    $this->actingAs(Admin::factory()->create());
+    config([
+        'ai.providers.openai.key' => 'sk-from-env-1111',
+        'nutgram.token' => '111:from-env',
+        'app.url' => 'https://rent.example.com',
+    ]);
+});
+
+it('is closed without a login', function () {
+    auth()->logout();
+
+    $this->get('/admin/settings')->assertRedirect('/admin/login');
+});
+
+it('checks a new key and keeps it encrypted', function () {
+    Http::fake(['api.openai.com/v1/models' => Http::response(['data' => []])]);
+
+    Livewire::test(ManageSettings::class)
+        ->fillForm(['openai_key' => ' sk-new-2222 '])
+        ->call('save')
+        ->assertHasNoFormErrors()
+        // The key must not stay in the page
+        ->assertSet('data.openai_key', null)
+        ->assertSee('«2222»');
+
+    Http::assertSent(fn (Request $request) => $request->hasHeader('Authorization', 'Bearer sk-new-2222'));
+    expect(app(OpenAiKey::class)->current())->toBe('sk-new-2222')
+        ->and(DB::table('settings')->value('openai_key'))->not->toContain('sk-new')
+        ->and(Settings::current()->toArray())->not->toHaveKey('openai_key');
+});
+
+it('replaces the saved key', function () {
+    Http::fake(['api.openai.com/v1/models' => Http::response(['data' => []])]);
+    Settings::current()->fill(['openai_key' => 'sk-old-3333'])->save();
+
+    Livewire::test(ManageSettings::class)->fillForm(['openai_key' => 'sk-new-2222'])->call('save');
+
+    expect(Settings::sole()->openai_key)->toBe('sk-new-2222');
+});
+
+it('keeps the working key when the new one is no good', function (string $key, int $status, string $error) {
+    Http::fake(['api.openai.com/v1/models' => Http::response([], $status)]);
+
+    $errors = Livewire::test(ManageSettings::class)->fillForm(['openai_key' => $key])->call('save')->errors()->all();
+
+    expect($errors)->toBe([$error])
+        ->and(app(OpenAiKey::class)->current())->toBe('sk-from-env-1111');
+})->with([
+    'wrong' => ['sk-wrong', 401, 'OpenAI не приймає цей ключ. Перевірте, чи скопійовано його повністю.'],
+    'OpenAI is down' => ['sk-new', 503, 'OpenAI не відповідає, нічого не збережено. Спробуйте ще раз за хвилину.'],
+]);
+
+it('takes a key that may not see the list of models', function () {
+    Http::fake(['api.openai.com/v1/models' => Http::response([], 403)]);
+
+    Livewire::test(ManageSettings::class)->fillForm(['openai_key' => 'sk-limited'])->call('save')->assertHasNoFormErrors();
+
+    expect(app(OpenAiKey::class)->current())->toBe('sk-limited');
+});
+
+it('shows only the end of the key in use', function () {
+    Settings::current()->fill(['openai_key' => 'sk-secret-4444'])->save();
+
+    $this->get('/admin/settings')->assertOk()->assertSee('«4444»')->assertDontSee('sk-secret');
+});
+
+it('says when there is no key', function () {
+    config(['ai.providers.openai.key' => null]);
+
+    $this->get('/admin/settings')->assertSee('Ключа немає');
+});
+
+/** @param  array<string, mixed>  $answers  by the method of Telegram, "ok" for the rest */
+function fakeTelegram(array $answers = []): void
+{
+    Http::fake($answers + [
+        'api.telegram.org/*/getMe' => Http::response(['ok' => true, 'result' => ['username' => 'new_bot']]),
+        'api.telegram.org/*' => Http::response(['ok' => true, 'result' => true]),
+    ]);
+}
+
+/** @return list<string> "111:from-env/deleteWebhook" */
+function telegramCalls(): array
+{
+    return Http::recorded()->map(fn (array $pair) => str_replace('https://api.telegram.org/bot', '', $pair[0]->url()))->values()->all();
+}
+
+it('changes the bot and moves the messages to it', function () {
+    fakeTelegram();
+
+    Livewire::test(ManageSettings::class)
+        ->fillForm(['bot_token' => '222:new_Token-1'])
+        ->call('save')
+        ->assertHasNoFormErrors()
+        ->assertSet('data.bot_token', null)
+        ->assertSee('@new_bot');
+
+    expect(telegramCalls())->toBe(['222:new_Token-1/getMe', '222:new_Token-1/setWebhook', '111:from-env/deleteWebhook'])
+        ->and(app(BotAccount::class)->token())->toBe('222:new_Token-1')
+        ->and(DB::table('settings')->value('bot_token'))->not->toContain('new_Token')
+        ->and(Invite::factory()->create()->link())->toStartWith('https://t.me/new_bot?start=')
+        // The key of the model is left as it was
+        ->and(app(OpenAiKey::class)->current())->toBe('sk-from-env-1111');
+    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/setWebhook')
+        && $request['url'] === 'https://rent.example.com/telegram/webhook'
+        && $request['secret_token'] === md5(config('app.key')));
+});
+
+it('gives the bot from the panel to Nutgram', function () {
+    Settings::current()->fill(['bot_token' => '222:new', 'bot_username' => 'new_bot'])->save();
+    app()->forgetInstance(Nutgram::class);
+
+    expect(app(Nutgram::class)->getConfig()->botName)->toBe('new_bot')
+        ->and(config('nutgram.token'))->toBe('222:new');
+});
+
+it('does not disconnect a bot that only got a new token', function () {
+    fakeTelegram();
+
+    Livewire::test(ManageSettings::class)->fillForm(['bot_token' => '111:another'])->call('save');
+
+    expect(telegramCalls())->toBe(['111:another/getMe', '111:another/setWebhook']);
+});
+
+it('leaves the webhook to the tunnel in development', function () {
+    config(['app.url' => 'http://localhost:8080']);
+    fakeTelegram();
+
+    Livewire::test(ManageSettings::class)->fillForm(['bot_token' => '222:new'])->call('save')
+        ->assertNotified();
+
+    expect(telegramCalls())->toBe(['222:new/getMe', '111:from-env/deleteWebhook']);
+});
+
+it('keeps the working bot when the new one is no good', function (string $token, array $answers, string $error) {
+    fakeTelegram($answers);
+
+    $errors = Livewire::test(ManageSettings::class)->fillForm(['bot_token' => $token])->call('save')->errors()->all();
+
+    expect($errors)->toBe([$error])
+        ->and(app(BotAccount::class)->token())->toBe('111:from-env')
+        ->and(Settings::count())->toBe(0)
+        ->and(implode(' ', telegramCalls()))->not->toContain('deleteWebhook');
+})->with([
+    'unknown to Telegram' => ['222:wrong', fn () => ['api.telegram.org/*/getMe' => Http::response(['ok' => false], 401)], 'Telegram не знає такого токена. Перевірте, чи скопійовано його повністю.'],
+    'not a token' => ['222:a/../../x', fn () => [], 'Telegram не знає такого токена. Перевірте, чи скопійовано його повністю.'],
+    'Telegram is down' => ['222:new', fn () => ['api.telegram.org/*/getMe' => fn () => throw new ConnectionException('bot222:new')], 'Telegram не відповідає, нічого не збережено. Спробуйте ще раз за хвилину.'],
+    'not connected' => ['222:new', fn () => ['api.telegram.org/*/setWebhook' => Http::response(['ok' => false], 400)], 'Telegram не підключив бота, працює попередній. Спробуйте ще раз за хвилину.'],
+]);
+
+it('changes the bot even when the old one is gone', function () {
+    fakeTelegram(['api.telegram.org/*/deleteWebhook' => fn () => throw new ConnectionException('gone')]);
+
+    Livewire::test(ManageSettings::class)->fillForm(['bot_token' => '222:new'])->call('save')->assertHasNoFormErrors();
+
+    expect(app(BotAccount::class)->username())->toBe('new_bot');
+});
+
+it('saves neither when one of the two is wrong', function () {
+    fakeTelegram(['api.openai.com/*' => Http::response([], 401)]);
+
+    Livewire::test(ManageSettings::class)
+        ->fillForm(['bot_token' => '222:new', 'openai_key' => 'sk-wrong'])
+        ->call('save')
+        ->assertHasFormErrors(['openai_key']);
+
+    expect(Settings::count())->toBe(0)->and(telegramCalls()[0])->toBe('222:new/getMe');
+});
+
+it('changes nothing when the fields are empty', function () {
+    Livewire::test(ManageSettings::class)->call('save')->assertHasNoFormErrors()->assertNotified('Нічого не змінено');
+
+    expect(Settings::count())->toBe(0);
+});

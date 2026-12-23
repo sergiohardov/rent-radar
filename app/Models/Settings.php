@@ -8,11 +8,14 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * What an admin changes in the panel. There is only one row.
+ * The keys are encrypted in the database, so a copy of it does not give them away.
  *
- * @property string|null $openai_key encrypted in the database, so a copy of it does not give the key away
+ * @property string|null $bot_token
+ * @property string|null $bot_username without @
+ * @property string|null $openai_key
  */
-#[Fillable(['openai_key'])]
-#[Hidden(['openai_key'])]
+#[Fillable(['bot_token', 'bot_username', 'openai_key'])]
+#[Hidden(['bot_token', 'openai_key'])]
 class Settings extends Model
 {
     private const ONLY_ID = 1;
@@ -27,6 +30,6 @@ class Settings extends Model
      */
     protected function casts(): array
     {
-        return ['openai_key' => 'encrypted'];
+        return ['bot_token' => 'encrypted', 'openai_key' => 'encrypted'];
     }
 }

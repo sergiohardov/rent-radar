@@ -3,7 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Login;
-use App\Filament\ModelSettings;
+use App\Filament\ManageSettings;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -43,7 +43,7 @@ class AdminPanelProvider extends PanelProvider
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->pages([
                 Dashboard::class,
-                ModelSettings::class,
+                ManageSettings::class,
             ])
             ->widgets([
                 AccountWidget::class,

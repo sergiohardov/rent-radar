@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Telegram\BotAccount;
 use Database\Factories\InviteFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -96,6 +97,6 @@ class Invite extends Model
 
     private function botName(): string
     {
-        return config()->string('nutgram.config.bot_name');
+        return (string) app(BotAccount::class)->username();
     }
 }
