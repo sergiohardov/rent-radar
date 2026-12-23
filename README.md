@@ -4,7 +4,7 @@ Telegram-бот, который следит за новыми объявлен�
 
 Проект в разработке.
 
-**Стек:** Laravel 13, PHP 8.4, MariaDB 11.4, Filament 5, Nutgram, Pest, Docker.
+**Стек:** Laravel 13, PHP 8.4, MariaDB 11.4, Filament 5, Nutgram, Laravel AI SDK, Pest, Docker.
 
 ## Запуск
 
@@ -98,6 +98,17 @@ docker compose exec php php artisan searches:preview 1 --limit=50
 ```bash
 docker compose exec php php artisan rates:refresh
 ```
+
+## Вопросы к объявлению
+
+Цену, комнаты и этаж сверяет код, а «можна з котом?» или «чи є меблі?» отвечает языковая модель: Claude или OpenAI. Пока это отдельная команда, в отборе она не участвует. Впишите в `.env` ключ того провайдера, чью модель берёте: `ANTHROPIC_API_KEY` или `OPENAI_API_KEY`.
+
+```bash
+docker compose exec php php artisan listings:ask 1 "Чи можна з котом?" "Чи є в квартирі меблі?"
+docker compose exec php php artisan listings:ask 1 "Чи можна з котом?" --model=gpt-6-luna
+```
+
+Ответов четыре: да, нет, на условиях и «в объявлении не сказано». К каждому, кроме последнего, модель прикладывает цитату. Код ищет цитату в тексте объявления, и если её там нет, ответ не засчитывается. Команда показывает токены и цену, обычно это сотые доли цента. Список моделей и цены - в `config/ai.php`.
 
 ## Проверки
 
