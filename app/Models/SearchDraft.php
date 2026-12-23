@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Descriptions\AsDescription;
 use App\Descriptions\Description;
+use App\Descriptions\DraftStep;
 use Database\Factories\SearchDraftFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -11,15 +12,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * A search the person is describing, or a change of the one they have. The bot sees by it where the talk has stopped, so
- * the person may close the chat and go on tomorrow:
+ * A search the person is describing, or a change of the one they have. The whole talk is
+ * here, see step(), so the person may close the chat and go on tomorrow.
  *
- * no text - the bot waits for the description;
- * no description - the model has not read the text, or the bot waits for the first change;
- * no city - the bot has asked which one;
- * everything is there - the bot has shown how it understood, and waits for a confirmation
- * or a correction.
- *
+ * @property-read User $user
  * @property int|null $search_id the search to change, null for a new one
  * @property-read Search|null $search
  * @property string|null $text what the person wrote, corrections are added line by line
@@ -40,6 +36,14 @@ class SearchDraft extends Model
     public const MAX_LENGTH = 1000;
 
     /**
+     * @return BelongsTo<User, $this>
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    /**
      * @return BelongsTo<City, $this>
      */
     public function city(): BelongsTo
@@ -55,30 +59,27 @@ class SearchDraft extends Model
         return $this->belongsTo(Search::class);
     }
 
-    public function needsText(): bool
+    public function step(): DraftStep
     {
-        return $this->text === null;
-    }
-
-    public function needsCity(): bool
-    {
-        return $this->description !== null && $this->city_id === null;
-    }
-
-    /**
-     * Whether there is nothing to lose yet: no conditions have been read, and there is no search behind.
-     */
-    public function isBlank(): bool
-    {
-        return $this->description === null && $this->search_id === null;
+        return match (true) {
+            $this->description !== null => $this->city_id === null ? DraftStep::City : DraftStep::Confirm,
+            $this->search_id !== null => DraftStep::Change,
+            $this->text !== null => DraftStep::Retry,
+            default => DraftStep::Describe,
+        };
     }
 
     /**
-     * Whether everything is known and the person has only to agree.
+     * The model reads the whole talk each time: "no, better optional" means nothing alone. The
+     * words before the colon are explained to it in DescriptionAgent.
      */
-    public function isComplete(): bool
+    public function textWith(string $message): string
     {
-        return $this->description !== null && $this->city_id !== null;
+        return match ($this->step()) {
+            DraftStep::Describe, DraftStep::Retry => $message,
+            DraftStep::City => "{$this->text}\nМісто: {$message}",
+            DraftStep::Change, DraftStep::Confirm => "{$this->text}\nВиправлення: {$message}",
+        };
     }
 
     /**
@@ -91,9 +92,9 @@ class SearchDraft extends Model
     }
 
     /**
-     * To write it again from the start. A change starts from the search as it is.
+     * A new search starts from nothing, a change - from the search as it is.
      */
-    public function clear(): void
+    public function startOver(): void
     {
         $this->update(['text' => $this->search?->text, 'description' => null, 'city_id' => $this->search?->city_id]);
     }

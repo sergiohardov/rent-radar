@@ -4,7 +4,6 @@ namespace App\Telegram;
 
 use App\Matching\SearchStatus;
 use App\Models\Search;
-use App\Models\User;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Properties\ParseMode;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
@@ -22,7 +21,7 @@ class MySearchHandler
 
     public function __invoke(Nutgram $bot): void
     {
-        $user = $this->person($bot);
+        $user = CurrentUser::of($bot);
         $search = $user->search;
 
         if ($search === null) {
@@ -47,9 +46,6 @@ class MySearchHandler
     public function askToDelete(Nutgram $bot, string $id): void
     {
         $search = $this->pressed($bot, $id);
-        if ($search === null) {
-            return;
-        }
 
         PressedMessage::edit($bot, __('search.delete'), (new InlineKeyboardMarkup)->addRow(
             $this->button('delete-yes', $search),
@@ -63,30 +59,21 @@ class MySearchHandler
     public function delete(Nutgram $bot, string $id): void
     {
         $search = $this->pressed($bot, $id);
-        if ($search === null) {
-            return;
-        }
 
         $search->delete();
         PressedMessage::edit($bot, __('search.deleted'));
         // An edited message cannot change the menu, and it still offers the deleted search
-        $bot->sendMessage(__('search.none'), reply_markup: Menu::keyboard($this->person($bot)));
+        $bot->sendMessage(__('search.none'), reply_markup: Menu::keyboard(CurrentUser::of($bot)));
     }
 
     public function keep(Nutgram $bot, string $id): void
     {
-        $search = $this->pressed($bot, $id);
-        if ($search !== null) {
-            $this->show($bot, $search);
-        }
+        $this->show($bot, $this->pressed($bot, $id));
     }
 
     private function switchTo(SearchStatus $status, Nutgram $bot, string $id): void
     {
         $search = $this->pressed($bot, $id);
-        if ($search === null) {
-            return;
-        }
 
         $search->update(['status' => $status]);
         $this->show($bot, $search);
@@ -95,23 +82,17 @@ class MySearchHandler
     /**
      * The search whose button was pressed. The id comes from Telegram and may be made
      * up, so it is looked for only among the searches of this person.
+     *
+     * @throws OutdatedButton
      */
-    private function pressed(Nutgram $bot, string $id): ?Search
+    public function pressed(Nutgram $bot, string $id): Search
     {
-        $search = $this->person($bot)->search()->find($id);
+        $search = CurrentUser::of($bot)->search()->find($id) ?? throw new OutdatedButton(__('search.gone'));
 
         // Until this the button shows that it is loading
-        $search === null
-            ? $bot->answerCallbackQuery(text: __('search.gone'))
-            : $bot->answerCallbackQuery();
+        $bot->answerCallbackQuery();
 
         return $search;
-    }
-
-    /** OnlyPeopleInside has already checked that they are here */
-    private function person(Nutgram $bot): User
-    {
-        return User::where('telegram_id', $bot->userId())->firstOrFail();
     }
 
     /**

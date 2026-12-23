@@ -1,0 +1,210 @@
+<?php
+
+namespace App\Telegram;
+
+use App\Descriptions\ConfirmDraft;
+use App\Descriptions\DraftOutcome;
+use App\Descriptions\DraftStep;
+use App\Descriptions\ReadDraft;
+use App\Models\City;
+use App\Models\SearchDraft;
+use SergiX44\Nutgram\Nutgram;
+use SergiX44\Nutgram\Telegram\Properties\ChatAction;
+use SergiX44\Nutgram\Telegram\Properties\ParseMode;
+
+/**
+ * The talk in which a person creates a search or changes the one they have. They describe it
+ * in a message, the bot shows how it understood, and they confirm that or correct it by one
+ * more message. All the talk is kept in the draft, so here is only what to do at each step.
+ */
+class DraftHandler
+{
+    public function __construct(
+        private readonly MySearchHandler $mySearch,
+        private readonly ReadDraft $reader,
+        private readonly ConfirmDraft $confirmation,
+        private readonly DraftMessage $message,
+        private readonly SearchSummary $summary,
+    ) {}
+
+    /**
+     * The button "create a search" of the menu.
+     */
+    public function create(Nutgram $bot): void
+    {
+        $user = CurrentUser::of($bot);
+
+        // An old menu may still offer to create one more
+        if ($user->search()->exists()) {
+            ($this->mySearch)($bot);
+
+            return;
+        }
+
+        $draft = $user->searchDraft()->firstOrCreate();
+        $this->send($bot, $draft, $this->message->text($draft));
+    }
+
+    /**
+     * The button "change" under "my search". The search works as before until the change is confirmed.
+     */
+    public function change(Nutgram $bot, string $id): void
+    {
+        $search = $this->mySearch->pressed($bot, $id);
+
+        // A search from the seeder has no text, its conditions say the same
+        $search->update(['text' => $search->text ?? $this->summary->plain($search)]);
+
+        $draft = CurrentUser::of($bot)->searchDraft()->updateOrCreate([], ['search_id' => $search->id]);
+        $draft->startOver();
+        $this->show($bot, $draft);
+    }
+
+    /**
+     * Any message while there is a draft: the description, the city or a correction.
+     */
+    public function answer(Nutgram $bot, SearchDraft $draft): void
+    {
+        $message = trim((string) $bot->message()?->text);
+        $length = mb_strlen($message);
+
+        $problem = match (true) {
+            // A photo has no text at all
+            $length === 0 => 'only_text',
+            // A correction may be as short as "до 17"
+            $length < SearchDraft::MIN_LENGTH && $draft->step()->isFirst() => 'too_short',
+            $length > SearchDraft::MAX_LENGTH => 'too_long',
+            default => null,
+        };
+
+        // The draft stays as it was, so the next message is a new try
+        $problem === null
+            ? $this->read($bot, $draft, $message)
+            : $this->send($bot, $draft, __("draft.{$problem}", ['length' => $length, 'max' => SearchDraft::MAX_LENGTH]));
+    }
+
+    public function retry(Nutgram $bot, string $id): void
+    {
+        $draft = $this->pressed($bot, $id);
+
+        // Under an old message: the text has been read since then or is being written again
+        $draft->step() === DraftStep::Retry
+            ? $this->read($bot, $draft, (string) $draft->text)
+            : $this->show($bot, $draft);
+    }
+
+    public function chooseCity(Nutgram $bot, string $id, string $cityId): void
+    {
+        $draft = $this->pressed($bot, $id);
+        $city = City::searchable()->find($cityId);
+
+        if ($city !== null && $draft->step() === DraftStep::City) {
+            $draft->update(['text' => $draft->textWith($city->name), 'city_id' => $city->id]);
+        }
+
+        $this->show($bot, $draft);
+    }
+
+    public function confirm(Nutgram $bot, string $id, string $version): void
+    {
+        $draft = $this->pressed($bot, $id);
+
+        // The person has corrected it since this message: show what they would confirm
+        if ($draft->version() !== $version) {
+            $this->show($bot, $draft);
+
+            return;
+        }
+
+        $search = $this->confirmation->confirm($draft);
+        if ($search === null) {
+            ($this->mySearch)($bot);
+
+            return;
+        }
+
+        $this->mySearch->show($bot, $search);
+        // An edited message cannot change the menu, and after a new search it still offers to create one
+        $bot->sendMessage(
+            __($draft->search_id === null ? 'draft.confirmed' : 'draft.change.done'),
+            reply_markup: Menu::keyboard(CurrentUser::of($bot)),
+        );
+    }
+
+    public function rewrite(Nutgram $bot, string $id): void
+    {
+        $draft = $this->pressed($bot, $id);
+
+        $draft->startOver();
+        $this->show($bot, $draft);
+    }
+
+    public function cancel(Nutgram $bot, string $id): void
+    {
+        $draft = $this->pressed($bot, $id);
+
+        $draft->delete();
+        $draft->search === null
+            ? PressedMessage::edit($bot, __('draft.canceled'))
+            : $this->mySearch->show($bot, $draft->search);
+    }
+
+    /**
+     * Takes a few seconds, meanwhile the person sees that the bot is typing.
+     */
+    private function read(Nutgram $bot, SearchDraft $draft, string $message): void
+    {
+        $bot->sendChatAction(ChatAction::TYPING);
+
+        $outcome = $this->reader->read($draft, $message);
+
+        match ($outcome) {
+            DraftOutcome::Understood => $this->send($bot, $draft, $this->message->text($draft)),
+            DraftOutcome::NotSearch => $this->send($bot, $draft, $draft->step()->isFirst() ? __('draft.not_search') : $this->message->text($draft)),
+            DraftOutcome::OtherHousing => $this->send($bot, $draft, __('draft.other_housing')),
+            DraftOutcome::Failed => $this->send($bot, $draft, __($draft->step()->isFirst() ? 'draft.failed' : 'draft.failed_change')),
+            // These are not about the draft as it is now, so without its buttons
+            DraftOutcome::Busy => $bot->sendMessage(__('draft.busy')),
+            DraftOutcome::Gone => $bot->sendMessage(__('draft.late')),
+        };
+    }
+
+    private function send(Nutgram $bot, SearchDraft $draft, string $text): void
+    {
+        $this->keepCardsWaiting($draft);
+        $bot->sendMessage($text, parse_mode: ParseMode::HTML, reply_markup: $this->message->buttons($draft));
+    }
+
+    /**
+     * In place of the message whose button was pressed.
+     */
+    private function show(Nutgram $bot, SearchDraft $draft): void
+    {
+        $this->keepCardsWaiting($draft);
+        PressedMessage::edit($bot, $this->message->text($draft), $this->message->buttons($draft));
+    }
+
+    /**
+     * Every answer of the bot starts those few minutes anew, see User::isBusyWithSearch().
+     */
+    private function keepCardsWaiting(SearchDraft $draft): void
+    {
+        $draft->touch();
+    }
+
+    /**
+     * The id comes from Telegram and may be made up, so the draft is looked for only
+     * among those of this person.
+     *
+     * @throws OutdatedButton
+     */
+    private function pressed(Nutgram $bot, string $id): SearchDraft
+    {
+        $draft = CurrentUser::of($bot)->searchDraft()->find($id) ?? throw new OutdatedButton(__('draft.gone'));
+
+        // Until this the button shows that it is loading
+        $bot->answerCallbackQuery();
+
+        return $draft;
+    }
+}

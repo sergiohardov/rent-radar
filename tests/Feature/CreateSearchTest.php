@@ -4,6 +4,7 @@ use App\Ai\ModelFailed;
 use App\Descriptions\DescribedWish;
 use App\Descriptions\Description;
 use App\Descriptions\DescriptionReader;
+use App\Descriptions\DraftStep;
 use App\Descriptions\Housing;
 use App\Descriptions\MentionedPlace;
 use App\Matching\EuroTwoRoomChoice;
@@ -161,7 +162,7 @@ it('refuses what it cannot read and waits for another try', function (string|arr
     tell($message)->assertCalled('sendMessage')->assertReplyText($answer);
 
     expect($reader->texts)->toBe([])
-        ->and(SearchDraft::sole()->needsText())->toBeTrue();
+        ->and(SearchDraft::sole()->step())->toBe(DraftStep::Describe);
 })->with([
     'too short' => ['Привіт!', fn () => __('draft.too_short')],
     'too long' => [str_repeat('і', 1001), fn () => __('draft.too_long', ['length' => 1001, 'max' => 1000])],
@@ -186,7 +187,7 @@ it('says what it does not look for and waits for another description', function 
         ->assertReply('sendMessage', ['text' => __($answer)], 1)
         ->assertRaw(fn ($request) => draftButtons($request) === ['Скасувати'], 1);
 
-    expect(SearchDraft::sole()->needsText())->toBeTrue();
+    expect(SearchDraft::sole()->step())->toBe(DraftStep::Describe);
 })->with([
     'not a search' => [['isSearch' => false], 'draft.not_search'],
     'a house' => [['housing' => Housing::House], 'draft.other_housing'],
@@ -242,7 +243,7 @@ it('asks for the city when there is not exactly one it knows', function (array $
         ->assertReply('sendMessage', ['text' => "{$question}\n\nЗараз я шукаю тут: Київ, Одеса. Натисніть кнопку або напишіть місто."], 1)
         ->assertRaw(fn ($request) => draftButtons($request) === [...$buttons, 'Написати інакше', 'Скасувати'], 1);
 
-    expect(SearchDraft::sole())->city_id->toBeNull()->needsCity()->toBeTrue();
+    expect(SearchDraft::sole())->step()->toBe(DraftStep::City);
 })->with([
     'none' => [[], 'У якому місті шукати?', ['Київ', 'Одеса']],
     'unknown' => [['Луцьк'], 'У місті Луцьк я ще не шукаю.', ['Київ', 'Одеса']],

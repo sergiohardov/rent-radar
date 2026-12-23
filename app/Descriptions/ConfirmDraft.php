@@ -19,7 +19,8 @@ final class ConfirmDraft
     private const WAITING_HOURS = 1;
 
     /**
-     * @return Search|null null when there is nothing to confirm, say after a second quick press
+     * @return Search|null null when there is nothing to confirm, say after a second quick press,
+     *                     or when the person has got a search another way: they have one
      */
     public function confirm(SearchDraft $draft): ?Search
     {
@@ -27,6 +28,10 @@ final class ConfirmDraft
             // The second of two presses waits here and then finds no draft
             $draft = SearchDraft::lockForUpdate()->find($draft->id);
             if ($draft?->description === null || $draft->city === null) {
+                return null;
+            }
+
+            if ($draft->search === null && $draft->user->search()->exists()) {
                 return null;
             }
 
