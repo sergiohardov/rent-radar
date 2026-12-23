@@ -66,6 +66,11 @@ class Search extends Model
         return $this->hasMany(SearchCriterion::class);
     }
 
+    public function isPaused(): bool
+    {
+        return $this->status === SearchStatus::Paused;
+    }
+
     /**
      * Searches worth looking for: not paused, and the owner can get a card.
      *

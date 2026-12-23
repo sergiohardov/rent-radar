@@ -25,6 +25,9 @@ class SendCard implements ShouldQueue
     /** Seconds before another try after a failure */
     public int $backoff = 60;
 
+    /** The person has deleted the search: there is nothing to send, and that is not a failure */
+    public bool $deleteWhenMissingModels = true;
+
     public function __construct(
         public readonly Decision $decision,
     ) {}
@@ -36,10 +39,12 @@ class SendCard implements ShouldQueue
 
     public function handle(CardSender $sender): void
     {
-        $user = $this->decision->search->user;
+        $search = $this->decision->search;
+        $user = $search->user;
 
-        // The job may run twice, the card must not come twice. And the chat may have closed meanwhile
-        if ($this->decision->sent_at !== null || ! $user->isReachable()) {
+        // The job may run twice, the card must not come twice. And meanwhile the search
+        // may have been paused or the chat closed
+        if ($this->decision->sent_at !== null || $search->isPaused() || ! $user->isReachable()) {
             return;
         }
 
