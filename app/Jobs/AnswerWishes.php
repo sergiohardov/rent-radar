@@ -9,6 +9,7 @@ use App\Models\Decision;
 use App\Models\ListingAnswer;
 use App\Models\SearchCriterion;
 use App\Questions\AskListing;
+use App\Questions\DailyLimit;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Collection;
@@ -35,11 +36,18 @@ class AnswerWishes implements ShouldQueue
         public readonly Decision $decision,
     ) {}
 
-    public function handle(AskListing $ask, WishFilter $filter): void
+    public function handle(AskListing $ask, DailyLimit $limit, WishFilter $filter): void
     {
         $listing = $this->decision->listing;
 
         foreach ($this->questions()->chunk(self::QUESTIONS_AT_ONCE) as $questions) {
+            // The card does not wait for tomorrow: a good flat is gone in hours
+            if ($limit->isReached()) {
+                $limit->tellAdmins();
+
+                break;
+            }
+
             /** @var non-empty-array<int, string> $asked */
             $asked = $questions->all();
 

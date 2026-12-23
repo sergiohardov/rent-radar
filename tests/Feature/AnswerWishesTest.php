@@ -3,19 +3,24 @@
 use App\Jobs\AnswerWishes;
 use App\Jobs\MatchListing;
 use App\Jobs\SendCard;
+use App\Mail\DailyLimitMail;
 use App\Matching\DecisionStatus;
+use App\Models\Admin;
 use App\Models\City;
 use App\Models\Criterion;
 use App\Models\Decision;
 use App\Models\Listing;
 use App\Models\ListingAnswer;
+use App\Models\ModelCall;
 use App\Models\Search;
 use App\Models\SearchCriterion;
+use App\Models\Settings;
 use App\Questions\Answer;
 use App\Questions\ListingReader;
 use App\Questions\ModelAnswer;
 use App\Questions\Reading;
 use App\Questions\ReadingFailed;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 
 /**
@@ -161,4 +166,63 @@ it('rejects by the answers it has when the model keeps failing', function () {
 
     expect($decision->fresh()->status)->toBe(DecisionStatus::Rejected);
     Queue::assertNothingPushed();
+});
+
+it('sends the card at once without asking when the day has cost too much', function () {
+    Mail::fake();
+    Admin::factory()->create(['email' => 'one@example.com']);
+    Admin::factory()->create(['email' => 'two@example.com']);
+    ModelCall::factory()->create(['cost' => 500_000]);
+    [$first, $second] = [decisionWithWishes($this->listing, Criterion::factory()->create()), decisionWithWishes($this->listing, Criterion::factory()->create())];
+
+    app()->call([new AnswerWishes($first), 'handle']);
+    app()->call([new AnswerWishes($second), 'handle']);
+
+    expect($this->reader->calls)->toBe([])->and(ListingAnswer::count())->toBe(0);
+    Queue::assertPushed(SendCard::class, 2);
+    // One letter a day to each
+    Mail::assertQueuedCount(2);
+    Mail::assertQueued(DailyLimitMail::class, 'one@example.com');
+    Mail::assertQueued(DailyLimitMail::class, 'two@example.com');
+});
+
+it('asks again after midnight in Kyiv, and writes again when it is too much again', function () {
+    Mail::fake();
+    Admin::factory()->create();
+    $this->travelTo('2026-12-23 21:50:00');
+    ModelCall::factory()->create(['cost' => 500_000]);
+    app()->call([new AnswerWishes(decisionWithWishes($this->listing, Criterion::factory()->create())), 'handle']);
+
+    $this->travelTo('2026-12-23 22:10:00');
+    app()->call([new AnswerWishes(decisionWithWishes($this->listing, Criterion::factory()->create())), 'handle']);
+    expect($this->reader->calls)->toHaveCount(1);
+    Mail::assertQueuedCount(1);
+
+    ModelCall::factory()->create(['cost' => 500_000]);
+    app()->call([new AnswerWishes(decisionWithWishes($this->listing, Criterion::factory()->create())), 'handle']);
+    expect($this->reader->calls)->toHaveCount(1);
+    Mail::assertQueuedCount(2);
+});
+
+it('uses the limit set by an admin and still rejects by the answers it has', function () {
+    Mail::fake();
+    Admin::factory()->create();
+    Settings::current()->fill(['daily_limit_cents' => 0])->save();
+    $decision = Decision::factory()->for($this->listing)->create();
+    [$answered] = SearchCriterion::factory(2)->create(['search_id' => $decision->search_id, 'required' => true]);
+    ListingAnswer::factory()->create(['listing_id' => $this->listing->id, 'criterion_id' => $answered->criterion_id, 'answer' => Answer::No, 'quote' => 'без тварин']);
+
+    app()->call([new AnswerWishes($decision), 'handle']);
+
+    expect($this->reader->calls)->toBe([])->and($decision->fresh()->status)->toBe(DecisionStatus::Rejected);
+    // Zero is not an accident
+    Mail::assertNothingQueued();
+});
+
+it('explains the limit in the letter', function () {
+    $mail = new DailyLimitMail(0.5);
+
+    $mail->assertHasSubject(config('app.name').': межу витрат на модель вичерпано');
+    $mail->assertSeeInText('$0.50');
+    $mail->assertSeeInText('/admin/settings');
 });

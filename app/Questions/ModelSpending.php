@@ -10,7 +10,7 @@ use Illuminate\Support\Carbon;
  */
 final readonly class ModelSpending
 {
-    private const TIMEZONE = 'Europe/Kyiv';
+    public const TIMEZONE = 'Europe/Kyiv';
 
     private function __construct(
         public float $usd,

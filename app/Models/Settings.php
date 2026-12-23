@@ -13,12 +13,20 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $bot_token
  * @property string|null $bot_username without @
  * @property string|null $openai_key
+ * @property int $daily_limit_cents
  */
-#[Fillable(['bot_token', 'bot_username', 'openai_key'])]
+#[Fillable(['bot_token', 'bot_username', 'openai_key', 'daily_limit_cents'])]
 #[Hidden(['bot_token', 'openai_key'])]
 class Settings extends Model
 {
     private const ONLY_ID = 1;
+
+    /**
+     * The same default as the column, before the row is there.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = ['daily_limit_cents' => 50];
 
     public static function current(): self
     {

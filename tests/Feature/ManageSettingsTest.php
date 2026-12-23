@@ -212,3 +212,30 @@ it('shows what the model has cost today and in 30 days, by Kyiv time', function 
 it('shows zero before the first call', function () {
     $this->get('/admin/settings')->assertSee('$0.0000 · 0 запитів');
 });
+
+it('changes the daily limit and leaves the bot and the key', function () {
+    Livewire::test(ManageSettings::class)
+        ->assertSet('data.daily_limit', '0.50')
+        ->fillForm(['daily_limit' => '1.29'])
+        ->call('save')
+        ->assertHasNoFormErrors()
+        ->assertNotified('Збережено')
+        ->assertSet('data.daily_limit', '1.29');
+
+    expect(Settings::sole()->only('daily_limit_cents', 'bot_token', 'openai_key'))
+        ->toBe(['daily_limit_cents' => 129, 'bot_token' => '111:old', 'openai_key' => 'sk-old-1111']);
+});
+
+it('does not take a wrong limit', function (string $limit) {
+    Livewire::test(ManageSettings::class)->fillForm(['daily_limit' => $limit])->call('save')->assertHasFormErrors(['daily_limit']);
+
+    expect(Settings::sole()->daily_limit_cents)->toBe(50);
+})->with(['', '-1', '101', 'багато']);
+
+it('tells when the limit is reached', function () {
+    $this->get('/admin/settings')->assertDontSee('Межу на сьогодні вичерпано');
+
+    ModelCall::factory()->create(['cost' => 500_000]);
+
+    $this->get('/admin/settings')->assertSee('Межу на сьогодні вичерпано');
+});
