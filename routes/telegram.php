@@ -6,6 +6,8 @@
 
 use App\Telegram\BotBlockHandler;
 use App\Telegram\MorePhotosHandler;
+use App\Telegram\MySearchHandler;
+use App\Telegram\OnlyPeopleInside;
 use App\Telegram\RejectBlockedUsers;
 use App\Telegram\StartHandler;
 use SergiX44\Nutgram\Nutgram;
@@ -13,9 +15,14 @@ use SergiX44\Nutgram\Nutgram;
 // Every message goes through this first
 $bot->middleware(RejectBlockedUsers::class);
 
-// The only door to the bot. An invite link opens it with "/start <code>"
+// The only door to the bot, the rest is for people who have entered. An invite link opens it with "/start <code>"
 $bot->onCommand('start', StartHandler::class);
 $bot->onCommand('start {code}', StartHandler::class);
+
+$bot->group(function (Nutgram $bot) {
+    // A button of the menu sends its own text, as if the person wrote it
+    $bot->onText(__('bot.menu.my_search'), MySearchHandler::class);
+})->middleware(OnlyPeopleInside::class);
 
 // The buttons under a card
 $bot->onCallbackQueryData('photos:{decisionId}', MorePhotosHandler::class);

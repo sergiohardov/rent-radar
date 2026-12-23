@@ -1,0 +1,76 @@
+<?php
+
+namespace App\Telegram;
+
+use App\Matching\EuroTwoRoomChoice;
+use App\Matching\SearchStatus;
+use App\Models\Search;
+use App\Models\SearchCriterion;
+use Illuminate\Support\Collection;
+
+/**
+ * The conditions of a search in words, Telegram HTML. A condition that is not set is named too:
+ * the person sees that the bot does not limit it.
+ */
+final class SearchSummary
+{
+    public function text(Search $search): string
+    {
+        [$required, $optional] = $search->wishes->partition(fn (SearchCriterion $wish) => $wish->required);
+
+        return collect([
+            '<b>'.__($search->status === SearchStatus::Paused ? 'search.paused' : 'search.active').'</b>',
+            $this->conditions($search),
+            $this->wishes(__('search.required'), $required),
+            $this->wishes(__('search.optional'), $optional),
+            __('search.unknown'),
+        ])
+            ->filter()
+            ->implode("\n\n");
+    }
+
+    private function conditions(Search $search): string
+    {
+        $price = $search->price_max !== null
+            ? number_format($search->price_max, thousands_separator: ' ').' '.$search->price_currency->sign()
+            : null;
+
+        return implode("\n", [
+            __('search.city', ['city' => e($search->city->name)]),
+            $this->limits('rooms', $search->rooms_min, $search->rooms_max)
+                .($search->euro_two_room === EuroTwoRoomChoice::Reject ? __('search.no_euro_two_room') : ''),
+            $this->limits('price', null, $price),
+            $this->limits('floor', $search->floor_min, $search->floor_max)
+                .($search->not_last_floor ? __('search.not_last_floor') : ''),
+            $this->limits('area', $search->area_min, $search->area_max),
+        ]);
+    }
+
+    /**
+     * @param  string  $condition  a key in lang/uk/search.php with a text for every case
+     */
+    private function limits(string $condition, ?int $min, int|string|null $max): string
+    {
+        $case = match (true) {
+            $min === null && $max === null => 'any',
+            $min === null => 'max',
+            $max === null => 'min',
+            $min === $max => 'exact',
+            default => 'between',
+        };
+
+        return __("search.{$condition}.{$case}", ['min' => $min, 'max' => $max]);
+    }
+
+    /**
+     * @param  Collection<int, SearchCriterion>  $wishes
+     */
+    private function wishes(string $title, Collection $wishes): ?string
+    {
+        if ($wishes->isEmpty()) {
+            return null;
+        }
+
+        return "<b>{$title}</b>\n".$wishes->map(fn (SearchCriterion $wish) => '• '.e($wish->wish))->implode("\n");
+    }
+}

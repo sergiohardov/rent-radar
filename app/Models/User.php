@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * A person who uses the bot. Telegram tells us who they are, so there is no password.
@@ -17,6 +18,16 @@ class User extends Model
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory;
+
+    /**
+     * One search per person: the bot keeps to it, the table does not forbid more.
+     *
+     * @return HasOne<Search, $this>
+     */
+    public function search(): HasOne
+    {
+        return $this->hasOne(Search::class);
+    }
 
     public function isBlocked(): bool
     {

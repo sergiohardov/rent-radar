@@ -22,4 +22,8 @@ return [
         Якщо це помилка, напишіть людині, яка порадила вам цього бота. Коли доступ відкриють, просто надішліть /start.
         TEXT,
     'start_again' => 'З поверненням, :name!',
+    // The buttons under the message field
+    'menu' => [
+        'my_search' => 'Мій пошук',
+    ],
 ];
