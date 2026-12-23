@@ -8,7 +8,7 @@ namespace App\Questions;
 final readonly class Reading
 {
     /**
-     * @param  list<ListingAnswer>  $answers
+     * @param  list<ModelAnswer>  $answers
      * @param  int  $outputTokens  the thinking before the answer is paid too and is counted here
      */
     public function __construct(
@@ -19,7 +19,7 @@ final readonly class Reading
     ) {}
 
     /**
-     * @param  list<ListingAnswer>  $answers
+     * @param  list<ModelAnswer>  $answers
      */
     public function withAnswers(array $answers): self
     {

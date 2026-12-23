@@ -53,7 +53,7 @@ final class AiListingReader implements ListingReader
      *
      * @param  array<array{id: int, answer: string, quote: string|null}>  $answers
      * @param  array<int, string>  $questions
-     * @return list<ListingAnswer>
+     * @return list<ModelAnswer>
      */
     private function answers(array $answers, array $questions, string $model): array
     {
@@ -66,7 +66,7 @@ final class AiListingReader implements ListingReader
         }
 
         return array_map(
-            fn (array $answer) => new ListingAnswer($answer['id'], Answer::from($answer['answer']), $answer['quote']),
+            fn (array $answer) => new ModelAnswer($answer['id'], Answer::from($answer['answer']), $answer['quote']),
             array_values($answers),
         );
     }

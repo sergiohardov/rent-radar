@@ -25,9 +25,9 @@ final class AskListing
         $reading = $this->reader->ask($text, $questions, $model);
 
         return $reading->withAnswers(array_map(
-            fn (ListingAnswer $answer) => $this->isProven($answer, $text)
+            fn (ModelAnswer $answer) => $this->isProven($answer, $text)
                 ? $answer
-                : new ListingAnswer($answer->question, Answer::Unknown, null),
+                : new ModelAnswer($answer->question, Answer::Unknown, null),
             $reading->answers,
         ));
     }
@@ -37,7 +37,7 @@ final class AskListing
         return implode("\n\n", array_filter([$listing->title, $listing->address, $listing->description]));
     }
 
-    private function isProven(ListingAnswer $answer, string $text): bool
+    private function isProven(ModelAnswer $answer, string $text): bool
     {
         $quote = $this->words((string) $answer->quote);
 

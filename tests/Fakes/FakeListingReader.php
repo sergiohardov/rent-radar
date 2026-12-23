@@ -2,8 +2,8 @@
 
 namespace Tests\Fakes;
 
-use App\Questions\ListingAnswer;
 use App\Questions\ListingReader;
+use App\Questions\ModelAnswer;
 use App\Questions\Reading;
 
 /**
@@ -13,10 +13,10 @@ final class FakeListingReader implements ListingReader
 {
     public ?string $text = null;
 
-    /** @var list<ListingAnswer> */
+    /** @var list<ModelAnswer> */
     private readonly array $answers;
 
-    public function __construct(ListingAnswer ...$answers)
+    public function __construct(ModelAnswer ...$answers)
     {
         $this->answers = array_values($answers);
     }
