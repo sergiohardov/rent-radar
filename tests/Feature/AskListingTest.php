@@ -23,6 +23,16 @@ it('shows the model the title, the address and the description', function () {
     expect($reader->text)->toBe("Здам квартиру\n\nМожна з котом");
 });
 
+it('shows the marks of the site and takes a quote from them', function () {
+    $listing = Listing::factory()->make(['address' => null, 'description' => 'Здам квартиру', 'details' => ['Без тварин', 'Тихий двір']]);
+    $reader = new FakeListingReader(new ModelAnswer(0, Answer::No, 'Без тварин'));
+
+    $answer = (new AskListing($reader))->ask($listing, ['Чи можна з котом?'])->answers[0];
+
+    expect($reader->text)->toBe("Здам квартиру\n\nПозначки на сайті: Без тварин; Тихий двір")
+        ->and($answer->answer)->toBe(Answer::No);
+});
+
 it('takes an answer whose quote is in the listing', function (string $description, string $quote) {
     $answer = checkedAnswer($description, Answer::Conditional, $quote);
 

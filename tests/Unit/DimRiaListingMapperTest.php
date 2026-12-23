@@ -78,6 +78,18 @@ it('puts the main photo first and keeps every photo', function () {
     ]);
 });
 
+it('puts the marks of the site into words', function (array $marks, array $details) {
+    $card = $marks + dimriaCard('35272766-unfinished');
+
+    expect((new DimRiaListingMapper)->map($card)->details)->toBe($details);
+})->with([
+    'animals allowed' => [['withAnimal' => true], ['Можна з тваринами']],
+    'no animals' => [['withoutAnimal' => true, 'secondaryUtp' => ['Тихий двір', 'Укриття в будинку']], ['Без тварин', 'Тихий двір', 'Укриття в будинку']],
+    'none' => [[], []],
+    'of another shape' => [['withAnimal' => 'maybe', 'secondaryUtp' => [' ', ['id' => 1], null]], []],
+    'no list at all' => [['secondaryUtp' => 'Тихий двір'], []],
+]);
+
 it('takes the Russian description when there is no Ukrainian one', function () {
     $card = dimriaCard('34999109');
     $card['description_uk'] = ' ';

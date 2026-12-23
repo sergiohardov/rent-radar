@@ -34,7 +34,7 @@ final class QuestionsAgent implements Agent, HasProviderOptions, HasStructuredOu
             Answer every question exactly once, with its id:
             - yes: the listing says so;
             - no: the listing says the opposite;
-            - conditional: only on conditions, by agreement or in part;
+            - conditional: only on conditions, by agreement or in part, or the listing contradicts itself, for example its text and the marks of the site;
             - unknown: the listing does not say.
 
             Answer the question itself, not whether the flat is good: "without commission" means no to "is there a commission?" and yes to "is it without commission?".

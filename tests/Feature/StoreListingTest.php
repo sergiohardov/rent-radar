@@ -32,6 +32,7 @@ it('saves a new listing with everything the site said', function () {
         ->and($listing->title)->toBeNull()
         ->and($listing->description)->toStartWith('Довгострокова оренда без виселення на літо')
         ->and($listing->address)->toBe('вул. Генуезька, 1Ж корпус 1 · Аркадія')
+        ->and($listing->details)->toBe(['Оперативний показ', 'Гарний краєвид', 'Престижний район'])
         ->and($listing->price)->toBe(1050)
         ->and($listing->currency)->toBe(Currency::Usd)
         ->and([$listing->rooms, $listing->floor, $listing->floors_total])->toBe([2, 19, 26])
@@ -75,5 +76,6 @@ it('keeps unknown fields empty', function () {
         ->and($listing->currency)->toBeNull()
         ->and($listing->area)->toBeNull()
         ->and($listing->published_at)->toBeNull()
+        ->and($listing->details)->toBe([])
         ->and($listing->photo_urls)->toBe([]);
 });
