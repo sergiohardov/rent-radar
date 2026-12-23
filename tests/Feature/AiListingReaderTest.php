@@ -111,3 +111,20 @@ it('uses the key from the admin panel', function () {
 
     Http::assertSent(fn (Request $request) => $request->hasHeader('Authorization', 'Bearer panel-key'));
 });
+
+it('tells what a useless reply has cost', function (string $reply) {
+    Http::fake(['api.openai.com/*' => Http::response(gptResponse(['type' => 'output_text', 'text' => $reply]))]);
+
+    try {
+        app(AiListingReader::class)->ask('Здам', [1 => 'Чи можна з котом?'], GPT);
+    } catch (ReadingFailed $e) {
+        expect([$e->paid->inputTokens, $e->paid->outputTokens])->toBe([800, 70]);
+
+        return;
+    }
+
+    test()->fail('The reply was taken.');
+})->with([
+    'no answers' => ['{}'],
+    'an answer to another question' => [answersJson(2)],
+]);
