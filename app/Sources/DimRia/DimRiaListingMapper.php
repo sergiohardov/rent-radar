@@ -41,6 +41,7 @@ final class DimRiaListingMapper
             area: is_numeric($card['total_square_meters'] ?? null) ? (float) $card['total_square_meters'] : null,
             publishedAt: $this->kyivTime($card['publishing_date'] ?? null),
             photoUrls: $this->photoUrls($card),
+            details: $this->details($card),
         );
     }
 
@@ -60,6 +61,24 @@ final class DimRiaListingMapper
         ]);
 
         return $parts === [] ? null : implode(' · ', $parts);
+    }
+
+    /**
+     * The marks the owner sets on the form. The text often does not repeat them.
+     *
+     * @param  array<string, mixed>  $card
+     * @return list<string>
+     */
+    private function details(array $card): array
+    {
+        // "Тихий двір", "Укриття в будинку": the site gives them in words
+        $highlights = is_array($card['secondaryUtp'] ?? null) ? $card['secondaryUtp'] : [];
+
+        return array_values(array_filter([
+            ($card['withAnimal'] ?? null) === true ? 'Можна з тваринами' : null,
+            ($card['withoutAnimal'] ?? null) === true ? 'Без тварин' : null,
+            ...array_map($this->text(...), array_values($highlights)),
+        ]));
     }
 
     /**

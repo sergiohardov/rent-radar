@@ -18,18 +18,26 @@ use Illuminate\Support\Carbon;
  * @property SourceName $source
  * @property Currency|null $currency
  * @property float|null $area
+ * @property list<string> $details what the site keeps apart from the text, in words
  * @property list<string> $photo_urls
  * @property array<string, mixed> $raw
  * @property Carbon|null $published_at
  */
 #[Fillable([
-    'source', 'external_id', 'city_id', 'url', 'title', 'description', 'address',
+    'source', 'external_id', 'city_id', 'url', 'title', 'description', 'address', 'details',
     'price', 'currency', 'rooms', 'floor', 'floors_total', 'area', 'photo_urls', 'raw', 'published_at',
 ])]
 class Listing extends Model
 {
     /** @use HasFactory<ListingFactory> */
     use HasFactory;
+
+    /**
+     * The same default as the column, before it is saved too.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = ['details' => '[]'];
 
     /**
      * @return BelongsTo<City, $this>
@@ -56,6 +64,7 @@ class Listing extends Model
             'source' => SourceName::class,
             'currency' => Currency::class,
             'area' => 'float',
+            'details' => 'array',
             'photo_urls' => 'array',
             'raw' => 'array',
             'published_at' => 'datetime',
