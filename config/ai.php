@@ -38,13 +38,15 @@ return [
     'providers' => [
         'anthropic' => [
             'driver' => 'anthropic',
+            // Only for models:compare in development
             'key' => env('ANTHROPIC_API_KEY'),
             'url' => env('ANTHROPIC_URL', 'https://api.anthropic.com/v1'),
         ],
 
         'openai' => [
             'driver' => 'openai',
-            'key' => env('OPENAI_API_KEY'),
+            // Set in the admin panel, see App\Questions\OpenAiKey
+            'key' => null,
             'url' => env('OPENAI_URL', 'https://api.openai.com/v1'),
             // OpenAI keeps the texts otherwise
             'store' => false,

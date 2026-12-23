@@ -67,9 +67,9 @@ class InviteResource extends Resource
                 TextColumn::make('code')
                     ->label(__('admin.invites.link'))
                     ->icon(Heroicon::OutlinedClipboard)
-                    ->tooltip(__('admin.invites.copy'))
-                    ->copyable()
-                    ->copyableState(fn (Invite $record): string => $record->link())
+                    ->tooltip(fn (Invite $record): string => __($record->link() !== null ? 'admin.invites.copy' : 'admin.invites.no_bot'))
+                    ->copyable(fn (Invite $record): bool => $record->link() !== null)
+                    ->copyableState(fn (Invite $record): ?string => $record->link())
                     ->copyMessage(__('admin.invites.copied')),
                 TextColumn::make('used')
                     ->label(__('admin.invites.used'))

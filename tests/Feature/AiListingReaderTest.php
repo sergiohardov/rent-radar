@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Settings;
 use App\Questions\AiListingReader;
 use App\Questions\Answer;
 use App\Questions\ModelAnswer;
@@ -10,11 +11,10 @@ use Illuminate\Support\Facades\Http;
 const CLAUDE = 'claude-haiku-5-5';
 const GPT = 'gpt-6-luna';
 
-beforeEach(fn () => config([
-    'ai.model' => CLAUDE,
-    'ai.providers.anthropic.key' => 'anthropic-key',
-    'ai.providers.openai.key' => 'openai-key',
-]));
+beforeEach(function () {
+    config(['ai.model' => CLAUDE, 'ai.providers.anthropic.key' => 'anthropic-key']);
+    Settings::current()->fill(['openai_key' => 'panel-key'])->save();
+});
 
 function claudeResponse(string $text, string $stopReason = 'end_turn'): array
 {
@@ -44,7 +44,7 @@ function answersJson(int ...$ids): string
 it('asks Claude and reads the answer', function () {
     Http::fake(['api.anthropic.com/*' => Http::response(claudeResponse(answersJson(7)))]);
 
-    $reading = (new AiListingReader)->ask('Здам, можна з котом', [7 => 'Чи можна з котом?']);
+    $reading = app(AiListingReader::class)->ask('Здам, можна з котом', [7 => 'Чи можна з котом?']);
 
     expect($reading->answers)->toEqual([new ModelAnswer(7, Answer::Yes, 'можна з котом')])
         ->and($reading->model)->toBe(CLAUDE)
@@ -58,7 +58,7 @@ it('asks Claude and reads the answer', function () {
 it('asks OpenAI, which must not keep the text', function () {
     Http::fake(['api.openai.com/*' => Http::response(gptResponse(['type' => 'output_text', 'text' => answersJson(0)]))]);
 
-    $reading = (new AiListingReader)->ask('Здам, можна з котом', ['Чи можна з котом?'], GPT);
+    $reading = app(AiListingReader::class)->ask('Здам, можна з котом', ['Чи можна з котом?'], GPT);
 
     expect($reading->answers[0]->answer)->toBe(Answer::Yes)
         ->and($reading->model)->toBe(GPT);
@@ -71,7 +71,7 @@ it('asks OpenAI, which must not keep the text', function () {
 it('does not take silence for "the listing does not say"', function (string $model, array $body, int $status) {
     Http::fake(['*' => Http::response($body, $status)]);
 
-    (new AiListingReader)->ask('Здам квартиру', ['Чи можна з котом?'], $model);
+    app(AiListingReader::class)->ask('Здам квартиру', ['Чи можна з котом?'], $model);
 })->with([
     'Claude refused' => [CLAUDE, claudeResponse('', 'refusal'), 200],
     'the answer was cut' => [CLAUDE, claudeResponse('{"answers":[{"id":0,', 'max_tokens'), 200],
@@ -85,7 +85,7 @@ it('does not take silence for "the listing does not say"', function (string $mod
 it('needs every question answered once', function (int ...$ids) {
     Http::fake(['*' => Http::response(claudeResponse(answersJson(...$ids)))]);
 
-    (new AiListingReader)->ask('Здам квартиру', [1 => 'Чи є меблі?', 2 => 'Чи є ліфт?']);
+    app(AiListingReader::class)->ask('Здам квартиру', [1 => 'Чи є меблі?', 2 => 'Чи є ліфт?']);
 })->with([
     'one is missing' => [1],
     'one is extra' => [1, 2, 3],
@@ -95,11 +95,19 @@ it('needs every question answered once', function (int ...$ids) {
 it('knows a model with a dot in its name', function () {
     Http::fake(['*' => Http::response(gptResponse(['type' => 'output_text', 'text' => answersJson(0)]))]);
 
-    $reading = (new AiListingReader)->ask('Здам, можна з котом', ['Чи можна з котом?'], 'gpt-6.2-sol');
+    $reading = app(AiListingReader::class)->ask('Здам, можна з котом', ['Чи можна з котом?'], 'gpt-6.2-sol');
 
     expect($reading->costUsd())->toEqualWithDelta((800 * 2 + 70 * 10) / 1_000_000, 1e-9);
 });
 
 it('says which model is not known', function () {
-    (new AiListingReader)->ask('Здам квартиру', ['Чи є ліфт?'], 'some-model');
+    app(AiListingReader::class)->ask('Здам квартиру', ['Чи є ліфт?'], 'some-model');
 })->throws(InvalidArgumentException::class, 'some-model');
+
+it('uses the key from the admin panel', function () {
+    Http::fake(['api.openai.com/*' => Http::response(gptResponse(['type' => 'output_text', 'text' => answersJson(0)]))]);
+
+    app(AiListingReader::class)->ask('Здам', ['Чи можна з котом?'], GPT);
+
+    Http::assertSent(fn (Request $request) => $request->hasHeader('Authorization', 'Bearer panel-key'));
+});

@@ -1,0 +1,35 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Model;
+
+/**
+ * What an admin changes in the panel. There is only one row.
+ * The keys are encrypted in the database, so a copy of it does not give them away.
+ *
+ * @property string|null $bot_token
+ * @property string|null $bot_username without @
+ * @property string|null $openai_key
+ */
+#[Fillable(['bot_token', 'bot_username', 'openai_key'])]
+#[Hidden(['bot_token', 'openai_key'])]
+class Settings extends Model
+{
+    private const ONLY_ID = 1;
+
+    public static function current(): self
+    {
+        return self::find(self::ONLY_ID) ?? (new self)->forceFill(['id' => self::ONLY_ID]);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return ['bot_token' => 'encrypted', 'openai_key' => 'encrypted'];
+    }
+}
