@@ -2,7 +2,7 @@
 
 namespace App\Mail;
 
-use App\Filament\ManageSettings;
+use App\Filament\Settings\ManageSettings;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;

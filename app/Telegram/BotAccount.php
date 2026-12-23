@@ -60,8 +60,20 @@ final class BotAccount
         Settings::current()->fill(['bot_token' => $token, 'bot_username' => $username])->save();
 
         if (filled($oldToken) && $this->botId($oldToken) !== $this->botId($token)) {
-            // The old bot may be deleted already, that is no reason to fail
-            rescue(fn () => $this->call($oldToken, 'deleteWebhook'), report: false);
+            $this->stopMessages($oldToken);
+        }
+    }
+
+    /**
+     * The app stays without a bot: nobody gets answers or cards until an admin sets another one.
+     */
+    public function disconnect(): void
+    {
+        $token = $this->token();
+        Settings::current()->fill(['bot_token' => null, 'bot_username' => null])->save();
+
+        if (filled($token)) {
+            $this->stopMessages($token);
         }
     }
 
@@ -71,6 +83,14 @@ final class BotAccount
     public function hasPublicAddress(): bool
     {
         return str_starts_with(config('app.url'), 'https://');
+    }
+
+    /**
+     * The bot may be deleted in Telegram already, that is no reason to fail.
+     */
+    private function stopMessages(#[SensitiveParameter] string $token): void
+    {
+        rescue(fn () => $this->call($token, 'deleteWebhook'), report: false);
     }
 
     /**

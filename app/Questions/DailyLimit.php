@@ -3,7 +3,6 @@
 namespace App\Questions;
 
 use App\Mail\DailyLimitMail;
-use App\Models\Admin;
 use App\Models\Settings;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -26,7 +25,7 @@ final class DailyLimit
     }
 
     /**
-     * One letter a day to every admin, however many listings come after the limit.
+     * One letter a day, however many listings come after the limit.
      */
     public function tellAdmins(): void
     {
@@ -40,7 +39,7 @@ final class DailyLimit
             return;
         }
 
-        foreach (Admin::pluck('email') as $email) {
+        foreach (Settings::current()->technicalEmails() as $email) {
             Mail::to($email)->queue(new DailyLimitMail($this->usd()));
         }
     }
