@@ -29,7 +29,7 @@ class AskAboutListing extends Command
         }
 
         $model = $this->option('model') ?? config('ai.model');
-        if (config("ai.models.{$model}") === null) {
+        if (! array_key_exists($model, config('ai.models'))) {
             $this->error("No model {$model} in config/ai.php, there are: ".implode(', ', array_keys(config('ai.models'))));
 
             return self::FAILURE;

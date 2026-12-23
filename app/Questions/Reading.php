@@ -28,7 +28,7 @@ final readonly class Reading
 
     public function costUsd(): float
     {
-        $prices = config("ai.models.{$this->model}");
+        $prices = config('ai.models')[$this->model];
 
         return ($this->inputTokens * $prices['input_usd'] + $this->outputTokens * $prices['output_usd']) / 1_000_000;
     }

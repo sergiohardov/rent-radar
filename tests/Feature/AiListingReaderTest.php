@@ -92,6 +92,14 @@ it('needs every question answered once', function (int ...$ids) {
     'one is twice' => [1, 1, 2],
 ])->throws(ReadingFailed::class);
 
+it('knows a model with a dot in its name', function () {
+    Http::fake(['*' => Http::response(gptResponse(['type' => 'output_text', 'text' => answersJson(0)]))]);
+
+    $reading = (new AiListingReader)->ask('Здам, можна з котом', ['Чи можна з котом?'], 'gpt-6.2-sol');
+
+    expect($reading->costUsd())->toEqualWithDelta((800 * 2 + 70 * 10) / 1_000_000, 1e-9);
+});
+
 it('says which model is not known', function () {
     (new AiListingReader)->ask('Здам квартиру', ['Чи є ліфт?'], 'some-model');
 })->throws(InvalidArgumentException::class, 'some-model');
