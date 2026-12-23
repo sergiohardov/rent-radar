@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * Checks one new listing against every active search of its city and keeps the
- * ones it suits, each with a card to send. A search with wishes asks about them first. Safe to run again: a decision already made is left as it is.
+ * ones it suits, each with a card to send. A search with wishes asks about them
+ * first. Safe to run again: a decision already made is left as it is.
  */
 class MatchListing implements ShouldQueue
 {

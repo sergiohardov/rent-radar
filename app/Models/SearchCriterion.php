@@ -16,8 +16,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $criterion_id
  * @property string $wish
  * @property Answer $expected yes or no
+ * @property bool $required the opposite answer rejects the listing
  */
-#[Fillable(['search_id', 'criterion_id', 'wish', 'expected'])]
+#[Fillable(['search_id', 'criterion_id', 'wish', 'expected', 'required'])]
 class SearchCriterion extends Model
 {
     /** @use HasFactory<SearchCriterionFactory> */
@@ -36,6 +37,6 @@ class SearchCriterion extends Model
      */
     protected function casts(): array
     {
-        return ['expected' => Answer::class];
+        return ['expected' => Answer::class, 'required' => 'boolean'];
     }
 }

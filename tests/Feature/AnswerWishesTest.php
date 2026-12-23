@@ -3,6 +3,7 @@
 use App\Jobs\AnswerWishes;
 use App\Jobs\MatchListing;
 use App\Jobs\SendCard;
+use App\Matching\DecisionStatus;
 use App\Models\City;
 use App\Models\Criterion;
 use App\Models\Decision;
@@ -81,6 +82,7 @@ it('saves the answers and sends the card', function () {
         ->and(ListingAnswer::sole()->only('listing_id', 'criterion_id', 'answer', 'quote'))
         ->toBe(['listing_id' => $this->listing->id, 'criterion_id' => $cat->id, 'answer' => Answer::Yes, 'quote' => 'Можна']);
     Queue::assertPushed(SendCard::class, fn (SendCard $job) => $job->decision->is($decision));
+    expect($decision->fresh()->only('status', 'reason'))->toBe(['status' => DecisionStatus::Approved, 'reason' => null]);
 });
 
 it('asks once for everybody and does not pay for a ready answer', function () {
@@ -120,4 +122,43 @@ it('sends the card without the answers when the model keeps failing', function (
     (new AnswerWishes($decision))->failed();
 
     Queue::assertPushed(SendCard::class, fn (SendCard $job) => $job->decision->is($decision));
+});
+
+it('rejects by the opposite answer to a required wish and keeps the reasons', function () {
+    [$commission, $deposit] = Criterion::factory(2)->create();
+    $decision = Decision::factory()->for($this->listing)->create();
+    SearchCriterion::factory()->for($commission)->create(['search_id' => $decision->search_id, 'wish' => 'Без комісії', 'expected' => Answer::No, 'required' => true]);
+    SearchCriterion::factory()->for($deposit)->create(['search_id' => $decision->search_id, 'wish' => 'Без застави', 'expected' => Answer::No, 'required' => true]);
+
+    app()->call([new AnswerWishes($decision), 'handle']);
+
+    expect($decision->fresh()->only('status', 'reason'))
+        ->toBe(['status' => DecisionStatus::Rejected, 'reason' => "Без комісії: «Можна»\nБез застави: «Можна»"]);
+    Queue::assertNothingPushed();
+});
+
+it('rejects one search and sends the card for another by the same answer', function () {
+    $furniture = Criterion::factory()->create();
+    [$with, $without] = Decision::factory(2)->for($this->listing)->create();
+    SearchCriterion::factory()->for($furniture)->create(['search_id' => $with->search_id, 'expected' => Answer::Yes, 'required' => true]);
+    SearchCriterion::factory()->for($furniture)->create(['search_id' => $without->search_id, 'expected' => Answer::No, 'required' => true]);
+
+    app()->call([new AnswerWishes($with), 'handle']);
+    app()->call([new AnswerWishes($without), 'handle']);
+
+    expect($with->fresh()->status)->toBe(DecisionStatus::Approved)
+        ->and($without->fresh()->status)->toBe(DecisionStatus::Rejected);
+    Queue::assertPushed(SendCard::class, fn (SendCard $job) => $job->decision->is($with));
+    Queue::assertCount(1);
+});
+
+it('rejects by the answers it has when the model keeps failing', function () {
+    $decision = Decision::factory()->for($this->listing)->create();
+    [$answered, $unanswered] = SearchCriterion::factory(2)->create(['search_id' => $decision->search_id, 'required' => true]);
+    ListingAnswer::factory()->create(['listing_id' => $this->listing->id, 'criterion_id' => $answered->criterion_id, 'answer' => Answer::No, 'quote' => 'без тварин']);
+
+    (new AnswerWishes($decision))->failed();
+
+    expect($decision->fresh()->status)->toBe(DecisionStatus::Rejected);
+    Queue::assertNothingPushed();
 });
