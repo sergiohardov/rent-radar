@@ -11,12 +11,19 @@ use Laravel\Ai\Exceptions\AiException;
  */
 final class AiListingReader implements ListingReader
 {
+    public function __construct(
+        private readonly OpenAiKey $openAiKey,
+    ) {}
+
     public function ask(string $text, array $questions, ?string $model = null): Reading
     {
         $model ??= config('ai.model');
         // Not config("ai.models.{$model}"): a name may have a dot in it
         $provider = config('ai.models')[$model]['provider']
             ?? throw new InvalidArgumentException("The model {$model} is not in config/ai.php.");
+
+        // The package reads the key from the config when it first needs the provider
+        config(['ai.providers.openai.key' => $this->openAiKey->current()]);
 
         try {
             $response = (new QuestionsAgent)->prompt($this->prompt($text, $questions), provider: $provider, model: $model);
