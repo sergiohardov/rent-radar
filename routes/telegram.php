@@ -28,6 +28,9 @@ $bot->group(function (Nutgram $bot) {
     // The buttons under the search
     $bot->onCallbackQueryData('search:pause:{id}', [MySearchHandler::class, 'pause']);
     $bot->onCallbackQueryData('search:resume:{id}', [MySearchHandler::class, 'resume']);
+    $bot->onCallbackQueryData('search:delete:{id}', [MySearchHandler::class, 'askToDelete']);
+    $bot->onCallbackQueryData('search:delete-yes:{id}', [MySearchHandler::class, 'delete']);
+    $bot->onCallbackQueryData('search:delete-no:{id}', [MySearchHandler::class, 'keep']);
 
     // Any other message: unknown words, a photo, a voice
     $bot->fallbackOn(UpdateType::MESSAGE, HintHandler::class);

@@ -44,6 +44,41 @@ class MySearchHandler
         $this->switchTo(SearchStatus::Active, $bot, $id);
     }
 
+    public function askToDelete(Nutgram $bot, string $id): void
+    {
+        $search = $this->pressed($bot, $id);
+        if ($search === null) {
+            return;
+        }
+
+        $this->edit($bot, __('search.delete'), (new InlineKeyboardMarkup)->addRow(
+            $this->button('delete-yes', $search),
+            $this->button('delete-no', $search),
+        ));
+    }
+
+    /**
+     * The database deletes the wishes and the decisions of the search with it.
+     */
+    public function delete(Nutgram $bot, string $id): void
+    {
+        $search = $this->pressed($bot, $id);
+        if ($search === null) {
+            return;
+        }
+
+        $search->delete();
+        $this->edit($bot, __('search.deleted'));
+    }
+
+    public function keep(Nutgram $bot, string $id): void
+    {
+        $search = $this->pressed($bot, $id);
+        if ($search !== null) {
+            $this->show($bot, $search);
+        }
+    }
+
     private function switchTo(SearchStatus $status, Nutgram $bot, string $id): void
     {
         $search = $this->pressed($bot, $id);
@@ -52,7 +87,7 @@ class MySearchHandler
         }
 
         $search->update(['status' => $status]);
-        $this->edit($bot, $this->summary->text($search), $this->buttons($search));
+        $this->show($bot, $search);
     }
 
     /**
@@ -76,6 +111,11 @@ class MySearchHandler
         return User::firstWhere('telegram_id', $bot->userId());
     }
 
+    private function show(Nutgram $bot, Search $search): void
+    {
+        $this->edit($bot, $this->summary->text($search), $this->buttons($search));
+    }
+
     /**
      * Changes the message the pressed button is under.
      */
@@ -95,7 +135,7 @@ class MySearchHandler
     {
         $switch = $search->isPaused() ? 'resume' : 'pause';
 
-        return (new InlineKeyboardMarkup)->addRow($this->button($switch, $search));
+        return (new InlineKeyboardMarkup)->addRow($this->button($switch, $search), $this->button('delete', $search));
     }
 
     /**

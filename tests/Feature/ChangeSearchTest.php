@@ -1,7 +1,11 @@
 <?php
 
 use App\Matching\SearchStatus;
+use App\Models\Criterion;
+use App\Models\Decision;
+use App\Models\Listing;
 use App\Models\Search;
+use App\Models\SearchCriterion;
 use App\Models\User;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Support\Facades\Exceptions;
@@ -43,13 +47,14 @@ beforeEach(function () {
     $this->id = $this->search->id;
 });
 
-it('offers to pause under an active search', function () {
+it('offers to pause and to delete an active search', function () {
     app(Nutgram::class)->hearMessage([
         'text' => 'Мій пошук',
         'from' => ['id' => 1, 'first_name' => 'Олена'],
         'chat' => ['id' => 1, 'type' => 'private'],
     ])->reply()->assertRaw(fn ($request) => buttonsIn($request) === [
         'Поставити на паузу' => "search:pause:{$this->id}",
+        'Видалити' => "search:delete:{$this->id}",
     ]);
 });
 
@@ -73,6 +78,40 @@ it('resumes the search', function () {
     expect($this->search->refresh()->status)->toBe(SearchStatus::Active);
 });
 
+it('asks before it deletes', function () {
+    press("search:delete:{$this->id}")
+        ->assertReply('editMessageText', ['text' => __('search.delete')], 1)
+        ->assertRaw(fn ($request) => buttonsIn($request) === [
+            'Так, видалити' => "search:delete-yes:{$this->id}",
+            'Скасувати' => "search:delete-no:{$this->id}",
+        ], 1);
+
+    expect($this->search->fresh())->not->toBeNull();
+});
+
+it('deletes the search with its wishes and decisions, the listings and the questions stay', function () {
+    SearchCriterion::factory()->create(['search_id' => $this->id]);
+    Decision::factory()->for($this->search)->create();
+
+    press("search:delete-yes:{$this->id}")
+        ->assertReply('editMessageText', ['text' => 'Пошук видалено.'], 1)
+        ->assertRaw(fn ($request) => buttonsIn($request) === [], 1);
+
+    expect(Search::count())->toBe(0)
+        ->and(SearchCriterion::count())->toBe(0)
+        ->and(Decision::count())->toBe(0)
+        ->and(Listing::count())->toBe(1)
+        ->and(Criterion::count())->toBe(1);
+});
+
+it('shows the search again when the person changes their mind', function () {
+    press("search:delete-no:{$this->id}")
+        ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), '<b>Шукаю для вас квартиру</b>')
+            && array_keys(buttonsIn($request)) === ['Поставити на паузу', 'Видалити'], 1);
+
+    expect($this->search->fresh())->not->toBeNull();
+});
+
 it('does not let anyone touch the search of another person', function (string $action) {
     User::factory()->create(['telegram_id' => 666]);
 
@@ -81,7 +120,7 @@ it('does not let anyone touch the search of another person', function (string $a
         ->assertReply('answerCallbackQuery', ['text' => 'Цього пошуку вже немає'], 0);
 
     expect($this->search->fresh()?->status)->toBe(SearchStatus::Active);
-})->with(['pause']);
+})->with(['pause', 'resume', 'delete', 'delete-yes', 'delete-no']);
 
 it('answers when the search is no longer there', function (string $id) {
     press("search:pause:{$id}")->assertReply('answerCallbackQuery', ['text' => 'Цього пошуку вже немає'], 0);
