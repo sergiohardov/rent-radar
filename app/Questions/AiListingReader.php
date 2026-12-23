@@ -1,0 +1,72 @@
+<?php
+
+namespace App\Questions;
+
+use Illuminate\Http\Client\RequestException;
+use InvalidArgumentException;
+use Laravel\Ai\Exceptions\AiException;
+
+/**
+ * Asks Claude or OpenAI through laravel/ai: the model decides which of them.
+ */
+final class AiListingReader implements ListingReader
+{
+    public function ask(string $text, array $questions, ?string $model = null): Reading
+    {
+        $model ??= config('ai.model');
+        $provider = config("ai.models.{$model}.provider")
+            ?? throw new InvalidArgumentException("The model {$model} is not in config/ai.php.");
+
+        try {
+            $response = (new QuestionsAgent)->prompt($this->prompt($text, $questions), provider: $provider, model: $model);
+        } catch (AiException|RequestException $e) {
+            throw new ReadingFailed("{$model}: {$e->getMessage()}", previous: $e);
+        }
+
+        // A refusal and an answer cut in the middle do not throw, they come back empty
+        $answers = $response['answers'] ?? null;
+        if (! is_array($answers)) {
+            throw new ReadingFailed("{$model} gave no answers.");
+        }
+
+        return new Reading(
+            $this->answers($answers, $questions, $model),
+            $model,
+            $response->usage->inputTokens,
+            $response->usage->outputTokens,
+        );
+    }
+
+    /**
+     * @param  array<int, string>  $questions
+     */
+    private function prompt(string $text, array $questions): string
+    {
+        $lines = array_map(fn (int $id, string $question) => "{$id}. {$question}", array_keys($questions), $questions);
+
+        return "<listing>\n{$text}\n</listing>\n\nQuestions:\n".implode("\n", $lines);
+    }
+
+    /**
+     * The schema guarantees the shape, but not that every question is answered once.
+     *
+     * @param  array<array{id: int, answer: string, quote: string|null}>  $answers
+     * @param  array<int, string>  $questions
+     * @return list<ListingAnswer>
+     */
+    private function answers(array $answers, array $questions, string $model): array
+    {
+        $answered = array_column($answers, 'id');
+        $asked = array_keys($questions);
+        sort($answered);
+        sort($asked);
+        if ($answered !== $asked) {
+            throw new ReadingFailed("{$model} was asked ".implode(', ', $asked).' and answered '.(implode(', ', $answered) ?: 'nothing').'.');
+        }
+
+        return array_map(
+            fn (array $answer) => new ListingAnswer($answer['id'], Answer::from($answer['answer']), $answer['quote']),
+            array_values($answers),
+        );
+    }
+}
