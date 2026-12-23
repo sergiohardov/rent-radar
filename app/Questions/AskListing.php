@@ -34,7 +34,12 @@ final class AskListing
 
     private function text(Listing $listing): string
     {
-        return implode("\n\n", array_filter([$listing->title, $listing->address, $listing->description]));
+        return implode("\n\n", array_filter([
+            $listing->title,
+            $listing->address,
+            $listing->description,
+            $listing->details !== [] ? 'Позначки на сайті: '.implode('; ', $listing->details) : null,
+        ]));
     }
 
     private function isProven(ModelAnswer $answer, string $text): bool
