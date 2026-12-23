@@ -4,6 +4,7 @@ use App\Matching\SearchStatus;
 use App\Models\Search;
 use App\Models\User;
 use App\Money\Currency;
+use App\Questions\Answer;
 
 it('adds a sample search in Odesa for the first person in the bot', function () {
     [$first] = User::factory(2)->create();
@@ -18,7 +19,13 @@ it('adds a sample search in Odesa for the first person in the bot', function () 
         ->and([$search->rooms_min, $search->rooms_max])->toBe([2, 2])
         ->and([$search->floor_min, $search->floor_max])->toBe([null, 10])
         ->and($search->not_last_floor)->toBeFalse()
-        ->and([$search->area_min, $search->area_max])->toBe([null, null]);
+        ->and([$search->area_min, $search->area_max])->toBe([null, null])
+        ->and($search->wishes->pluck('expected', 'wish')->all())->toBe([
+            'Можна з котом' => Answer::Yes,
+            'Вода без світла' => Answer::Yes,
+            'Посудомийна машина' => Answer::Yes,
+            'Без комісії' => Answer::No,
+        ]);
 });
 
 it('can run again without a second search and does not resume a paused one', function () {
@@ -27,7 +34,8 @@ it('can run again without a second search and does not resume a paused one', fun
     Search::sole()->update(['status' => SearchStatus::Paused]);
     $this->seed();
 
-    expect(Search::sole()->status)->toBe(SearchStatus::Paused);
+    expect(Search::sole()->status)->toBe(SearchStatus::Paused)
+        ->and(Search::sole()->wishes)->toHaveCount(4);
 });
 
 it('adds no search while there is no one in the bot', function () {
