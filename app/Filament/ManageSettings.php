@@ -8,6 +8,7 @@ use App\Questions\ModelSpending;
 use App\Questions\OpenAiKey;
 use App\Telegram\BotAccount;
 use BackedEnum;
+use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
@@ -18,12 +19,16 @@ use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Form;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Size;
+use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Http\Client\HttpClientException;
 use Illuminate\Validation\ValidationException;
+use SensitiveParameter;
 
 /**
- * The bot, the language model and what it costs. An empty field leaves the saved value as it is.
+ * The bot, the language model, what it costs and where the technical letters go.
+ * The keys are changed in windows of their own, the rest is saved with the button below.
  *
  * @property-read Schema $form
  */
@@ -36,7 +41,7 @@ class ManageSettings extends Page
     // Below the other sections, the admins included
     protected static ?int $navigationSort = 200;
 
-    /** @var array<string, mixed>|null What is typed in the form. The saved keys are never put here: the browser would get them */
+    /** @var array<string, mixed>|null What is typed in the form */
     public ?array $data = [];
 
     public function mount(): void
@@ -44,51 +49,37 @@ class ManageSettings extends Page
         $this->fillForm();
     }
 
-    public function save(BotAccount $bot, OpenAiKey $openAi): void
+    public function save(): void
     {
-        ['bot_token' => $token, 'openai_key' => $key, 'daily_limit' => $limit, 'technical_email' => $email] = $this->form->getState();
-
-        // Everything is checked before anything is saved
-        $username = filled($token) ? $this->checkToken($bot, $token) : null;
-        if (filled($key)) {
-            $this->checkKey($openAi, $key);
-        }
-
-        if ($username !== null) {
-            $this->switchBot($bot, $token, $username);
-        }
+        ['daily_limit' => $limit, 'technical_email' => $email] = $this->form->getState();
 
         $settings = Settings::current()->fill([
             'daily_limit_cents' => (int) round($limit * 100),
             'technical_email' => $email,
-            ...(filled($key) ? ['openai_key' => $key] : []),
         ]);
-        $isChanged = $settings->isDirty(['daily_limit_cents', 'technical_email', 'openai_key']);
+        $isChanged = $settings->isDirty(['daily_limit_cents', 'technical_email']);
         $settings->save();
 
         $this->fillForm();
-        $this->notify($isChanged, isBotChanged: $username !== null, needsTunnel: ! $bot->hasPublicAddress());
+        $this->notify($isChanged ? 'saved' : 'nothing_to_save', $isChanged ? 'success' : 'info');
     }
 
     public function form(Schema $schema): Schema
     {
         return $schema->statePath('data')->components([
             Section::make(__('admin.settings.bot.title'))
-                ->description(fn (): string => $this->botInUse())
+                ->description(fn (BotAccount $bot): ?string => filled($bot->username()) ? (string) __('admin.settings.bot.now', ['name' => $bot->username()]) : null)
                 ->schema([
-                    $this->secretInput('bot_token')
+                    $this->secretEntry('bot_token', app(BotAccount::class)->token(...), 'bot.none')
                         ->label(__('admin.settings.bot.token'))
-                        ->helperText(__('admin.settings.bot.token_hint'))
-                        // It becomes a part of an address, so nothing else may get in
-                        ->regex('/^\d+:[A-Za-z0-9_-]+$/')
-                        ->validationMessages(['regex' => __('admin.settings.bot.token_wrong')]),
+                        ->suffixAction($this->editBot()),
                 ]),
             Section::make(__('admin.settings.model.title'))
                 ->description(__('admin.settings.model.uses', ['model' => config('ai.model')]))
                 ->schema([
-                    $this->secretInput('openai_key')
+                    $this->secretEntry('openai_key', app(OpenAiKey::class)->current(...), 'model.no_key')
                         ->label(__('admin.settings.model.key'))
-                        ->helperText(fn (): string => $this->keyInUse()),
+                        ->suffixAction($this->editKey()),
                 ]),
             Section::make(__('admin.settings.spending.title'))
                 ->description(fn (DailyLimit $limit): ?string => $limit->isReached() ? (string) __('admin.settings.spending.reached') : null)
@@ -157,10 +148,118 @@ class ManageSettings extends Page
         ]);
     }
 
+    /**
+     * @param  Closure(): ?string  $secret
+     */
+    private function secretEntry(string $name, Closure $secret, string $none): TextEntry
+    {
+        return TextEntry::make($name)
+            // Not a placeholder: with it Filament does not show the button
+            ->state(fn (): string => $this->masked($secret()) ?? __("admin.settings.{$none}"))
+            ->color(fn (): ?string => blank($secret()) ? 'gray' : null)
+            // Otherwise the button goes to the far edge of the page, away from the key
+            ->extraEntryWrapperAttributes(['style' => 'width: fit-content'])
+            ->extraAttributes(['style' => 'align-items: center']);
+    }
+
+    private function editBot(): Action
+    {
+        return $this->editSecret('editBot', 'bot.token', isSet: fn (BotAccount $bot): bool => filled($bot->token()))
+            ->schema([
+                $this->secretInput('bot_token')
+                    ->label(__('admin.settings.bot.new_token'))
+                    ->helperText(__('admin.settings.bot.token_hint'))
+                    // It becomes a part of an address, so nothing else may get in
+                    ->regex('/^\d+:[A-Za-z0-9_-]+$/')
+                    ->validationMessages(['regex' => __('admin.settings.bot.token_wrong')]),
+            ])
+            ->action(function (array $data, array $arguments, Action $action, BotAccount $bot): void {
+                $username = $this->checkToken($bot, $data['bot_token']);
+                if ($arguments['check'] ?? false) {
+                    $this->notify('bot.token_right', values: ['name' => $username]);
+                    $action->halt();
+                }
+
+                $this->switchBot($bot, $data['bot_token'], $username);
+                $this->notify('saved', body: $bot->hasPublicAddress() ? 'bot.press_start' : 'bot.connect_tunnel');
+            })
+            ->extraModalFooterActions(fn (Action $action, BotAccount $bot): array => [
+                $this->checkButton($action),
+                $this->deleteButton('bot', filled($bot->token()))->action(function (BotAccount $bot): void {
+                    $bot->disconnect();
+                    $this->notify('deleted');
+                }),
+            ]);
+    }
+
+    private function editKey(): Action
+    {
+        return $this->editSecret('editKey', 'model.key', isSet: fn (OpenAiKey $openAi): bool => filled($openAi->current()))
+            ->schema([
+                $this->secretInput('openai_key')->label(__('admin.settings.model.new_key')),
+            ])
+            ->action(function (array $data, array $arguments, Action $action, OpenAiKey $openAi): void {
+                $this->checkKey($openAi, $data['openai_key']);
+                if ($arguments['check'] ?? false) {
+                    $this->notify('model.key_right');
+                    $action->halt();
+                }
+
+                Settings::current()->fill(['openai_key' => $data['openai_key']])->save();
+                $this->notify('saved');
+            })
+            ->extraModalFooterActions(fn (Action $action, OpenAiKey $openAi): array => [
+                $this->checkButton($action),
+                $this->deleteButton('model', filled($openAi->current()))->action(function (): void {
+                    Settings::current()->fill(['openai_key' => null])->save();
+                    $this->notify('deleted');
+                }),
+            ]);
+    }
+
+    /**
+     * The button next to a key. It opens a window where the key is replaced or deleted.
+     */
+    private function editSecret(string $name, string $heading, Closure $isSet): Action
+    {
+        return Action::make($name)
+            ->label(fn (Action $action): string => __($action->evaluate($isSet) ? 'admin.settings.edit' : 'admin.settings.add'))
+            ->button()
+            ->outlined()
+            ->size(Size::Small)
+            ->color('gray')
+            ->modalHeading(__("admin.settings.{$heading}"))
+            ->modalWidth(Width::Large)
+            ->modalSubmitActionLabel(__('admin.settings.save'));
+    }
+
+    /**
+     * Sends the same window as "save" does, only marked: the key is checked, and the window stays open.
+     */
+    private function checkButton(Action $window): Action
+    {
+        return $window->makeModalSubmitAction('check', ['check' => true])->label(__('admin.settings.check'));
+    }
+
+    private function deleteButton(string $section, bool $isSet): Action
+    {
+        return Action::make('delete')
+            ->label(__('admin.settings.delete'))
+            ->color('danger')
+            ->outlined()
+            ->visible($isSet)
+            ->requiresConfirmation()
+            ->modalHeading(__("admin.settings.{$section}.delete"))
+            ->modalDescription(__("admin.settings.{$section}.delete_hint"))
+            ->modalSubmitActionLabel(__('admin.settings.delete'))
+            // Closes the window of the key too
+            ->cancelParentActions();
+    }
+
     private function secretInput(string $name): TextInput
     {
         return TextInput::make($name)
-            ->placeholder(__('admin.settings.keep'))
+            ->required()
             ->password()
             ->revealable()
             // Otherwise the browser offers a saved password here
@@ -196,36 +295,24 @@ class ManageSettings extends Page
         }
     }
 
-    private function notify(bool $isChanged, bool $isBotChanged, bool $needsTunnel): void
+    /**
+     * @param  array<string, string>  $values  for the title
+     */
+    private function notify(string $title, string $status = 'success', ?string $body = null, array $values = []): void
     {
-        $isChanged = $isChanged || $isBotChanged;
-
         Notification::make()
-            ->status($isChanged ? 'success' : 'info')
-            ->title(__($isChanged ? 'admin.settings.saved' : 'admin.settings.nothing_to_save'))
-            ->body(match (true) {
-                ! $isBotChanged => null,
-                $needsTunnel => (string) __('admin.settings.bot.connect_tunnel'),
-                default => (string) __('admin.settings.bot.press_start'),
-            })
+            ->status($status)
+            ->title(__("admin.settings.{$title}", $values))
+            ->body($body === null ? null : (string) __("admin.settings.{$body}"))
             ->send();
     }
 
-    private function botInUse(): string
-    {
-        $username = app(BotAccount::class)->username();
-
-        return blank($username) ? __('admin.settings.bot.none') : __('admin.settings.bot.now', ['name' => $username]);
-    }
-
     /**
-     * The end of the key is enough to tell which one it is.
+     * The end is enough to tell which key it is. The rest must not get to the browser.
      */
-    private function keyInUse(): string
+    private function masked(#[SensitiveParameter] ?string $secret): ?string
     {
-        $key = app(OpenAiKey::class)->current();
-
-        return blank($key) ? __('admin.settings.model.no_key') : __('admin.settings.model.key_now', ['end' => substr($key, -4)]);
+        return blank($secret) ? null : '••••'.substr($secret, -4);
     }
 
     /**
@@ -243,6 +330,6 @@ class ManageSettings extends Page
 
     private function fail(string $field, string $message): never
     {
-        throw ValidationException::withMessages(["data.{$field}" => __("admin.settings.{$message}")]);
+        throw ValidationException::withMessages(["mountedActions.0.data.{$field}" => __("admin.settings.{$message}")]);
     }
 }
