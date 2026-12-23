@@ -129,12 +129,13 @@ it('keeps the search out of group chats', function () {
     write(1, 'Мій пошук', ChatType::GROUP)->assertNoReply();
 });
 
-it('gives the menu to a person who is inside', function () {
-    User::factory()->create(['telegram_id' => 1]);
+it('gives the menu to a person who is inside', function (string $button, bool $hasSearch) {
+    $user = User::factory()->create(['telegram_id' => 1]);
+    $hasSearch && Search::factory()->for($user)->create();
 
-    write(1, '/start')->assertRaw(function ($request) {
+    write(1, '/start')->assertRaw(function ($request) use ($button) {
         $keyboard = $request->getRaw('reply_markup');
 
-        return ($keyboard['keyboard'][0][0]['text'] ?? null) === 'Мій пошук' && $keyboard['is_persistent'];
+        return ($keyboard['keyboard'][0][0]['text'] ?? null) === $button && $keyboard['is_persistent'];
     });
-});
+})->with([['Мій пошук', true], ['Створити пошук', false]]);

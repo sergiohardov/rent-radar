@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Search;
 use App\Models\User;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Properties\ChatType;
@@ -29,9 +30,17 @@ it('answers with a hint and the menu', function (array $message) {
 
     sendAnything($message)
         ->assertCalled('sendMessage')
-        ->assertReplyText(__('bot.hint'))
-        ->assertRaw(fn ($request) => $request->getRaw('reply_markup')['keyboard'][0][0]['text'] === 'Мій пошук');
+        ->assertReplyText(__('bot.hint.create_search'))
+        ->assertRaw(fn ($request) => $request->getRaw('reply_markup')['keyboard'][0][0]['text'] === 'Створити пошук');
 })->with('not understood');
+
+it('points to the search when there is one', function () {
+    Search::factory()->for(User::factory()->state(['telegram_id' => 1]))->create();
+
+    sendAnything(['text' => 'Привіт! Як справи?'])
+        ->assertReplyText(__('bot.hint.my_search'))
+        ->assertRaw(fn ($request) => $request->getRaw('reply_markup')['keyboard'][0][0]['text'] === 'Мій пошук');
+});
 
 it('tells a person outside that an invite is needed', function (array $message) {
     sendAnything($message)->assertCalled('sendMessage')->assertReplyText(__('bot.closed'));

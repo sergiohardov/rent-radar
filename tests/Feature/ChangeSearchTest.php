@@ -95,7 +95,9 @@ it('deletes the search with its wishes and decisions, the listings and the quest
 
     press("search:delete-yes:{$this->id}")
         ->assertReply('editMessageText', ['text' => 'Пошук видалено.'], 1)
-        ->assertRaw(fn ($request) => buttonsIn($request) === [], 1);
+        ->assertRaw(fn ($request) => buttonsIn($request) === [], 1)
+        // the menu does not offer the deleted search any more
+        ->assertRaw(fn ($request) => $request->getRaw('reply_markup')['keyboard'][0][0]['text'] === 'Створити пошук', 2);
 
     expect(Search::count())->toBe(0)
         ->and(SearchCriterion::count())->toBe(0)

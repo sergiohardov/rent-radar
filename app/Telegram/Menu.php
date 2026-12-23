@@ -2,6 +2,7 @@
 
 namespace App\Telegram;
 
+use App\Models\User;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\KeyboardButton;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\ReplyKeyboardMarkup;
 
@@ -10,9 +11,14 @@ use SergiX44\Nutgram\Telegram\Types\Keyboard\ReplyKeyboardMarkup;
  */
 final class Menu
 {
-    public static function keyboard(): ReplyKeyboardMarkup
+    /**
+     * A person has one search, so there is one button: to create it or to see it.
+     */
+    public static function keyboard(User $user): ReplyKeyboardMarkup
     {
+        $button = $user->search()->exists() ? 'my_search' : 'create_search';
+
         return (new ReplyKeyboardMarkup(resize_keyboard: true, is_persistent: true))
-            ->addRow(new KeyboardButton(__('bot.menu.my_search')));
+            ->addRow(new KeyboardButton(__("bot.menu.{$button}")));
     }
 }
