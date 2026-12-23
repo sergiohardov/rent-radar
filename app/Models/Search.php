@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * What a person is looking for. An empty condition means no limit.
@@ -53,6 +54,16 @@ class Search extends Model
     public function city(): BelongsTo
     {
         return $this->belongsTo(City::class);
+    }
+
+    /**
+     * What a language model looks for in the text of a listing.
+     *
+     * @return HasMany<SearchCriterion, $this>
+     */
+    public function wishes(): HasMany
+    {
+        return $this->hasMany(SearchCriterion::class);
     }
 
     /**

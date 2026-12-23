@@ -2,7 +2,7 @@
 
 namespace App\Questions;
 
-final readonly class ListingAnswer
+final readonly class ModelAnswer
 {
     /**
      * @param  int  $question  the key of the question that was asked

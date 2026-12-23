@@ -3,20 +3,20 @@
 use App\Models\Listing;
 use App\Questions\Answer;
 use App\Questions\AskListing;
-use App\Questions\ListingAnswer;
+use App\Questions\ModelAnswer;
 use Tests\Fakes\FakeListingReader;
 
-function checkedAnswer(string $description, Answer $answer, ?string $quote): ListingAnswer
+function checkedAnswer(string $description, Answer $answer, ?string $quote): ModelAnswer
 {
     $listing = Listing::factory()->make(['title' => 'Здам квартиру', 'address' => 'Аркадія', 'description' => $description]);
-    $reader = new FakeListingReader(new ListingAnswer(0, $answer, $quote));
+    $reader = new FakeListingReader(new ModelAnswer(0, $answer, $quote));
 
     return (new AskListing($reader))->ask($listing, ['Чи можна з котом?'])->answers[0];
 }
 
 it('shows the model the title, the address and the description', function () {
     $listing = Listing::factory()->make(['title' => 'Здам квартиру', 'address' => null, 'description' => 'Можна з котом']);
-    $reader = new FakeListingReader(new ListingAnswer(0, Answer::Unknown, null));
+    $reader = new FakeListingReader(new ModelAnswer(0, Answer::Unknown, null));
 
     (new AskListing($reader))->ask($listing, ['Чи можна з котом?']);
 

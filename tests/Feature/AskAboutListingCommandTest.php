@@ -2,8 +2,8 @@
 
 use App\Models\Listing;
 use App\Questions\Answer;
-use App\Questions\ListingAnswer;
 use App\Questions\ListingReader;
+use App\Questions\ModelAnswer;
 use App\Questions\Reading;
 use App\Questions\ReadingFailed;
 use Tests\Fakes\FakeListingReader;
@@ -11,8 +11,8 @@ use Tests\Fakes\FakeListingReader;
 it('prints the answers, the quotes and the price', function () {
     $listing = Listing::factory()->create(['description' => 'Можна з котом']);
     $this->app->instance(ListingReader::class, new FakeListingReader(
-        new ListingAnswer(0, Answer::Yes, 'Можна з котом'),
-        new ListingAnswer(1, Answer::No, 'ліфта немає'),
+        new ModelAnswer(0, Answer::Yes, 'Можна з котом'),
+        new ModelAnswer(1, Answer::No, 'ліфта немає'),
     ));
 
     $this->artisan('listings:ask', ['listing' => $listing->id, 'questions' => ['Чи можна з котом?', 'Чи є ліфт?'], '--model' => 'gpt-6-luna'])

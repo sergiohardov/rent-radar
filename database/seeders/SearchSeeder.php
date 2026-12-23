@@ -3,18 +3,29 @@
 namespace Database\Seeders;
 
 use App\Models\City;
+use App\Models\Criterion;
 use App\Models\Search;
 use App\Models\User;
 use App\Money\Currency;
+use App\Questions\Answer;
 use Illuminate\Database\Seeder;
 
 /**
  * A sample search, until people create theirs in the bot: "a two-room flat in
- * Odesa, up to the 10th floor, up to 15 thousand hryvnias". It goes to the first
+ * Odesa, up to the 10th floor, up to 15 thousand hryvnias, cats allowed, water
+ * during outages, a dishwasher, no commission". It goes to the first
  * person who has entered the bot. Safe to run again.
  */
 class SearchSeeder extends Seeder
 {
+    private const WISHES = [
+        ['Можна з котом', 'Чи можна жити з котом?', Answer::Yes],
+        ['Вода без світла', 'Чи є вода, коли немає світла?', Answer::Yes],
+        ['Посудомийна машина', 'Чи є посудомийна машина?', Answer::Yes],
+        // The question is about the commission, the wish is to do without it
+        ['Без комісії', 'Чи треба платити комісію?', Answer::No],
+    ];
+
     public function run(): void
     {
         $user = User::oldest('id')->first();
@@ -26,12 +37,19 @@ class SearchSeeder extends Seeder
 
         $odesa = City::where('name', 'Одеса')->where('region', 'Одеська область')->firstOrFail();
 
-        Search::updateOrCreate(['user_id' => $user->id, 'city_id' => $odesa->id], [
+        $search = Search::updateOrCreate(['user_id' => $user->id, 'city_id' => $odesa->id], [
             'price_max' => 15000,
             'price_currency' => Currency::Uah,
             'rooms_min' => 2,
             'rooms_max' => 2,
             'floor_max' => 10,
         ]);
+
+        foreach (self::WISHES as [$wish, $question, $expected]) {
+            $search->wishes()->updateOrCreate(
+                ['criterion_id' => Criterion::firstOrCreate(['question' => $question])->id],
+                ['wish' => $wish, 'expected' => $expected],
+            );
+        }
     }
 }

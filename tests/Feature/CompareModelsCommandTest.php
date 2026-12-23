@@ -1,8 +1,8 @@
 <?php
 
 use App\Questions\Answer;
-use App\Questions\ListingAnswer;
 use App\Questions\ListingReader;
+use App\Questions\ModelAnswer;
 use App\Questions\Reading;
 use App\Questions\ReadingFailed;
 use Tests\Fakes\FakeListingReader;
@@ -24,10 +24,10 @@ function labelledListing(array $expected): string
 
 it('tells a wrong answer from a vague one', function () {
     $this->app->instance(ListingReader::class, new FakeListingReader(
-        new ListingAnswer(0, Answer::No, 'Без тварин'),
-        new ListingAnswer(1, Answer::Unknown, null),
-        new ListingAnswer(2, Answer::Yes, 'Є ліфт'),
-        new ListingAnswer(3, Answer::Unknown, null),
+        new ModelAnswer(0, Answer::No, 'Без тварин'),
+        new ModelAnswer(1, Answer::Unknown, null),
+        new ModelAnswer(2, Answer::Yes, 'Є ліфт'),
+        new ModelAnswer(3, Answer::Unknown, null),
     ));
 
     $this->artisan('models:compare', ['--model' => ['gpt-6-luna'], '--cases' => labelledListing([

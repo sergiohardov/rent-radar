@@ -2,7 +2,7 @@
 
 use App\Questions\AiListingReader;
 use App\Questions\Answer;
-use App\Questions\ListingAnswer;
+use App\Questions\ModelAnswer;
 use App\Questions\ReadingFailed;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -46,7 +46,7 @@ it('asks Claude and reads the answer', function () {
 
     $reading = (new AiListingReader)->ask('Здам, можна з котом', [7 => 'Чи можна з котом?']);
 
-    expect($reading->answers)->toEqual([new ListingAnswer(7, Answer::Yes, 'можна з котом')])
+    expect($reading->answers)->toEqual([new ModelAnswer(7, Answer::Yes, 'можна з котом')])
         ->and($reading->model)->toBe(CLAUDE)
         ->and($reading->costUsd())->toEqualWithDelta((900 * 0.10 + 60 * 0.50) / 1_000_000, 1e-9);
     Http::assertSent(fn (Request $request) => $request['model'] === CLAUDE
