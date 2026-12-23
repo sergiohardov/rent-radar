@@ -7,17 +7,13 @@ use App\Descriptions\Description;
 use App\Descriptions\DescriptionReader;
 use App\Descriptions\Housing;
 use App\Matching\EuroTwoRoomChoice;
-use App\Models\City;
 use App\Models\Criterion;
 use App\Models\Search;
 use App\Models\SearchDraft;
 use App\Models\User;
 use App\Money\Currency;
 use App\Questions\Answer;
-use App\Sources\SourceName;
 use Illuminate\Support\Facades\Exceptions;
-use SergiX44\Nutgram\Nutgram;
-use SergiX44\Nutgram\Telegram\Properties\UpdateType;
 use SergiX44\Nutgram\Testing\FakeNutgram;
 use Tests\Fakes\FakeDescriptionReader;
 
@@ -25,22 +21,9 @@ use Tests\Fakes\FakeDescriptionReader;
 
 const UNDERSTOOD = 'Двокімнатна в Одесі, бажано посудомийна машина';
 
-function correct(string $text): FakeNutgram
-{
-    return app(Nutgram::class)->hearMessage([
-        'text' => $text,
-        'from' => ['id' => 1, 'first_name' => 'Олена'],
-        'chat' => ['id' => 1, 'type' => 'private'],
-    ])->reply();
-}
-
 function pressConfirm(SearchDraft $draft, ?string $version = null): FakeNutgram
 {
-    return app(Nutgram::class)->hearUpdateType(UpdateType::CALLBACK_QUERY, [
-        'from' => ['id' => 1, 'first_name' => 'Олена'],
-        'message' => ['message_id' => 77, 'date' => 1, 'chat' => ['id' => 1, 'type' => 'private']],
-        'data' => "draft:confirm:{$draft->id}:".($version ?? $draft->version()),
-    ])->reply();
+    return press("draft:confirm:{$draft->id}:".($version ?? $draft->version()));
 }
 
 function dishwasher(bool $required): DescribedWish
@@ -48,17 +31,9 @@ function dishwasher(bool $required): DescribedWish
     return new DescribedWish('Є посудомийна машина', null, 'Чи є посудомийна машина?', Answer::Yes, $required);
 }
 
-function reads(Description|ModelFailed ...$results): FakeDescriptionReader
-{
-    app()->instance(DescriptionReader::class, $reader = new FakeDescriptionReader(...$results));
-
-    return $reader;
-}
-
 beforeEach(function () {
     $this->user = User::factory()->create(['telegram_id' => 1]);
-    $this->odesa = City::factory()->create(['name' => 'Одеса']);
-    $this->odesa->feeds()->create(['source' => SourceName::DimRia, 'params' => []]);
+    $this->odesa = cityWithFeed('Одеса');
     $this->draft = SearchDraft::factory()->create([
         'user_id' => $this->user->id,
         'text' => UNDERSTOOD,
@@ -68,9 +43,9 @@ beforeEach(function () {
 });
 
 it('corrects by a message and keeps the rest', function () {
-    $reader = reads(FakeDescriptionReader::description(roomsMin: 2, roomsMax: 2, wishes: [dishwasher(required: true)]));
+    $reader = modelUnderstands(FakeDescriptionReader::description(roomsMin: 2, roomsMax: 2, wishes: [dishwasher(required: true)]));
 
-    correct('посудомийна обовьязково')
+    say('посудомийна обовьязково')
         ->assertReply('sendChatAction', index: 0)
         ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), "<b>Обов'язково:</b>\n• Є посудомийна машина"), 1);
 
@@ -82,36 +57,36 @@ it('corrects by a message and keeps the rest', function () {
 });
 
 it('takes a very short correction', function () {
-    $reader = reads(FakeDescriptionReader::description(priceMax: 17000));
+    $reader = modelUnderstands(FakeDescriptionReader::description(priceMax: 17000));
 
-    correct('до 17')->assertRaw(fn ($request) => str_contains($request->getRaw('text'), 'Ціна: до 17 000 грн'), 1);
+    say('до 17')->assertRaw(fn ($request) => str_contains($request->getRaw('text'), 'Ціна: до 17 000 грн'), 1);
 
     expect($reader->texts)->toHaveCount(1);
 });
 
 it('adds corrections up beyond the length of one message', function () {
     $this->draft->update(['text' => str_repeat('і', 1000)]);
-    reads(FakeDescriptionReader::description());
+    modelUnderstands(FakeDescriptionReader::description());
 
-    correct(str_repeat('ї', 1000));
+    say(str_repeat('ї', 1000));
 
     expect(mb_strlen($this->draft->refresh()->text))->toBeGreaterThan(2000);
 });
 
 it('asks for the city when a correction changes it to an unknown one', function () {
-    reads(FakeDescriptionReader::description(cities: ['Київ']));
+    modelUnderstands(FakeDescriptionReader::description(cities: ['Київ']));
 
-    correct('ні, в Києві')->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'У місті Київ я ще не шукаю.'), 1);
+    say('ні, в Києві')->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'У місті Київ я ще не шукаю.'), 1);
 
     expect($this->draft->refresh()->city_id)->toBeNull();
 });
 
 it('does not lose what was understood when a correction is of no use', function (Description|ModelFailed $result, Closure $answer) {
     Exceptions::fake();
-    reads($result);
+    modelUnderstands($result);
     $before = $this->draft->getAttributes();
 
-    correct('краще щось інше')->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), $answer()), 1);
+    say('краще щось інше')->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), $answer()), 1);
 
     expect($this->draft->refresh()->only('text', 'city_id'))->toBe(['text' => $before['text'], 'city_id' => $before['city_id']])
         ->and($this->draft->description->wishes)->toHaveCount(1);
@@ -170,8 +145,8 @@ it('creates the search when the person confirms', function () {
 
 it('does not confirm by an old button what the person has not seen there', function () {
     $old = $this->draft->version();
-    reads(FakeDescriptionReader::description(priceMax: 17000));
-    correct('до 17');
+    modelUnderstands(FakeDescriptionReader::description(priceMax: 17000));
+    say('до 17');
 
     pressConfirm($this->draft, $old)
         ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), 'Ціна: до 17 000 грн'), 1);
@@ -212,7 +187,7 @@ it('does not bring back a draft that was confirmed while the model was reading',
         }
     });
 
-    correct('до 1 гривні')->assertReply('sendMessage', ['text' => __('draft.late')], 1);
+    say('до 1 гривні')->assertReply('sendMessage', ['text' => __('draft.late')], 1);
 
     expect(SearchDraft::count())->toBe(0)
         ->and(Search::sole()->price_max)->toBeNull();
