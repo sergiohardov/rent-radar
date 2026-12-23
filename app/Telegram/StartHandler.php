@@ -33,7 +33,7 @@ class StartHandler
             $user->update($profile);
             // They write, so the bot is not blocked, even if the update about it was lost
             $user->markBotUnblocked();
-            $bot->sendMessage(__('bot.start_again', ['name' => $from->first_name]));
+            $bot->sendMessage(__('bot.start_again', ['name' => $from->first_name]), reply_markup: Menu::keyboard());
 
             return;
         }
@@ -47,6 +47,12 @@ class StartHandler
 
         $user = Invite::accept($code, $from->id, $profile);
 
-        $bot->sendMessage($user === null ? __('bot.invite_invalid') : __('bot.start'));
+        if ($user === null) {
+            $bot->sendMessage(__('bot.invite_invalid'));
+
+            return;
+        }
+
+        $bot->sendMessage(__('bot.start'), reply_markup: Menu::keyboard());
     }
 }
