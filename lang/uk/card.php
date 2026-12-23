@@ -14,6 +14,12 @@ return [
         'not last floor' => 'Чи останній поверх: не вказано',
         'area' => 'Площа: не вказано',
     ],
+    'wish' => [
+        'quote' => ':wish: «:quote»',
+        'unknown' => ':wish: не вказано',
+        // The model did not answer several times in a row
+        'unchecked' => ':wish: не вдалося перевірити',
+    ],
     'term' => 'Зверніть увагу на строк: «:quote»',
     'open' => 'Відкрити на :site',
     'more_photos' => 'Більше фото',
@@ -23,6 +29,8 @@ return [
     'sample' => [
         'intro' => 'Ось приклад картки. Квартира вигадана:',
         'address' => 'вул. Генуезька · Аркадія',
-        'description' => 'Здається до 15 травня',
+        'description' => 'Можна з тваринами. Здається до 15 травня',
+        'wishes' => ['cat' => 'Можна з котом', 'dishwasher' => 'Посудомийна машина'],
+        'quote' => 'Можна з тваринами',
     ],
 ];

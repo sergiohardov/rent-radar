@@ -1,10 +1,14 @@
 <?php
 
 use App\Matching\Condition;
+use App\Models\Criterion;
 use App\Models\Decision;
 use App\Models\Listing;
+use App\Models\ListingAnswer;
+use App\Models\SearchCriterion;
 use App\Money\Currency;
 use App\Money\ExchangeRates;
+use App\Questions\Answer;
 use App\Telegram\ListingCard;
 use Tests\Fakes\FakeExchangeRates;
 
@@ -60,6 +64,67 @@ it('leaves out what the site does not say', function () {
 
         DIM.RIA
         TEXT);
+});
+
+/**
+ * @param  array<string, array{Answer|null, string|null}>  $wishes  what the listing says about each, null when it was not checked
+ */
+function cardWithWishes(array $wishes, Answer $expected = Answer::Yes): string
+{
+    $decision = Decision::factory()->for(Listing::factory()->state(['floor' => null]))->create(['unknown' => [Condition::Floor]]);
+
+    foreach ($wishes as $wish => [$answer, $quote]) {
+        $criterion = Criterion::factory()->create();
+        SearchCriterion::factory()->for($criterion)->create(['search_id' => $decision->search_id, 'wish' => $wish, 'expected' => $expected]);
+        if ($answer !== null) {
+            ListingAnswer::factory()->create(['listing_id' => $decision->listing_id, 'criterion_id' => $criterion->id, 'answer' => $answer, 'quote' => $quote]);
+        }
+    }
+
+    return app(ListingCard::class)->text($decision);
+}
+
+it('answers every wish with a quote, before what is unknown', function () {
+    $text = cardWithWishes([
+        'Можна з котом' => [Answer::Yes, 'Можна з тваринами.'],
+        'Паркінг' => [Answer::Conditional, 'за додаткову плату'],
+        'Посудомийна машина' => [Answer::Unknown, null],
+        'Балкон' => [Answer::No, 'балкону немає'],
+        'Вода без світла' => [null, null],
+    ]);
+
+    expect($text)->toContain(<<<'TEXT'
+
+
+        ✅ Можна з котом: «Можна з тваринами»
+        ⚠️ Паркінг: «за додаткову плату»
+        ❓ Посудомийна машина: не вказано
+        ➖ Балкон: «балкону немає»
+        ❓ Вода без світла: не вдалося перевірити
+
+        ❓ Поверх: не вказано
+        TEXT);
+});
+
+it('knows that "no" may be what the person wants', function () {
+    expect(cardWithWishes(['Без комісії' => [Answer::No, 'без комиссии']], Answer::No))->toContain('✅ Без комісії: «без комиссии»')
+        ->and(cardWithWishes(['Без комісії' => [Answer::Yes, 'комісія 50%']], Answer::No))->toContain('➖ Без комісії: «комісія 50%»');
+});
+
+it('keeps a quote on one line and short', function () {
+    $text = cardWithWishes(['Можна з котом' => [Answer::Yes, "Можна\nз котом ".str_repeat('дуже ', 30)]]);
+
+    expect($text)->toContain('✅ Можна з котом: «Можна з котом дуже')
+        ->and(collect(explode("\n", $text))->first(fn (string $line) => str_starts_with($line, '✅')))->toEndWith('дуже…»');
+});
+
+it('drops the last quotes when the card is longer than Telegram allows', function () {
+    $wishes = collect(range(1, 15))->mapWithKeys(fn (int $i) => ["Побажання {$i}" => [Answer::Yes, str_repeat('цитата ', 17)]])->all();
+
+    $text = cardWithWishes($wishes);
+
+    expect(mb_strlen(strip_tags($text)))->toBeLessThanOrEqual(1000)
+        ->and($text)->toContain('✅ Побажання 1: «цитата', "✅ Побажання 15\n", 'DIM.RIA');
 });
 
 it('lists what the person asked about and the listing does not say', function () {

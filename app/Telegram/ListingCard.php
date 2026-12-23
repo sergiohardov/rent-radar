@@ -6,12 +6,15 @@ use App\Listings\RentalTerm;
 use App\Matching\Condition;
 use App\Models\Decision;
 use App\Models\Listing;
+use App\Models\SearchCriterion;
 use App\Money\Currency;
 use App\Money\ExchangeRates;
+use App\Questions\Answer;
+use Illuminate\Support\Str;
 
 /**
- * The text of a card, Telegram HTML: what decides at a glance goes first,
- * then what is unknown, then a warning about the term.
+ * The text of a card, Telegram HTML: what decides at a glance goes first, then
+ * the wishes of the person, then what is unknown and a warning about the term.
  */
 final class ListingCard
 {
@@ -21,12 +24,28 @@ final class ListingCard
         'EUR' => '€',
     ];
 
+    /** Telegram allows 1024 under a photo and counts an emoji as two */
+    private const MAX_LENGTH = 1000;
+
+    private const MAX_QUOTE_LENGTH = 120;
+
     public function __construct(
         private readonly ExchangeRates $rates,
         private readonly RentalTerm $term,
     ) {}
 
     public function text(Decision $decision): string
+    {
+        // Many wishes with long quotes may not fit: the last quotes go first, the answers stay
+        $quotes = $decision->search->wishes->count();
+        do {
+            $text = $this->compose($decision, $quotes);
+        } while ($quotes-- > 0 && mb_strlen(html_entity_decode(strip_tags($text))) > self::MAX_LENGTH);
+
+        return $text;
+    }
+
+    private function compose(Decision $decision, int $quotes): string
     {
         $listing = $decision->listing;
 
@@ -44,12 +63,49 @@ final class ListingCard
 
         return collect([
             implode("\n", $main),
+            $this->wishes($decision, $quotes),
             $unknown->implode("\n"),
             $term !== null ? '⚠️ '.__('card.term', ['quote' => e($term)]) : null,
             $listing->source->label(),
         ])
             ->filter()
             ->implode("\n\n");
+    }
+
+    /**
+     * "✅ Можна з котом: «за домовленістю»", a line for every wish.
+     *
+     * @param  int  $quotes  how many of the wishes keep their quote
+     */
+    private function wishes(Decision $decision, int $quotes): string
+    {
+        $answers = $decision->listing->answers->keyBy('criterion_id');
+
+        return $decision->search->wishes->values()->map(function (SearchCriterion $wish, int $i) use ($answers, $quotes) {
+            $found = $answers->get($wish->criterion_id);
+            $answer = $found?->answer;
+
+            $sign = match ($answer) {
+                null, Answer::Unknown => '❓',
+                Answer::Conditional => '⚠️',
+                $wish->expected => '✅',
+                default => '➖',
+            };
+            $text = match ($answer) {
+                null => __('card.wish.unchecked', ['wish' => $wish->wish]),
+                Answer::Unknown => __('card.wish.unknown', ['wish' => $wish->wish]),
+                default => $i < $quotes
+                    ? __('card.wish.quote', ['wish' => $wish->wish, 'quote' => $this->shorten((string) $found->quote)])
+                    : $wish->wish,
+            };
+
+            return "{$sign} ".e($text);
+        })->implode("\n");
+    }
+
+    private function shorten(string $quote): string
+    {
+        return Str::limit(rtrim(Str::squish($quote), '.,;: '), self::MAX_QUOTE_LENGTH, '…', preserveWords: true);
     }
 
     /**
