@@ -3,6 +3,7 @@
 namespace App\Filament;
 
 use App\Models\Settings;
+use App\Questions\DailyLimit;
 use App\Questions\ModelSpending;
 use App\Questions\OpenAiKey;
 use App\Telegram\BotAccount;
@@ -40,12 +41,12 @@ class ManageSettings extends Page
 
     public function mount(): void
     {
-        $this->form->fill();
+        $this->fillForm();
     }
 
     public function save(BotAccount $bot, OpenAiKey $openAi): void
     {
-        ['bot_token' => $token, 'openai_key' => $key] = $this->form->getState();
+        ['bot_token' => $token, 'openai_key' => $key, 'daily_limit' => $limit] = $this->form->getState();
 
         // Everything is checked before anything is saved
         $username = filled($token) ? $this->checkToken($bot, $token) : null;
@@ -56,12 +57,16 @@ class ManageSettings extends Page
         if ($username !== null) {
             $this->switchBot($bot, $token, $username);
         }
-        if (filled($key)) {
-            Settings::current()->fill(['openai_key' => $key])->save();
-        }
 
-        $this->form->fill();
-        $this->notify(isBotChanged: $username !== null, isKeyChanged: filled($key), needsTunnel: ! $bot->hasPublicAddress());
+        $settings = Settings::current()->fill([
+            'daily_limit_cents' => (int) round($limit * 100),
+            ...(filled($key) ? ['openai_key' => $key] : []),
+        ]);
+        $isChanged = $settings->isDirty(['daily_limit_cents', 'openai_key']);
+        $settings->save();
+
+        $this->fillForm();
+        $this->notify($isChanged, isBotChanged: $username !== null, needsTunnel: ! $bot->hasPublicAddress());
     }
 
     public function form(Schema $schema): Schema
@@ -85,14 +90,26 @@ class ManageSettings extends Page
                         ->helperText(fn (): string => $this->keyInUse()),
                 ]),
             Section::make(__('admin.settings.spending.title'))
+                ->description(fn (DailyLimit $limit): ?string => $limit->isReached() ? (string) __('admin.settings.spending.reached') : null)
                 ->columns(2)
                 ->schema([
                     TextEntry::make('today')
                         ->label(__('admin.settings.spending.today'))
+                        ->color(fn (DailyLimit $limit): ?string => $limit->isReached() ? 'danger' : null)
                         ->state(fn (): string => $this->spent(ModelSpending::today())),
                     TextEntry::make('month')
                         ->label(__('admin.settings.spending.month'))
                         ->state(fn (): string => $this->spent(ModelSpending::lastDays(30))),
+                    TextInput::make('daily_limit')
+                        ->label(__('admin.settings.spending.limit'))
+                        ->helperText(__('admin.settings.spending.limit_hint'))
+                        ->prefix('$')
+                        ->numeric()
+                        ->step(0.01)
+                        ->required()
+                        ->minValue(0)
+                        ->maxValue(100)
+                        ->columnSpanFull(),
                 ]),
         ]);
     }
@@ -119,6 +136,11 @@ class ManageSettings extends Page
     public static function getNavigationLabel(): string
     {
         return __('admin.settings.title');
+    }
+
+    private function fillForm(): void
+    {
+        $this->form->fill(['daily_limit' => number_format(app(DailyLimit::class)->usd(), 2, '.', '')]);
     }
 
     private function secretInput(string $name): TextInput
@@ -160,9 +182,9 @@ class ManageSettings extends Page
         }
     }
 
-    private function notify(bool $isBotChanged, bool $isKeyChanged, bool $needsTunnel): void
+    private function notify(bool $isChanged, bool $isBotChanged, bool $needsTunnel): void
     {
-        $isChanged = $isBotChanged || $isKeyChanged;
+        $isChanged = $isChanged || $isBotChanged;
 
         Notification::make()
             ->status($isChanged ? 'success' : 'info')
