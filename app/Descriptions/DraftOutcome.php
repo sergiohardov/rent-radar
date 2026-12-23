@@ -17,4 +17,6 @@ enum DraftOutcome
     case Failed;
     /** The previous message is still being read */
     case Busy;
+    /** While the model was reading, the person confirmed or canceled the draft */
+    case Gone;
 }
