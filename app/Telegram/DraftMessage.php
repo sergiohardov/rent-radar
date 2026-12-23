@@ -5,6 +5,7 @@ namespace App\Telegram;
 use App\Descriptions\Description;
 use App\Descriptions\MentionedPlace;
 use App\Models\City;
+use App\Models\Search;
 use App\Models\SearchDraft;
 use Illuminate\Database\Eloquent\Collection;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
@@ -23,6 +24,7 @@ final class DraftMessage
     {
         return match (true) {
             $draft->needsText() => __('draft.ask', ['max' => SearchDraft::MAX_LENGTH]),
+            $draft->description === null && $draft->search !== null => $this->changeQuestion($draft->search),
             $draft->description === null => __('draft.failed'),
             $draft->city === null => $this->cityQuestion($draft->description),
             default => $this->understood($draft->description, $draft->city),
@@ -33,7 +35,7 @@ final class DraftMessage
     {
         $markup = new InlineKeyboardMarkup;
 
-        if ($draft->needsText()) {
+        if ($draft->needsText() || ($draft->description === null && ! $draft->isBlank())) {
             return $markup->addRow($this->button('cancel', $draft));
         }
 
@@ -53,6 +55,11 @@ final class DraftMessage
         }
 
         return $markup->addRow($this->button('rewrite', $draft), $this->button('cancel', $draft));
+    }
+
+    private function changeQuestion(Search $search): string
+    {
+        return implode("\n\n", ['<b>'.__('draft.change.now').'</b>', $this->summary->details($search), __('draft.change.ask')]);
     }
 
     private function cityQuestion(Description $description): string

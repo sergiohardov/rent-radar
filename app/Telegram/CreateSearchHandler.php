@@ -13,7 +13,7 @@ use SergiX44\Nutgram\Telegram\Properties\ChatAction;
 use SergiX44\Nutgram\Telegram\Properties\ParseMode;
 
 /**
- * The button "create a search" of the menu: the bot asks to describe the flat in one
+ * Creates a search and changes it. For the button "create a search" of the menu the bot asks to describe the flat in one
  * message, gives it to the model and shows how it was understood. The person confirms
  * it by a button or corrects it by one more message.
  */
@@ -44,18 +44,41 @@ class CreateSearchHandler
     }
 
     /**
+     * The button "change" under "my search". The search works as before until the change is confirmed.
+     */
+    public function change(Nutgram $bot, string $id): void
+    {
+        $user = $this->person($bot);
+        // Only among the searches of this person: the id may be made up
+        $search = $user->search()->find($id);
+        if ($search === null) {
+            $bot->answerCallbackQuery(text: __('search.gone'));
+
+            return;
+        }
+
+        $bot->answerCallbackQuery();
+
+        // A search from the seeder has no text, its conditions say the same
+        $search->update(['text' => $search->text ?? $this->summary->plain($search)]);
+
+        $draft = $user->searchDraft()->updateOrCreate([], ['search_id' => $search->id]);
+        $draft->clear();
+        $this->show($bot, $draft);
+    }
+
+    /**
      * A message while there is a draft: the description, the city that was not in it, or a correction.
      */
     public function describe(Nutgram $bot, SearchDraft $draft): void
     {
         $answer = trim((string) $bot->message()?->text);
-        $isFirst = $draft->description === null;
 
         $problem = match (true) {
             // A photo has no text at all
             $answer === '' => 'only_text',
             // A correction may be as short as "до 17"
-            $isFirst && mb_strlen($answer) < SearchDraft::MIN_LENGTH => 'too_short',
+            $draft->isBlank() && mb_strlen($answer) < SearchDraft::MIN_LENGTH => 'too_short',
             mb_strlen($answer) > SearchDraft::MAX_LENGTH => 'too_long',
             default => null,
         };
@@ -69,7 +92,7 @@ class CreateSearchHandler
 
         // The words before the colon are known to the model, see DescriptionAgent
         $this->read($bot, $draft, match (true) {
-            $isFirst => $answer,
+            $draft->isBlank() => $answer,
             $draft->needsCity() => "{$draft->text}\nМісто: {$answer}",
             default => "{$draft->text}\nВиправлення: {$answer}",
         });
@@ -86,7 +109,7 @@ class CreateSearchHandler
         }
 
         // An old button: the text has been read since then or is being written again
-        if ($draft->description !== null || $draft->text === null) {
+        if (! $draft->isBlank() || $draft->text === null) {
             $this->show($bot, $draft);
 
             return;
@@ -126,17 +149,18 @@ class CreateSearchHandler
         }
 
         $user = $this->person($bot);
+        $isChange = $draft->search_id !== null;
         // Another way to have a search already is the seeder
-        $search = $user->search()->doesntExist() ? $this->confirmation->confirm($draft) : null;
+        $search = $isChange || $user->search()->doesntExist() ? $this->confirmation->confirm($draft) : null;
         if ($search === null) {
             ($this->mySearch)($bot);
 
             return;
         }
 
-        PressedMessage::edit($bot, $this->summary->text($search));
-        // An edited message cannot change the menu, and it still offers to create a search
-        $bot->sendMessage(__('draft.confirmed'), reply_markup: Menu::keyboard($user));
+        $this->mySearch->show($bot, $search);
+        // An edited message cannot change the menu, and after a new search it still offers to create one
+        $bot->sendMessage(__($isChange ? 'draft.change.done' : 'draft.confirmed'), reply_markup: Menu::keyboard($user));
     }
 
     public function rewrite(Nutgram $bot, string $id): void
@@ -158,7 +182,9 @@ class CreateSearchHandler
         }
 
         $draft->delete();
-        PressedMessage::edit($bot, __('draft.canceled'));
+        $draft->search === null
+            ? PressedMessage::edit($bot, __('draft.canceled'))
+            : $this->mySearch->show($bot, $draft->search);
     }
 
     /**
@@ -177,7 +203,7 @@ class CreateSearchHandler
             return;
         }
 
-        $isKept = $draft->description !== null;
+        $isKept = ! $draft->isBlank();
         $this->send($bot, $draft, match ($outcome) {
             DraftOutcome::Understood => $this->message->text($draft),
             DraftOutcome::NotSearch => $isKept ? $this->message->text($draft) : __('draft.not_search'),
@@ -188,12 +214,22 @@ class CreateSearchHandler
 
     private function show(Nutgram $bot, SearchDraft $draft): void
     {
+        $this->keepBusy($draft);
         PressedMessage::edit($bot, $this->message->text($draft), $this->message->buttons($draft));
     }
 
     private function send(Nutgram $bot, SearchDraft $draft, string $text): void
     {
+        $this->keepBusy($draft);
         $bot->sendMessage($text, parse_mode: ParseMode::HTML, reply_markup: $this->message->buttons($draft));
+    }
+
+    /**
+     * Every answer of the bot starts the few minutes anew in which cards wait, see User::isBusyWithSearch().
+     */
+    private function keepBusy(SearchDraft $draft): void
+    {
+        $draft->touch();
     }
 
     /**

@@ -38,6 +38,14 @@ final class SearchSummary
             ->implode("\n\n");
     }
 
+    /**
+     * The same without markup: the model reads it in place of a description when the person has not written one.
+     */
+    public function plain(Search $search): string
+    {
+        return html_entity_decode(strip_tags($this->details($search)));
+    }
+
     private function conditions(Search $search): string
     {
         $price = $search->price_max !== null
