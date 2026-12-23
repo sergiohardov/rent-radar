@@ -45,6 +45,8 @@ beforeEach(function () {
 
     // The dump holds the settings it was given, to check them in a test
     executable("{$this->root}/bin/mariadb-dump", 'cat "${1#--defaults-extra-file=}"; [ ! -e "$(dirname "$0")/dump-fails" ]');
+    // The address from the admin panel, there is none until a test sets it
+    executable("{$this->root}/bin/mariadb", 'cat "$(dirname "$0")/technical-email"');
     executable("{$this->root}/bin/sendmail", 'cat >> "$(dirname "$0")/../mail"');
 });
 
@@ -124,6 +126,21 @@ test('the first release is installed into an empty folder', function () {
         ->and(artisanCommands())->toBe(['v0.1.0 migrate', 'v0.1.0 optimize', 'v0.1.0 up'])
         ->and(file_get_contents("{$this->root}/mail"))->toContain('To: me@example.com', 'v0.1.0 is installed');
 });
+
+test('the letter goes to the address from the admin panel', function (string $inDatabase, string $expected) {
+    file_put_contents("{$this->root}/bin/technical-email", $inDatabase);
+    publishRelease('v0.1.0');
+
+    runUpdate();
+
+    expect(file_get_contents("{$this->root}/mail"))->toContain("To: {$expected}\nSubject: Rent Radar: v0.1.0 is installed")
+        ->and("{$this->root}/deploy/database.cnf")->not->toBeFile();
+})->with([
+    'set' => ["tech@example.com\n", 'tech@example.com'],
+    // This is how mariadb prints an empty column
+    'empty' => ["NULL\n", 'me@example.com'],
+    'no row' => ['', 'me@example.com'],
+]);
 
 test('nothing happens while the latest release is the installed one', function () {
     publishRelease('v0.1.0');

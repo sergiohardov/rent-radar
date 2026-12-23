@@ -46,7 +46,7 @@ class ManageSettings extends Page
 
     public function save(BotAccount $bot, OpenAiKey $openAi): void
     {
-        ['bot_token' => $token, 'openai_key' => $key, 'daily_limit' => $limit] = $this->form->getState();
+        ['bot_token' => $token, 'openai_key' => $key, 'daily_limit' => $limit, 'technical_email' => $email] = $this->form->getState();
 
         // Everything is checked before anything is saved
         $username = filled($token) ? $this->checkToken($bot, $token) : null;
@@ -60,9 +60,10 @@ class ManageSettings extends Page
 
         $settings = Settings::current()->fill([
             'daily_limit_cents' => (int) round($limit * 100),
+            'technical_email' => $email,
             ...(filled($key) ? ['openai_key' => $key] : []),
         ]);
-        $isChanged = $settings->isDirty(['daily_limit_cents', 'openai_key']);
+        $isChanged = $settings->isDirty(['daily_limit_cents', 'technical_email', 'openai_key']);
         $settings->save();
 
         $this->fillForm();
@@ -111,6 +112,16 @@ class ManageSettings extends Page
                         ->maxValue(100)
                         ->columnSpanFull(),
                 ]),
+            Section::make(__('admin.settings.mail.title'))
+                ->description(__('admin.settings.mail.about'))
+                ->schema([
+                    TextInput::make('technical_email')
+                        ->label(__('admin.settings.mail.email'))
+                        ->helperText(__('admin.settings.mail.email_hint'))
+                        ->email()
+                        ->trim()
+                        ->maxLength(255),
+                ]),
         ]);
     }
 
@@ -140,7 +151,10 @@ class ManageSettings extends Page
 
     private function fillForm(): void
     {
-        $this->form->fill(['daily_limit' => number_format(app(DailyLimit::class)->usd(), 2, '.', '')]);
+        $this->form->fill([
+            'daily_limit' => number_format(app(DailyLimit::class)->usd(), 2, '.', ''),
+            'technical_email' => Settings::current()->technical_email,
+        ]);
     }
 
     private function secretInput(string $name): TextInput

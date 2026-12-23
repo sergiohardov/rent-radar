@@ -232,6 +232,28 @@ it('does not take a wrong limit', function (string $limit) {
     expect(Settings::sole()->daily_limit_cents)->toBe(50);
 })->with(['', '-1', '101', 'багато']);
 
+it('changes the address for technical letters', function (string $typed, ?string $saved) {
+    Settings::sole()->update(['technical_email' => 'old@example.com']);
+
+    Livewire::test(ManageSettings::class)
+        ->assertSet('data.technical_email', 'old@example.com')
+        ->fillForm(['technical_email' => $typed])
+        ->call('save')
+        ->assertHasNoFormErrors()
+        ->assertNotified('Збережено');
+
+    expect(Settings::sole()->technical_email)->toBe($saved);
+})->with([
+    'new' => [' tech@example.com ', 'tech@example.com'],
+    'empty again' => ['', null],
+]);
+
+it('does not take a wrong address', function () {
+    Livewire::test(ManageSettings::class)->fillForm(['technical_email' => 'tech@'])->call('save')->assertHasFormErrors(['technical_email']);
+
+    expect(Settings::sole()->technical_email)->toBeNull();
+});
+
 it('tells when the limit is reached', function () {
     $this->get('/admin/settings')->assertDontSee('Межу на сьогодні вичерпано');
 

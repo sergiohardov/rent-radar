@@ -33,11 +33,25 @@ log() {
     echo "$(date -u '+%Y-%m-%d %H:%M:%S') $*"
 }
 
+# An admin sets the address in the panel. It comes from the database and not from the app,
+# because a letter is needed most when the app is broken. MAIL_TO is for the rest: the field
+# is empty, the database does not answer, or the release has no such column yet
+mail_to() {
+    local address
+    address=$(database mariadb --connect-timeout=10 --batch --skip-column-names \
+        --execute='SELECT technical_email FROM settings' "$(env_value DB_DATABASE)" 2> /dev/null) || true
+    if [[ "$address" =~ ^[^[:space:]@]+@[^[:space:]@]+$ ]]; then
+        echo "$address"
+    else
+        echo "$MAIL_TO"
+    fi
+}
+
 # There is no GitHub job to look at, so the result comes by mail
 report() {
     log "$1"
     printf 'From: Rent Radar <%s>\nTo: %s\nSubject: Rent Radar: %s\n\n%s\n' \
-        "$MAIL_FROM" "$MAIL_TO" "$1" "Details: $PWD/update.log" \
+        "$MAIL_FROM" "$(mail_to)" "$1" "Details: $PWD/update.log" \
         | sendmail -t -i || log 'The mail was not sent.'
 }
 
@@ -61,20 +75,32 @@ env_value() {
     sed -n "s/^$1=//p" "$APP_DIR/.env" | tail -n 1 | sed 's/^"\(.*\)"$/\1/'
 }
 
-backup_database() {
-    local file
-    file="backups/$(date -u '+%Y%m%d-%H%M%S')-before-$version.sql.gz"
+# Runs mariadb or mariadb-dump as the app. The password goes through a file: the command
+# itself is visible to the other users of the server
+database() {
+    local command=$1 status=0
+    shift
 
     (
         umask 077
         printf '[client]\nhost="%s"\nport="%s"\nuser="%s"\npassword="%s"\n' \
             "$(env_value DB_HOST)" "$(env_value DB_PORT)" \
             "$(env_value DB_USERNAME)" "$(env_value DB_PASSWORD)" > database.cnf
-        mariadb-dump --defaults-extra-file=database.cnf --single-transaction \
-            "$(env_value DB_DATABASE)" | gzip > "$file"
-    ) || { rm -f database.cnf "$file"; return 1; }
+    ) && "$command" --defaults-extra-file=database.cnf "$@" || status=$?
 
     rm -f database.cnf
+    return "$status"
+}
+
+backup_database() {
+    local file
+    file="backups/$(date -u '+%Y%m%d-%H%M%S')-before-$version.sql.gz"
+
+    (
+        umask 077
+        database mariadb-dump --single-transaction "$(env_value DB_DATABASE)" | gzip > "$file"
+    ) || { rm -f "$file"; return 1; }
+
     find backups -name '*.sql.gz' | sort -r | tail -n "+$((KEEP_BACKUPS + 1))" | xargs -r rm -f
 }
 

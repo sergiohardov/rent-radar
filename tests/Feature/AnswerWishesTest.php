@@ -186,6 +186,18 @@ it('sends the card at once without asking when the day has cost too much', funct
     Mail::assertQueued(DailyLimitMail::class, 'two@example.com');
 });
 
+it('writes about the limit only to the technical address when there is one', function () {
+    Mail::fake();
+    Admin::factory()->create();
+    Settings::current()->fill(['technical_email' => 'tech@example.com'])->save();
+    ModelCall::factory()->create(['cost' => 500_000]);
+
+    app()->call([new AnswerWishes(decisionWithWishes($this->listing, Criterion::factory()->create())), 'handle']);
+
+    Mail::assertQueuedCount(1);
+    Mail::assertQueued(DailyLimitMail::class, 'tech@example.com');
+});
+
 it('asks again after midnight in Kyiv, and writes again when it is too much again', function () {
     Mail::fake();
     Admin::factory()->create();
