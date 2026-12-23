@@ -1,6 +1,6 @@
 <?php
 
-use App\Filament\ManageSettings;
+use App\Filament\Settings\ManageSettings;
 use App\Models\Admin;
 use App\Models\Invite;
 use App\Models\ModelCall;
@@ -22,17 +22,17 @@ beforeEach(function () {
     Settings::current()->fill(['bot_token' => '111:old', 'bot_username' => 'old_bot', 'openai_key' => 'sk-old-1111'])->save();
 });
 
-/** Opens the window of the bot or of the key and types the new one there */
-function typeSecret(string $field, string $value): Testable
+/** Opens the window of a setting by the button next to it */
+function openWindow(string $setting): Testable
 {
-    return openSecret($field)->fillForm([$field => $value]);
+    $button = ['bot_token' => 'editBot', 'openai_key' => 'editOpenAiKey', 'daily_limit' => 'editLimit', 'technical_email' => 'editEmail'][$setting];
+
+    return Livewire::test(ManageSettings::class)->mountAction(TestAction::make($button)->schemaComponent($setting, schema: 'content'));
 }
 
-function openSecret(string $field): Testable
+function typeSecret(string $setting, string $value): Testable
 {
-    $action = ['bot_token' => 'editBot', 'openai_key' => 'editKey'][$field];
-
-    return Livewire::test(ManageSettings::class)->mountAction(TestAction::make($action)->schemaComponent($field, schema: 'form'));
+    return openWindow($setting)->fillForm(['secret' => $value]);
 }
 
 it('is closed without a login', function () {
@@ -92,7 +92,7 @@ it('shows only the end of the key in use', function () {
     Settings::current()->fill(['openai_key' => 'sk-secret-4444'])->save();
 
     $this->get('/admin/settings')->assertOk()->assertSee('••••4444')->assertDontSee('sk-secret');
-    openSecret('openai_key')->assertSet('mountedActions.0.data.openai_key', null)->assertDontSee('sk-secret');
+    openWindow('openai_key')->assertSet('mountedActions.0.data.secret', null)->assertDontSee('sk-secret');
 });
 
 it('shows the beginning of a key, which is no secret', function (array $saved, string $shown) {
@@ -114,9 +114,9 @@ it('checks a key without saving it', function () {
         ->callMountedAction(['check' => true])
         ->assertNotified('OpenAI приймає цей ключ')
         // The window stays open with the key in it, to press "save" next
-        ->assertSet('mountedActions.0.data.openai_key', 'sk-new-2222')
+        ->assertSet('mountedActions.0.data.secret', 'sk-new-2222')
         ->callMountedAction(['check' => true])
-        ->assertHasFormErrors(['openai_key']);
+        ->assertHasFormErrors(['secret']);
 
     expect(app(OpenAiKey::class)->current())->toBe('sk-old-1111');
 });
@@ -129,16 +129,16 @@ it('saves the key after the check', function () {
     expect(app(OpenAiKey::class)->current())->toBe('sk-new-2222');
 });
 
-it('asks for a key when the field is empty', function (string $field) {
-    openSecret($field)->callMountedAction()->assertHasFormErrors([$field => 'required']);
+it('asks for a key when the field is empty', function (string $setting) {
+    openWindow($setting)->callMountedAction()->assertHasFormErrors(['secret' => 'required']);
 })->with(['bot_token', 'openai_key']);
 
 it('deletes the key', function () {
-    openSecret('openai_key')
+    openWindow('openai_key')
         ->callAction('delete')
         ->assertNotified('Видалено')
         ->assertSet('mountedActions', [])
-        ->assertSee('Ключа немає');
+        ->assertSee('Не підключено');
 
     expect(Settings::sole()->only('openai_key', 'bot_token'))->toBe(['openai_key' => null, 'bot_token' => '111:old']);
 });
@@ -146,11 +146,11 @@ it('deletes the key', function () {
 it('says when there is no bot and no key', function () {
     Settings::sole()->delete();
 
-    $page = $this->get('/admin/settings')->assertSee('Ключа немає')->assertSee('Бота ще не підключено');
-    // Both can be added
-    expect(substr_count($page->getContent(), 'Додати'))->toBe(2);
-    openSecret('openai_key')->assertActionHidden('delete');
-    openSecret('bot_token')->assertActionHidden('delete');
+    $page = $this->get('/admin/settings')->assertSee('Без бота картки нікому не приходять')->getContent();
+    // The address for letters is empty too, and all three can be added
+    expect(substr_count($page, 'Не підключено'))->toBe(2)->and(substr_count($page, 'Додати'))->toBe(3);
+    openWindow('openai_key')->assertActionHidden('delete');
+    openWindow('bot_token')->assertActionHidden('delete');
 });
 
 /** @param  array<string, mixed>  $answers  by the method of Telegram, "ok" for the rest */
@@ -196,7 +196,7 @@ it('checks a bot without changing it', function () {
     typeSecret('bot_token', '222:new')
         ->callMountedAction(['check' => true])
         ->assertNotified('Токен працює, це бот @new_bot')
-        ->assertSet('mountedActions.0.data.bot_token', '222:new');
+        ->assertSet('mountedActions.0.data.secret', '222:new');
 
     expect(telegramCalls())->toBe(['222:new/getMe'])->and(app(BotAccount::class)->token())->toBe('111:old');
 });
@@ -204,7 +204,7 @@ it('checks a bot without changing it', function () {
 it('deletes the bot, even one that Telegram does not know any more', function (int $status) {
     fakeTelegram(['api.telegram.org/*/deleteWebhook' => Http::response([], $status)]);
 
-    openSecret('bot_token')->callAction('delete')->assertNotified('Видалено')->assertSee('Бота ще не підключено');
+    openWindow('bot_token')->callAction('delete')->assertNotified('Видалено')->assertSee('Без бота картки нікому не приходять');
 
     expect(telegramCalls())->toBe(['111:old/deleteWebhook'])
         ->and(Settings::sole()->only('bot_token', 'bot_username', 'openai_key'))
@@ -214,7 +214,7 @@ it('deletes the bot, even one that Telegram does not know any more', function (i
 it('deletes the bot when Telegram does not answer', function () {
     fakeTelegram(['api.telegram.org/*/deleteWebhook' => fn () => throw new ConnectionException('bot111:old')]);
 
-    openSecret('bot_token')->callAction('delete')->assertNotified('Видалено');
+    openWindow('bot_token')->callAction('delete')->assertNotified('Видалено');
 
     expect(app(BotAccount::class)->token())->toBeNull();
 });
@@ -278,12 +278,6 @@ it('changes the bot even when the old one is gone', function () {
     expect(app(BotAccount::class)->username())->toBe('new_bot');
 });
 
-it('says when there is nothing to save', function () {
-    Livewire::test(ManageSettings::class)->call('save')->assertHasNoFormErrors()->assertNotified('Нічого не змінено');
-
-    expect(app(BotAccount::class)->token())->toBe('111:old')->and(app(OpenAiKey::class)->current())->toBe('sk-old-1111');
-});
-
 it('shows what the model has cost today and in 30 days, by Kyiv time', function () {
     // In Kyiv it is 00:30 on the 24th
     $this->travelTo('2026-12-23 22:30:00');
@@ -301,51 +295,54 @@ it('shows zero before the first call', function () {
     $this->get('/admin/settings')->assertSee('$0.0000 · 0 запитів');
 });
 
-it('changes the daily limit and leaves the bot and the key', function () {
-    Livewire::test(ManageSettings::class)
-        ->assertSet('data.daily_limit', '0.50')
+it('changes the daily limit and leaves the rest', function () {
+    openWindow('daily_limit')
+        ->assertSet('mountedActions.0.data.daily_limit', '0.50')
         ->fillForm(['daily_limit' => '1.29'])
-        ->call('save')
+        ->callMountedAction()
         ->assertHasNoFormErrors()
         ->assertNotified('Збережено')
-        ->assertSet('data.daily_limit', '1.29');
+        ->assertSee('$1.29');
 
     expect(Settings::sole()->only('daily_limit_cents', 'bot_token', 'openai_key'))
         ->toBe(['daily_limit_cents' => 129, 'bot_token' => '111:old', 'openai_key' => 'sk-old-1111']);
 });
 
 it('does not take a wrong limit', function (string $limit) {
-    Livewire::test(ManageSettings::class)->fillForm(['daily_limit' => $limit])->call('save')->assertHasFormErrors(['daily_limit']);
+    openWindow('daily_limit')->fillForm(['daily_limit' => $limit])->callMountedAction()->assertHasFormErrors(['daily_limit']);
 
     expect(Settings::sole()->daily_limit_cents)->toBe(50);
 })->with(['', '-1', '101', 'багато']);
 
-it('changes the address for technical letters', function (string $typed, ?string $saved) {
+it('changes the address for technical letters', function (string $typed, ?string $saved, string $shown) {
     Settings::sole()->update(['technical_email' => 'old@example.com']);
 
-    Livewire::test(ManageSettings::class)
-        ->assertSet('data.technical_email', 'old@example.com')
+    openWindow('technical_email')
+        ->assertSet('mountedActions.0.data.technical_email', 'old@example.com')
         ->fillForm(['technical_email' => $typed])
-        ->call('save')
+        ->callMountedAction()
         ->assertHasNoFormErrors()
-        ->assertNotified('Збережено');
+        ->assertNotified('Збережено')
+        ->assertSee($shown);
 
     expect(Settings::sole()->technical_email)->toBe($saved);
 })->with([
-    'new' => [' tech@example.com ', 'tech@example.com'],
-    'empty again' => ['', null],
+    'new' => [' tech@example.com ', 'tech@example.com', 'tech@example.com'],
+    'empty again' => ['', null, 'Не вказано'],
 ]);
 
 it('does not take a wrong address', function () {
-    Livewire::test(ManageSettings::class)->fillForm(['technical_email' => 'tech@'])->call('save')->assertHasFormErrors(['technical_email']);
+    openWindow('technical_email')->fillForm(['technical_email' => 'tech@'])->callMountedAction()->assertHasFormErrors(['technical_email']);
 
     expect(Settings::sole()->technical_email)->toBeNull();
 });
 
-it('tells when the limit is reached', function () {
-    $this->get('/admin/settings')->assertDontSee('Межу на сьогодні вичерпано');
+it('tells when the limit is reached or the model is off', function () {
+    $this->get('/admin/settings')->assertDontSee('Межу вичерпано')->assertDontSee('Модель вимкнено');
 
     ModelCall::factory()->create(['cost' => 500_000]);
+    $this->get('/admin/settings')->assertSee('Межу вичерпано');
 
-    $this->get('/admin/settings')->assertSee('Межу на сьогодні вичерпано');
+    Settings::sole()->update(['daily_limit_cents' => 0]);
+    $this->get('/admin/settings')->assertSee('Модель вимкнено')->assertDontSee('Межу вичерпано');
 });
