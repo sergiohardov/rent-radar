@@ -27,10 +27,12 @@ final class DailyLimit
     /**
      * One letter a day, however many listings come after the limit.
      */
-    public function tellAdmins(): void
+    public function sendLetter(): void
     {
+        $email = Settings::current()->technical_email;
+
         // Zero is set by an admin on purpose
-        if ($this->usd() <= 0) {
+        if ($email === null || $this->usd() <= 0) {
             return;
         }
 
@@ -39,8 +41,6 @@ final class DailyLimit
             return;
         }
 
-        foreach (Settings::current()->technicalEmails() as $email) {
-            Mail::to($email)->queue(new DailyLimitMail($this->usd()));
-        }
+        Mail::to($email)->queue(new DailyLimitMail($this->usd()));
     }
 }

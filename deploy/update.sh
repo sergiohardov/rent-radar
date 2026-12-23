@@ -33,14 +33,14 @@ log() {
     echo "$(date -u '+%Y-%m-%d %H:%M:%S') $*"
 }
 
-# An admin sets the address in the panel. It comes from the database and not from the app,
-# because a letter is needed most when the app is broken. MAIL_TO is for the rest: the field
-# is empty, the database does not answer, or the release has no such column yet
+# An admin sets the address in the panel, an empty one means "no letters". It comes from the
+# database and not from the app, because a letter is needed most when the app is broken.
+# MAIL_TO is only for the case when the database cannot tell: it does not answer, or the
+# release has no such column
 mail_to() {
     local address
-    address=$(database mariadb --connect-timeout=10 --batch --skip-column-names \
-        --execute='SELECT technical_email FROM settings' "$(env_value DB_DATABASE)" 2> /dev/null) || true
-    if [[ "$address" =~ ^[^[:space:]@]+@[^[:space:]@]+$ ]]; then
+    if address=$(database mariadb --connect-timeout=10 --batch --skip-column-names \
+        --execute="SELECT COALESCE(technical_email, '') FROM settings" "$(env_value DB_DATABASE)" 2> /dev/null); then
         echo "$address"
     else
         echo "$MAIL_TO"
@@ -49,9 +49,13 @@ mail_to() {
 
 # There is no GitHub job to look at, so the result comes by mail
 report() {
+    local to
     log "$1"
+    to=$(mail_to)
+    [[ -n "$to" ]] || return 0
+
     printf 'From: Rent Radar <%s>\nTo: %s\nSubject: Rent Radar: %s\n\n%s\n' \
-        "$MAIL_FROM" "$(mail_to)" "$1" "Details: $PWD/update.log" \
+        "$MAIL_FROM" "$to" "$1" "Details: $PWD/update.log" \
         | sendmail -t -i || log 'The mail was not sent.'
 }
 
