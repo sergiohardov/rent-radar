@@ -18,12 +18,6 @@ use Illuminate\Support\Str;
  */
 final class ListingCard
 {
-    private const SIGNS = [
-        'UAH' => 'грн',
-        'USD' => '$',
-        'EUR' => '€',
-    ];
-
     /** Telegram allows 1024 under a photo and counts an emoji as two */
     private const MAX_LENGTH = 1000;
 
@@ -117,13 +111,13 @@ final class ListingCard
             return '<b>'.__('card.price_unknown').'</b>';
         }
 
-        $price = '<b>'.trim($this->money($listing->price).' '.(self::SIGNS[$listing->currency?->value] ?? '')).'</b>';
+        $price = '<b>'.trim($this->money($listing->price).' '.$listing->currency?->sign()).'</b>';
         $rate = $listing->currency !== null ? $this->rates->uahPer($listing->currency) : null;
         if ($listing->currency === Currency::Uah || $rate === null) {
             return $price;
         }
 
-        return "{$price} (≈ {$this->money((int) round($listing->price * $rate, -2))} ".self::SIGNS['UAH'].')';
+        return "{$price} (≈ {$this->money((int) round($listing->price * $rate, -2))} ".Currency::Uah->sign().')';
     }
 
     /**
