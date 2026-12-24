@@ -84,6 +84,16 @@ final readonly class Description
         return new self(...[...get_object_vars($this), 'priceMax' => $max]);
     }
 
+    public function withFloor(?int $min, ?int $max, bool $notLast): self
+    {
+        return new self(...[...get_object_vars($this), 'floorMin' => $min, 'floorMax' => $max, 'notLastFloor' => $notLast]);
+    }
+
+    public function withArea(?int $min, ?int $max): self
+    {
+        return new self(...[...get_object_vars($this), 'areaMin' => $min, 'areaMax' => $max]);
+    }
+
     /**
      * The search as it would be. It is not saved: the person has not confirmed it.
      */
