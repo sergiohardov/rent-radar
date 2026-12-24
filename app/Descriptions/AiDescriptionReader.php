@@ -51,14 +51,14 @@ final class AiDescriptionReader implements DescriptionReader
         private readonly LanguageModel $model,
     ) {}
 
-    public function read(string $text, ?User $user = null, ?string $model = null): Description
+    public function read(string $text, ?User $user = null, ?string $model = null, ?Description $current = null): Description
     {
         $known = $this->knownQuestions();
         $startedAt = hrtime(true);
 
         try {
-            $reply = $this->model->ask(new DescriptionAgent, $this->prompt($text, $known), $model);
-            $description = $this->description($reply, $known);
+            $reply = $this->model->ask(new DescriptionAgent, $this->prompt($text, $known, $current), $model);
+            $description = $this->description($reply, $known, $current);
         } catch (ModelFailed $e) {
             ModelCall::record($e->paid ?? new ModelUsage($model ?? config('ai.model'), 0, 0), $startedAt, failed: true, user: $user);
 
@@ -86,23 +86,49 @@ final class AiDescriptionReader implements DescriptionReader
     /**
      * @param  array<int, string>  $known
      */
-    private function prompt(string $text, array $known): string
+    private function prompt(string $text, array $known, ?Description $current): string
     {
         $lines = array_map(fn (int $id, string $question) => "{$id}. {$question}", array_keys($known), $known);
 
-        return "Known questions:\n".(implode("\n", $lines) ?: 'none')."\n\n".UntrustedText::wrap('message', $text);
+        return "Known questions:\n".(implode("\n", $lines) ?: 'none')."\n\n"
+            .($current === null ? '' : UntrustedText::wrap('current', $this->conditions($current))."\n\n")
+            .UntrustedText::wrap('message', $text);
+    }
+
+    /**
+     * The search as it is now, for the model. The names of the wishes came from people, so it is data too.
+     */
+    private function conditions(Description $current): string
+    {
+        $range = fn (?int $min, ?int $max) => ($min ?? 'any').' to '.($max ?? 'any');
+        $wishes = array_map(
+            fn (int $place, DescribedWish $wish) => ($place + 1).". {$wish->wish} - {$wish->question} "
+                .($wish->required ? 'required' : 'optional'),
+            array_keys($current->wishes),
+            $current->wishes,
+        );
+
+        return implode("\n", [
+            'city: '.(implode(', ', $current->cities) ?: 'none'),
+            'price: up to '.($current->priceMax ?? 'any')." {$current->currency->value}",
+            "rooms: {$range($current->roomsMin, $current->roomsMax)}, euro two-room: {$current->euroTwoRoom->value}",
+            "floor: {$range($current->floorMin, $current->floorMax)}".($current->notLastFloor ? ', not the last' : ''),
+            "area: {$range($current->areaMin, $current->areaMax)}",
+            'wishes:',
+            ...($wishes ?: ['none']),
+        ]);
     }
 
     /**
      * @param  array<int, string>  $known
      */
-    private function description(ModelReply $reply, array $known): Description
+    private function description(ModelReply $reply, array $known, ?Description $current): Description
     {
         $data = $reply->data;
         $this->checkLimits($reply);
-        [$wishes, $notQuestions] = $this->wishes($reply, $known);
+        [$wishes, $notQuestions] = $this->wishes($reply, $known, $current->wishes ?? []);
 
-        return new Description(
+        $description = new Description(
             isSearch: $data['is_search'],
             housing: Housing::from($data['housing']),
             cities: array_values(array_unique($data['cities'])),
@@ -122,6 +148,14 @@ final class AiDescriptionReader implements DescriptionReader
             usage: $reply->usage,
             lastLineCounts: $data['last_line_counts'],
         );
+
+        if ($current === null) {
+            return $description;
+        }
+
+        $removed = array_map(fn (int $number) => $number - 1, array_values($data['removed_wishes']));
+
+        return (new Correction($current, array_values($data['changed']), $removed))->apply($description);
     }
 
     /**
@@ -171,13 +205,28 @@ final class AiDescriptionReader implements DescriptionReader
 
     /**
      * @param  array<int, string>  $known
+     * @param  list<DescribedWish>  $current
      * @return array{list<DescribedWish>, list<string>} one for each question, and the wishes that cannot be asked about
      */
-    private function wishes(ModelReply $reply, array $known): array
+    private function wishes(ModelReply $reply, array $known, array $current): array
     {
         $wishes = $notQuestions = [];
 
         foreach ($reply->data['wishes'] as $wish) {
+            // "Not a cat but a dog": the model may give the dog the number of the cat it removes
+            $isReplaced = in_array($wish['current'], $reply->data['removed_wishes'], true);
+            $same = $isReplaced ? null : ($current[($wish['current'] ?? 0) - 1] ?? null);
+            if ($same !== null) {
+                // Only what the person may have changed in it: the model likes to say the rest in other words
+                $expected = Answer::from($wish['expected']);
+                $wishes[Str::lower($same->question)] ??= new DescribedWish(
+                    $expected === $same->expected ? $same->wish : $wish['wish'],
+                    $same->criterionId, $same->question, $expected, $wish['required'],
+                );
+
+                continue;
+            }
+
             // A made up number: the question itself is still good. And a known one may come without its number
             $id = isset($known[$wish['criterion_id']])
                 ? $wish['criterion_id']

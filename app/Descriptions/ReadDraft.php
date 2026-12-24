@@ -59,7 +59,7 @@ final class ReadDraft
             return $refusal;
         }
 
-        $description = $this->reader->read($text, $draft->user);
+        $description = $this->reader->read($text, $draft->user, current: $draft->current());
 
         if (SearchDraft::whereKey($draft->id)->doesntExist()) {
             return DraftOutcome::Gone;
