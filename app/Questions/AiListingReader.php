@@ -5,6 +5,7 @@ namespace App\Questions;
 use App\Ai\LanguageModel;
 use App\Ai\ModelFailed;
 use App\Ai\ModelUsage;
+use App\Ai\UntrustedText;
 
 final class AiListingReader implements ListingReader
 {
@@ -26,7 +27,7 @@ final class AiListingReader implements ListingReader
     {
         $lines = array_map(fn (int $id, string $question) => "{$id}. {$question}", array_keys($questions), $questions);
 
-        return "<listing>\n{$text}\n</listing>\n\nQuestions:\n".implode("\n", $lines);
+        return UntrustedText::wrap('listing', $text)."\n\nQuestions:\n".implode("\n", $lines);
     }
 
     /**
