@@ -54,6 +54,8 @@ it('works as before until the change is confirmed', function () {
         && str_contains($request->getRaw('text'), 'Ціна: до 17 000 грн'), 1);
 
     expect($reader->texts)->toBe(["Двушка в Одессе до 15к, можно с котом\nВиправлення: до 17"])
+        // the reader keeps what the correction does not touch
+        ->and($reader->currents[0])->priceMax->toBe(15000)->roomsMin->toBe(2)->wishes->toHaveCount(1)
         ->and($this->search->refresh()->price_max)->toBe(15000)
         ->and($this->search->status)->toBe(SearchStatus::Active)
         ->and($this->search->wishes)->toHaveCount(1);

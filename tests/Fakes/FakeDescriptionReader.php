@@ -20,6 +20,9 @@ final class FakeDescriptionReader implements DescriptionReader
     /** @var list<string> */
     public array $texts = [];
 
+    /** @var list<Description|null> what the texts correct */
+    public array $currents = [];
+
     /** @var list<Description|ModelFailed> */
     private array $results;
 
@@ -28,9 +31,10 @@ final class FakeDescriptionReader implements DescriptionReader
         $this->results = array_values($results);
     }
 
-    public function read(string $text, ?User $user = null, ?string $model = null): Description
+    public function read(string $text, ?User $user = null, ?string $model = null, ?Description $current = null): Description
     {
         $this->texts[] = $text;
+        $this->currents[] = $current;
         $result = array_shift($this->results) ?? new ModelFailed('Nothing more to say.');
         // As the real one does: the limits count by it
         ModelCall::factory()->create(['user_id' => $user?->id, 'failed' => $result instanceof ModelFailed]);

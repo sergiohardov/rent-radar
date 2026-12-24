@@ -7,6 +7,7 @@ use App\Descriptions\Description;
 use App\Descriptions\Housing;
 use App\Descriptions\MentionedPlace;
 use App\Matching\EuroTwoRoomChoice;
+use App\Models\City;
 use App\Models\Criterion;
 use App\Models\ModelCall;
 use App\Models\SearchCriterion;
@@ -17,13 +18,14 @@ use App\Questions\Answer;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use Tests\Fakes\FakeDescriptionReader;
 
 /**
  * Reads a description with OpenAI answering this. Not given means that the person did not say it.
  *
  * @param  array<string, mixed>  $answer
  */
-function understand(array $answer, string $text = 'Двокімнатна в Одесі до 15к'): Description
+function understand(array $answer, string $text = 'Двокімнатна в Одесі до 15к', ?Description $current = null): Description
 {
     Http::fake(['api.openai.com/*' => Http::response([
         'id' => 'resp_1', 'status' => 'completed', 'model' => 'gpt-6-luna',
@@ -34,21 +36,35 @@ function understand(array $answer, string $text = 'Двокімнатна в О�
                 'rooms_min' => null, 'rooms_max' => null, 'euro_two_room' => 'flag',
                 'floor_min' => null, 'floor_max' => null, 'not_last_floor' => false,
                 'area_min' => null, 'area_max' => null,
-                'places' => [], 'wishes' => [], 'unclear' => [],
+                'places' => [], 'wishes' => [], 'unclear' => [], 'changed' => [], 'removed_wishes' => [],
             ])],
         ]]],
         'usage' => ['input_tokens' => 1000, 'output_tokens' => 400],
     ])]);
 
-    return app(AiDescriptionReader::class)->read($text);
+    return app(AiDescriptionReader::class)->read($text, current: $current);
 }
 
 /**
  * @return array<string, mixed>
  */
-function wish(string $question, ?int $id = null, string $expected = 'yes', bool $required = true, string $wish = 'Бажання'): array
+function wish(string $question, ?int $id = null, string $expected = 'yes', bool $required = true, string $wish = 'Бажання', ?int $current = null): array
 {
-    return ['wish' => $wish, 'criterion_id' => $id, 'question' => $question, 'expected' => $expected, 'required' => $required];
+    return ['wish' => $wish, 'criterion_id' => $id, 'question' => $question, 'expected' => $expected, 'required' => $required, 'current' => $current];
+}
+
+/**
+ * The search the person corrects: two rooms up to 15 000, with a cat, better with a dishwasher.
+ */
+function beforeCorrection(): Description
+{
+    return FakeDescriptionReader::description(
+        priceMax: 15000, roomsMin: 2, roomsMax: 2, floorMax: 10, notLastFloor: true, areaMin: 40,
+        wishes: [
+            new DescribedWish('Можна з котом', 7, 'Чи можна жити з котом?', Answer::Yes, required: true),
+            new DescribedWish('Посудомийна машина', 8, 'Чи є посудомийна машина?', Answer::Yes, required: false),
+        ],
+    );
 }
 
 beforeEach(function () {
@@ -214,4 +230,75 @@ it('writes down a call without an answer', function () {
 
     expect(fn () => app(AiDescriptionReader::class)->read('Двушка до 15к'))->toThrow(ModelFailed::class)
         ->and(ModelCall::sole()->only('failed', 'cost'))->toBe(['failed' => true, 'cost' => 0]);
+});
+
+it('keeps what a correction does not touch, even when the model has lost it', function () {
+    $before = beforeCorrection();
+
+    // only the price is right, the rest of the answer is empty
+    $after = understand(['price_max' => 16000, 'changed' => ['price']], current: $before);
+
+    expect($after)->priceMax->toBe(16000)
+        ->and($after->search(City::factory()->make())->only('rooms_min', 'rooms_max', 'floor_max', 'not_last_floor', 'area_min'))
+        ->toBe(['rooms_min' => 2, 'rooms_max' => 2, 'floor_max' => 10, 'not_last_floor' => true, 'area_min' => 40])
+        ->and($after->wishes)->toEqual($before->wishes)
+        ->and($after->cities)->toBe(['Одеса']);
+});
+
+it('drops a condition when the person has asked for that', function () {
+    $after = understand(['changed' => ['price', 'floor_max', 'not_last_floor']], current: beforeCorrection());
+
+    expect($after)->priceMax->toBeNull()->floorMax->toBeNull()->notLastFloor->toBeFalse()->roomsMax->toBe(2);
+});
+
+it('keeps the highest floor when only the lowest one is named', function () {
+    $after = understand(['floor_min' => 2, 'changed' => ['floor_min']], current: beforeCorrection());
+
+    expect($after)->floorMin->toBe(2)->floorMax->toBe(10)->notLastFloor->toBeTrue();
+});
+
+it('changes only the wishes the person has named', function (array $answer, array $wishes) {
+    $after = understand($answer, current: beforeCorrection());
+
+    expect(array_map(fn (DescribedWish $wish) => $wish->wish.($wish->required ? '!' : ''), $after->wishes))->toBe($wishes);
+})->with([
+    'a new one, and the model has lost the rest' => [
+        ['changed' => ['wishes'], 'wishes' => [wish('Чи є ліфт?', wish: 'Є ліфт')]],
+        ['Можна з котом!', 'Посудомийна машина', 'Є ліфт!'],
+    ],
+    'an optional one becomes required' => [
+        // the question and the name in other words are the same wish by its number
+        ['changed' => ['wishes'], 'wishes' => [wish('Чи є в квартирі посудомийка?', wish: 'Посудомийка', current: 2)]],
+        ['Можна з котом!', 'Посудомийна машина!'],
+    ],
+    'removed' => [['changed' => ['wishes'], 'removed_wishes' => [1]], ['Посудомийна машина']],
+    'removed, but not called changed' => [['removed_wishes' => [1]], ['Посудомийна машина']],
+    'replaced' => [
+        ['changed' => ['wishes'], 'removed_wishes' => [1], 'wishes' => [wish('Чи можна жити з собакою?', wish: 'Можна з собакою')]],
+        ['Посудомийна машина', 'Можна з собакою!'],
+    ],
+    'replaced under the same number' => [
+        ['changed' => ['wishes'], 'removed_wishes' => [1], 'wishes' => [wish('Чи можна жити з собакою?', wish: 'Можна з собакою', current: 1)]],
+        ['Посудомийна машина', 'Можна з собакою!'],
+    ],
+    'a made up number' => [['changed' => ['wishes'], 'removed_wishes' => [0, 9]], ['Можна з котом!', 'Посудомийна машина']],
+]);
+
+it('takes the city when the bot has asked for it', function () {
+    $before = FakeDescriptionReader::description(cities: [], priceMax: 15000);
+
+    expect(understand(['cities' => ['Одеса']], text: "Двушка до 15к\nМісто: Одеса", current: $before))
+        ->cities->toBe(['Одеса'])
+        ->priceMax->toBe(15000);
+});
+
+it('shows the model the search as it is now, as data', function () {
+    understand([], text: "Двушка\nВиправлення: до 17", current: beforeCorrection());
+
+    Http::assertSent(function (Request $request) {
+        $sent = Str::after(json_encode($request['input'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'Known questions:');
+
+        return str_contains($sent, '<current>\\ncity: Одеса\\nprice: up to 15000 UAH\\nrooms: 2 to 2, euro two-room: flag\\nfloor: any to 10, not the last\\narea: 40 to any\\n')
+            && str_contains($sent, '1. Можна з котом - Чи можна жити з котом? required\\n2. Посудомийна машина - Чи є посудомийна машина? optional\\n</current>');
+    });
 });
