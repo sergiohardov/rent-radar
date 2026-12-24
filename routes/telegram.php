@@ -6,6 +6,7 @@
 
 use App\Telegram\BotBlockHandler;
 use App\Telegram\DraftHandler;
+use App\Telegram\EditDraftHandler;
 use App\Telegram\MorePhotosHandler;
 use App\Telegram\MySearchHandler;
 use App\Telegram\OnlyPeopleInside;
@@ -42,6 +43,11 @@ $bot->group(function (Nutgram $bot) {
     $bot->onCallbackQueryData('draft:confirm:{id}:{version}', [DraftHandler::class, 'confirm']);
     $bot->onCallbackQueryData('draft:rewrite:{id}', [DraftHandler::class, 'rewrite']);
     $bot->onCallbackQueryData('draft:cancel:{id}', [DraftHandler::class, 'cancel']);
+
+    // Changing the conditions by buttons, without the model
+    $bot->onCallbackQueryData('draft:edit:{id}', EditDraftHandler::class);
+    $bot->onCallbackQueryData('draft:rooms:{id}:{rooms}', [EditDraftHandler::class, 'rooms']);
+    $bot->onCallbackQueryData('draft:price:{id}:{price}', [EditDraftHandler::class, 'price']);
 
     // Any other message: the description the bot has asked for, or something it does not understand
     $bot->fallbackOn(UpdateType::MESSAGE, OtherMessageHandler::class);

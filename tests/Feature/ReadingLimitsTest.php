@@ -35,8 +35,9 @@ it('reads twenty messages a day', function () {
     say(FLAT);
     say('до 17')
         ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), 'Це денна межа')
-            // what was understood can still be confirmed
-            && array_keys(buttonsIn($request)) === ['Підтвердити', 'Скасувати'], 1);
+            && str_contains($request->getRaw('text'), 'кнопкою «Змінити вручну»')
+            // what was understood can still be confirmed or changed without the model
+            && array_keys(buttonsIn($request)) === ['Підтвердити', 'Скасувати', 'Змінити вручну'], 1);
 
     expect($reader->texts)->toBe([FLAT])
         ->and(SearchDraft::sole()->text)->toBe(FLAT);

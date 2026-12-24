@@ -30,7 +30,7 @@ final class SearchSummary
         [$required, $optional] = $search->wishes->partition(fn (SearchCriterion $wish) => $wish->required);
 
         return collect([
-            $this->conditions($search),
+            implode("\n", $this->conditions($search)),
             $this->wishes(__('search.required'), $required),
             $this->wishes(__('search.optional'), $optional),
         ])
@@ -46,21 +46,26 @@ final class SearchSummary
         return html_entity_decode(strip_tags($this->details($search)));
     }
 
-    private function conditions(Search $search): string
+    /**
+     * A line for every condition.
+     *
+     * @return array<string, string>
+     */
+    public function conditions(Search $search): array
     {
         $price = $search->price_max !== null
             ? number_format($search->price_max, thousands_separator: ' ').' '.$search->price_currency->sign()
             : null;
 
-        return implode("\n", [
-            __('search.city', ['city' => e($search->city->name)]),
-            $this->limits('rooms', $search->rooms_min, $search->rooms_max)
+        return [
+            'city' => __('search.city', ['city' => e($search->city->name)]),
+            'rooms' => $this->limits('rooms', $search->rooms_min, $search->rooms_max)
                 .($search->euro_two_room === EuroTwoRoomChoice::Reject ? __('search.no_euro_two_room') : ''),
-            $this->limits('price', null, $price),
-            $this->limits('floor', $search->floor_min, $search->floor_max)
+            'price' => $this->limits('price', null, $price),
+            'floor' => $this->limits('floor', $search->floor_min, $search->floor_max)
                 .($search->not_last_floor ? __('search.not_last_floor') : ''),
-            $this->limits('area', $search->area_min, $search->area_max),
-        ]);
+            'area' => $this->limits('area', $search->area_min, $search->area_max),
+        ];
     }
 
     /**

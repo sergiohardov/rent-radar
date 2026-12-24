@@ -1,0 +1,95 @@
+<?php
+
+namespace App\Telegram;
+
+use App\Descriptions\Description;
+use App\Models\SearchDraft;
+use Closure;
+use Illuminate\Support\Facades\DB;
+use SergiX44\Nutgram\Nutgram;
+
+/**
+ * Changes the conditions of a draft by buttons. The model is not asked, so this works when it
+ * is down or the person has no tries left. All of it is one message that changes with every
+ * press. "Save" under it is the same "confirm" as after a correction in words.
+ */
+class EditDraftHandler
+{
+    public function __construct(
+        private readonly DraftHandler $drafts,
+        private readonly EditPanel $panel,
+        private readonly SearchSummary $summary,
+    ) {}
+
+    /**
+     * The button "change by hand".
+     */
+    public function __invoke(Nutgram $bot, string $id): void
+    {
+        $this->show($bot, $this->drafts->pressed($bot, $id));
+    }
+
+    public function rooms(Nutgram $bot, string $id, string $rooms): void
+    {
+        $this->change($bot, $id, fn (Description $current) => $this->panel->withRooms($current, $rooms));
+    }
+
+    public function price(Nutgram $bot, string $id, string $price): void
+    {
+        $this->change($bot, $id, fn (Description $current) => $this->panel->withPrice($current, $price));
+    }
+
+    /**
+     * @param  Closure(Description): Description  $change  gives the same conditions when there is nothing to change
+     */
+    private function change(Nutgram $bot, string $id, Closure $change): void
+    {
+        $draft = $this->drafts->pressed($bot, $id);
+
+        DB::transaction(function () use ($draft, $change) {
+            // Quick presses of "+500" come at the same time: each waits here for the one before
+            $draft = SearchDraft::lockForUpdate()->find($draft->id);
+            if ($draft === null || ! $draft->canBeEdited()) {
+                return;
+            }
+
+            $was = $draft->current();
+            assert($was !== null);
+            $now = $change($was);
+
+            if ($now->conditions() !== $was->conditions()) {
+                $draft->edit($now, $this->words($draft, $was), $this->words($draft, $now));
+            }
+        });
+
+        $draft = $draft->fresh();
+        // Canceled or saved by a press at the same time, that one has already changed the message
+        if ($draft !== null) {
+            $this->show($bot, $draft);
+        }
+    }
+
+    private function show(Nutgram $bot, SearchDraft $draft): void
+    {
+        // Under an old message: say, the bot has asked for the city since then
+        if (! $draft->canBeEdited()) {
+            $this->drafts->show($bot, $draft);
+
+            return;
+        }
+
+        // Cards wait while the person is busy with the search, see User::isBusyWithSearch()
+        $draft->touch();
+        PressedMessage::edit($bot, $this->panel->text($draft), $this->panel->buttons($draft));
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function words(SearchDraft $draft, Description $description): array
+    {
+        assert($draft->city !== null);
+
+        return $this->summary->conditions($description->search($draft->city));
+    }
+}

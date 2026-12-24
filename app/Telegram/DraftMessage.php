@@ -36,10 +36,11 @@ final class DraftMessage
         $rewrite = $this->button('rewrite', $draft);
 
         $rows = match ($draft->step()) {
-            DraftStep::Describe, DraftStep::Change => [[$cancel]],
+            DraftStep::Describe => [[$cancel]],
+            DraftStep::Change => [[$this->button('edit', $draft)], [$cancel]],
             DraftStep::Retry => [[$this->button('retry', $draft)], [$rewrite, $cancel]],
             DraftStep::City => [...$this->cityRows($draft), [$rewrite, $cancel]],
-            DraftStep::Confirm => [[$this->button('confirm', $draft, $draft->version()), $cancel]],
+            DraftStep::Confirm => [[$this->button('confirm', $draft, $draft->version()), $cancel], [$this->button('edit', $draft)]],
         };
 
         return array_reduce($rows, fn (InlineKeyboardMarkup $markup, array $row) => $markup->addRow(...$row), new InlineKeyboardMarkup);
@@ -121,7 +122,7 @@ final class DraftMessage
      * @param  string  $action  a key in lang/uk/draft.php and a route in routes/telegram.php
      * @param  string  ...$parameters  what the route takes after the id
      */
-    private function button(string $action, SearchDraft $draft, string ...$parameters): InlineKeyboardButton
+    public function button(string $action, SearchDraft $draft, string ...$parameters): InlineKeyboardButton
     {
         return new InlineKeyboardButton(
             __("draft.buttons.{$action}"),

@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * one looks for a flat with furniture, another without.
  *
  * @property int $criterion_id
+ * @property-read Criterion $criterion a wish always has a question: criterion_id is required
  * @property string $wish
  * @property Answer $expected yes or no
  * @property bool $required the opposite answer rejects the listing

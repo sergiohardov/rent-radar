@@ -32,6 +32,9 @@ class SearchDraft extends Model
     /** Shorter says nothing about a flat */
     public const MIN_LENGTH = 10;
 
+    /** Starts the line of a correction */
+    private const CORRECTION = 'Виправлення: ';
+
     /** Of one message */
     public const MAX_LENGTH = 1000;
 
@@ -78,8 +81,47 @@ class SearchDraft extends Model
         return match ($this->step()) {
             DraftStep::Describe, DraftStep::Retry => $message,
             DraftStep::City => "{$this->text}\nМісто: {$message}",
-            DraftStep::Change, DraftStep::Confirm => "{$this->text}\nВиправлення: {$message}",
+            DraftStep::Change, DraftStep::Confirm => "{$this->text}\n".self::CORRECTION.$message,
         };
+    }
+
+    /**
+     * Whether there are conditions to change by buttons, without the model.
+     */
+    public function canBeEdited(): bool
+    {
+        return in_array($this->step(), [DraftStep::Change, DraftStep::Confirm], true);
+    }
+
+    /**
+     * The conditions as they are now: what the person has changed, otherwise those of their search.
+     */
+    public function current(): ?Description
+    {
+        return $this->description ?? ($this->search === null ? null : Description::of($this->search));
+    }
+
+    /**
+     * A change made by buttons, not in words. It goes to the text too: the model reads all of it
+     * at the next correction and would bring the old value back.
+     *
+     * @param  array<string, string>  $was  the conditions in words before the change
+     * @param  array<string, string>  $now  and after it, by the same keys
+     */
+    public function edit(Description $description, array $was, array $now): void
+    {
+        $lines = explode("\n", (string) $this->text);
+
+        foreach (array_diff_assoc($now, $was) as $condition => $line) {
+            // Pressed many times: one line for a condition, not ten
+            $old = array_search(self::CORRECTION.$was[$condition], $lines, true);
+            if ($old !== false) {
+                unset($lines[$old]);
+            }
+            $lines[] = self::CORRECTION.$line;
+        }
+
+        $this->update(['text' => implode("\n", $lines), 'description' => $description]);
     }
 
     /**

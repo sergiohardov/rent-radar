@@ -76,7 +76,7 @@ it('shows how it has understood the description', function () {
             Якщо все правильно, натисніть «Підтвердити».
             Якщо щось не так, просто напишіть, що змінити, наприклад: «до 17 тисяч» або «посудомийна машина обов'язково».
             TEXT], 1)
-        ->assertRaw(fn ($request) => array_keys(buttonsIn($request)) === ['Підтвердити', 'Скасувати'], 1);
+        ->assertRaw(fn ($request) => array_keys(buttonsIn($request)) === ['Підтвердити', 'Скасувати', 'Змінити вручну'], 1);
 
     expect($reader->texts)->toBe([DESCRIPTION])
         ->and(SearchDraft::sole())->text->toBe(DESCRIPTION)->city_id->toBe($this->odesa->id)
