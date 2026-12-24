@@ -127,7 +127,7 @@ it('asks for the change again when the first one is of no use', function (Descri
         ->text->toBe('Двушка в Одессе до 15к, можно с котом')
         ->city_id->toBe($this->odesa->id);
 })->with([
-    'not a search' => [fn () => FakeDescriptionReader::description(isSearch: false), '<b>Зараз пошук такий</b>'],
+    'not a search' => [fn () => FakeDescriptionReader::description(isSearch: false), 'Не бачу в цьому повідомленні нічого про пошук'],
     'the model failed' => [new ModelFailed('Overloaded.'), 'Не вдалося прочитати це повідомлення'],
 ]);
 

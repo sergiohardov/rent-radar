@@ -93,7 +93,8 @@ it('does not lose what was understood when a correction is of no use', function 
 })->with([
     'the model failed' => [new ModelFailed('Overloaded.'), fn () => __('draft.failed_change')],
     'a house' => [fn () => FakeDescriptionReader::description(housing: Housing::House), fn () => __('draft.other_housing')],
-    'not a search' => [fn () => FakeDescriptionReader::description(isSearch: false), fn () => '<b>Зрозумів так</b>'],
+    'not a search' => [fn () => FakeDescriptionReader::description(isSearch: false), fn () => __('draft.not_change')."\n\n<b>Зрозумів так</b>"],
+    'chatter after a description' => [fn () => FakeDescriptionReader::description(lastLineCounts: false), fn () => __('draft.not_change')."\n\n<b>Зрозумів так</b>"],
 ]);
 
 it('creates the search when the person confirms', function () {
@@ -179,7 +180,7 @@ it('creates one search by two quick presses', function () {
 it('does not bring back a draft that was confirmed while the model was reading', function () {
     app()->instance(DescriptionReader::class, new class implements DescriptionReader
     {
-        public function read(string $text, ?string $model = null): Description
+        public function read(string $text, ?User $user = null, ?string $model = null): Description
         {
             app(ConfirmDraft::class)->confirm(SearchDraft::sole());
 

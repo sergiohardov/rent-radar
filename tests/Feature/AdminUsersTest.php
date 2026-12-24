@@ -2,6 +2,7 @@
 
 use App\Filament\Resources\Users\ListUsers;
 use App\Models\Admin;
+use App\Models\ModelCall;
 use App\Models\User;
 use Filament\Actions\Testing\TestAction;
 use Livewire\Livewire;
@@ -72,4 +73,16 @@ it('shows time in Kyiv', function () {
 
     Livewire::test(ListUsers::class)
         ->assertTableColumnFormattedStateSet('created_at', '22.12.2026 00:30', $user);
+});
+
+it('shows how much the model has read for each person', function () {
+    $olena = User::factory()->create();
+    $ihor = User::factory()->create();
+    ModelCall::factory(2)->create(['user_id' => $olena->id, 'cost' => 300]);
+    ModelCall::factory()->create(['user_id' => $olena->id, 'cost' => 9_000, 'created_at' => now()->subDays(31)]);
+
+    Livewire::test(ListUsers::class)
+        ->assertTableColumnStateSet('readings', 2, $olena)
+        ->assertTableColumnHasDescription('readings', '$0.0006', $olena)
+        ->assertTableColumnStateSet('readings', 0, $ihor);
 });

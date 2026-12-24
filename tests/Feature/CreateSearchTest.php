@@ -231,7 +231,7 @@ it('asks for the city again when the answer is about something else', function (
     ($this->draft)(['text' => 'Двушка до 15 тысяч', 'description' => FakeDescriptionReader::description(cities: [], priceMax: 15000)]);
     modelUnderstands(FakeDescriptionReader::description(...$understood));
 
-    say('а що ти вмієш?')->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'У якому місті шукати?'), 1);
+    say('а що ти вмієш?')->assertRaw(fn ($request) => str_contains($request->getRaw('text'), 'У якому місті шукати?'), 1);
 
     expect(SearchDraft::sole())
         ->text->toBe('Двушка до 15 тысяч')

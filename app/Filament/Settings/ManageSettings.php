@@ -102,14 +102,8 @@ class ManageSettings extends Page
 
     private function spendingCard(): Section
     {
-        $limit = app(DailyLimit::class);
-
         return Section::make(__('admin.settings.spending.title'))
             ->icon(Heroicon::OutlinedBanknotes)
-            ->afterHeader($this->status(
-                fn (): string => $limit->usd() > 0 ? 'spending.reached' : 'spending.off',
-                fn (): string => $limit->usd() > 0 ? 'danger' : 'gray',
-            )->visible(fn (): bool => $limit->isReached()))
             ->columns(['default' => 1, 'sm' => 2])
             ->schema([
                 TextEntry::make('today')
@@ -118,11 +112,24 @@ class ManageSettings extends Page
                 TextEntry::make('month')
                     ->label(__('admin.settings.spending.month'))
                     ->state(fn (): string => $this->spent(ModelSpending::lastDays(30))),
-                $this->editable('daily_limit', $this->editLimit())
-                    ->label(__('admin.settings.spending.limit'))
-                    ->state(fn (): string => '$'.number_format($limit->usd(), 2))
-                    ->columnSpanFull(),
+                $this->limit('daily_limit', DailyLimit::Listings),
+                $this->limit('description_limit', DailyLimit::Descriptions),
             ]);
+    }
+
+    private function limit(string $name, DailyLimit $limit): TextEntry
+    {
+        return $this->editable($name, $this->editLimit($name, $limit))
+            ->label(__("admin.settings.spending.{$limit->value}.limit"))
+            ->afterLabel($this->status(
+                fn (): string => $limit->usd() > 0 ? 'spending.reached' : 'spending.off',
+                fn (): string => $limit->usd() > 0 ? 'danger' : 'gray',
+            )->visible(fn (): bool => $limit->isReached()))
+            ->state(fn (): string => __('admin.settings.spending.limit_state', [
+                'limit' => '$'.number_format($limit->usd(), 2),
+                'spent' => '$'.number_format(ModelSpending::todayWithin($limit)->usd, 4),
+            ]))
+            ->columnSpanFull();
     }
 
     private function lettersCard(): Section
@@ -139,18 +146,18 @@ class ManageSettings extends Page
             ]);
     }
 
-    private function editLimit(): Action
+    private function editLimit(string $name, DailyLimit $limit): Action
     {
-        return Action::make('editLimit')
+        return Action::make("edit_{$name}")
             ->label(__('admin.settings.edit'))
-            ->modalHeading(__('admin.settings.spending.limit'))
+            ->modalHeading(__("admin.settings.spending.{$limit->value}.limit"))
             ->modalWidth(Width::Large)
             ->modalSubmitActionLabel(__('admin.settings.save'))
-            ->fillForm(fn (DailyLimit $limit): array => ['daily_limit' => number_format($limit->usd(), 2, '.', '')])
+            ->fillForm(fn (): array => [$name => number_format($limit->usd(), 2, '.', '')])
             ->schema([
-                TextInput::make('daily_limit')
+                TextInput::make($name)
                     ->label(__('admin.settings.spending.limit_input'))
-                    ->helperText(__('admin.settings.spending.limit_hint'))
+                    ->helperText(__("admin.settings.spending.{$limit->value}.hint"))
                     ->prefix('$')
                     ->numeric()
                     ->step(0.01)
@@ -158,7 +165,7 @@ class ManageSettings extends Page
                     ->minValue(0)
                     ->maxValue(100),
             ])
-            ->action(fn (array $data) => Settings::current()->fill(['daily_limit_cents' => (int) round($data['daily_limit'] * 100)])->save())
+            ->action(fn (array $data) => $limit->change((float) $data[$name]))
             ->successNotificationTitle(__('admin.settings.saved'));
     }
 
@@ -189,9 +196,10 @@ class ManageSettings extends Page
     {
         return TextEntry::make($name)
             ->suffixAction($edit->button()->outlined()->size(Size::Small)->color('gray'))
-            // Otherwise the button goes to the far edge of the card, away from the value
+            // Otherwise the button goes to the far edge, away from the value: of the card,
+            // or of the label when that is the longer one
             ->extraEntryWrapperAttributes(['style' => 'width: fit-content'])
-            ->extraAttributes(['style' => 'align-items: center']);
+            ->extraAttributes(['style' => 'align-items: center; width: fit-content']);
     }
 
     /**

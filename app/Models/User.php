@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
@@ -38,6 +39,16 @@ class User extends Model
     public function searchDraft(): HasOne
     {
         return $this->hasOne(SearchDraft::class);
+    }
+
+    /**
+     * What the model has read for this person.
+     *
+     * @return HasMany<ModelCall, $this>
+     */
+    public function modelCalls(): HasMany
+    {
+        return $this->hasMany(ModelCall::class);
     }
 
     /**

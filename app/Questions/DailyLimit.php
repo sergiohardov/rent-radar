@@ -12,20 +12,30 @@ use Illuminate\Support\Facades\Mail;
  * Stops the calls to the model when the day has cost too much. Ordinary work is far
  * from the limit: it is here for a mistake in the code that asks over and over.
  */
-final class DailyLimit
+enum DailyLimit: string
 {
+    /** Questions about new listings */
+    case Listings = 'listings';
+    /** Descriptions of searches that people write to the bot */
+    case Descriptions = 'descriptions';
+
     public function isReached(): bool
     {
-        return ModelSpending::today()->usd >= $this->usd();
+        return ModelSpending::todayWithin($this)->usd >= $this->usd();
     }
 
     public function usd(): float
     {
-        return Settings::current()->daily_limit_cents / 100;
+        return Settings::current()->{$this->column()} / 100;
+    }
+
+    public function change(float $usd): void
+    {
+        Settings::current()->fill([$this->column() => (int) round($usd * 100)])->save();
     }
 
     /**
-     * One letter a day, however many listings come after the limit.
+     * One letter a day, however many calls come after the limit.
      */
     public function sendLetter(): void
     {
@@ -37,10 +47,18 @@ final class DailyLimit
         }
 
         $midnight = Carbon::tomorrow(ModelSpending::TIMEZONE);
-        if (! Cache::add('daily-limit-mail', true, $midnight)) {
+        if (! Cache::add("daily-limit-mail:{$this->value}", true, $midnight)) {
             return;
         }
 
-        Mail::to($email)->queue(new DailyLimitMail($this->usd()));
+        Mail::to($email)->queue(new DailyLimitMail($this, $this->usd()));
+    }
+
+    private function column(): string
+    {
+        return match ($this) {
+            self::Listings => 'daily_limit_cents',
+            self::Descriptions => 'description_limit_cents',
+        };
     }
 }

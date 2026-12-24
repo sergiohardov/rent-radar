@@ -11,11 +11,12 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * One call to a language model. It is written once and never changed.
  *
+ * @property int|null $user_id whose message it was, null when the call is about a listing
  * @property int|null $listing_id
  * @property int $cost in millionths of a dollar
  * @property bool $failed there was no usable answer, though it may still be paid
  */
-#[Fillable(['listing_id', 'model', 'input_tokens', 'output_tokens', 'cost', 'duration_ms', 'failed'])]
+#[Fillable(['user_id', 'listing_id', 'model', 'input_tokens', 'output_tokens', 'cost', 'duration_ms', 'failed'])]
 class ModelCall extends Model
 {
     /** @use HasFactory<ModelCallFactory> */
@@ -26,9 +27,10 @@ class ModelCall extends Model
     /**
      * @param  int  $startedAt  hrtime(true) before the call
      */
-    public static function record(ModelUsage $usage, int $startedAt, bool $failed, ?Listing $listing = null): void
+    public static function record(ModelUsage $usage, int $startedAt, bool $failed, ?Listing $listing = null, ?User $user = null): void
     {
         self::create([
+            'user_id' => $user?->id,
             // models:compare asks about listings that are not in the database
             'listing_id' => $listing?->id,
             'model' => $usage->model,

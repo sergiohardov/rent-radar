@@ -10,6 +10,7 @@ use App\Matching\EuroTwoRoomChoice;
 use App\Models\Criterion;
 use App\Models\ModelCall;
 use App\Models\SearchCriterion;
+use App\Models\User;
 use App\Money\Currency;
 use App\Questions\Answer;
 use Illuminate\Support\Str;
@@ -38,7 +39,7 @@ final class AiDescriptionReader implements DescriptionReader
         private readonly LanguageModel $model,
     ) {}
 
-    public function read(string $text, ?string $model = null): Description
+    public function read(string $text, ?User $user = null, ?string $model = null): Description
     {
         $known = $this->knownQuestions();
         $startedAt = hrtime(true);
@@ -47,12 +48,12 @@ final class AiDescriptionReader implements DescriptionReader
             $reply = $this->model->ask(new DescriptionAgent, $this->prompt($text, $known), $model);
             $description = $this->description($reply, $known);
         } catch (ModelFailed $e) {
-            ModelCall::record($e->paid ?? new ModelUsage($model ?? config('ai.model'), 0, 0), $startedAt, failed: true);
+            ModelCall::record($e->paid ?? new ModelUsage($model ?? config('ai.model'), 0, 0), $startedAt, failed: true, user: $user);
 
             throw $e;
         }
 
-        ModelCall::record($reply->usage, $startedAt, failed: false);
+        ModelCall::record($reply->usage, $startedAt, failed: false, user: $user);
 
         return $description;
     }
@@ -106,6 +107,7 @@ final class AiDescriptionReader implements DescriptionReader
             wishes: $this->wishes($reply, $known),
             unclear: array_values($data['unclear']),
             usage: $reply->usage,
+            lastLineCounts: $data['last_line_counts'],
         );
     }
 

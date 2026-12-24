@@ -32,7 +32,7 @@ class ReadDescription extends Command
         $startedAt = microtime(true);
 
         try {
-            $description = $reader->read($this->argument('text'), $model);
+            $description = $reader->read($this->argument('text'), model: $model);
         } catch (ModelFailed $e) {
             $this->error($e->getMessage());
 

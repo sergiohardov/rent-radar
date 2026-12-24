@@ -34,9 +34,23 @@ final readonly class ModelSpending
         return self::since(Carbon::today(self::TIMEZONE)->subDays($days - 1));
     }
 
-    private static function since(Carbon $from): self
+    /**
+     * Since midnight in Kyiv, only what counts towards this limit.
+     */
+    public static function todayWithin(DailyLimit $limit): self
+    {
+        return self::since(Carbon::today(self::TIMEZONE), $limit);
+    }
+
+    private static function since(Carbon $from, ?DailyLimit $limit = null): self
     {
         $calls = ModelCall::where('created_at', '>=', $from->utc());
+        // Behind every description there is a person
+        match ($limit) {
+            DailyLimit::Listings => $calls->whereNull('user_id'),
+            DailyLimit::Descriptions => $calls->whereNotNull('user_id'),
+            null => null,
+        };
 
         return new self(
             usd: (int) (clone $calls)->sum('cost') / 1_000_000,

@@ -6,6 +6,7 @@ use App\Descriptions\ConfirmDraft;
 use App\Descriptions\DraftOutcome;
 use App\Descriptions\DraftStep;
 use App\Descriptions\ReadDraft;
+use App\Descriptions\ReadingLimits;
 use App\Models\City;
 use App\Models\SearchDraft;
 use SergiX44\Nutgram\Nutgram;
@@ -160,13 +161,26 @@ class DraftHandler
 
         match ($outcome) {
             DraftOutcome::Understood => $this->send($bot, $draft, $this->message->text($draft)),
-            DraftOutcome::NotSearch => $this->send($bot, $draft, $draft->step()->isFirst() ? __('draft.not_search') : $this->message->text($draft)),
+            DraftOutcome::NotSearch => $this->send($bot, $draft, $draft->step()->isFirst()
+                ? __('draft.not_search')
+                : __('draft.not_change')."\n\n".$this->message->text($draft)),
             DraftOutcome::OtherHousing => $this->send($bot, $draft, __('draft.other_housing')),
             DraftOutcome::Failed => $this->send($bot, $draft, __($draft->step()->isFirst() ? 'draft.failed' : 'draft.failed_change')),
+            DraftOutcome::NoTriesLeft => $this->send($bot, $draft, $this->limitText('draft.limit.person', $draft)),
+            DraftOutcome::ClosedToday => $this->send($bot, $draft, $this->limitText('draft.limit.everyone', $draft)),
+            DraftOutcome::OffTopic => $this->send($bot, $draft, __('draft.limit.off_topic')),
             // These are not about the draft as it is now, so without its buttons
             DraftOutcome::Busy => $bot->sendMessage(__('draft.busy')),
             DraftOutcome::Gone => $bot->sendMessage(__('draft.late')),
         };
+    }
+
+    private function limitText(string $key, SearchDraft $draft): string
+    {
+        return implode("\n\n", array_filter([
+            __($key, ['count' => ReadingLimits::PER_DAY]),
+            $draft->step()->isFirst() ? __('draft.limit.saved') : null,
+        ]));
     }
 
     private function send(Nutgram $bot, SearchDraft $draft, string $text): void
