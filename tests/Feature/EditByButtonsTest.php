@@ -4,16 +4,19 @@ use App\Models\Search;
 use App\Models\SearchCriterion;
 use App\Models\SearchDraft;
 use App\Models\User;
+use App\Money\Currency;
 use App\Questions\Answer;
 use Tests\Fakes\FakeDescriptionReader;
 
-// The button "change by hand": the conditions change without the model
+// The button "change by hand": the conditions change by buttons, without the model
+
+const WORDS = 'Двушка в Одессе возле парка, до 15к, без комиссии';
 
 beforeEach(function () {
     $this->user = User::factory()->create(['telegram_id' => 1]);
     $this->odesa = cityWithFeed('Одеса');
     $this->search = Search::factory()->for($this->user)->for($this->odesa)->create([
-        'text' => 'Двушка в Одессе возле парка, до 15к, без комиссии', 'price_max' => 15000, 'rooms_min' => 2, 'rooms_max' => 2,
+        'text' => WORDS, 'price_max' => 15000, 'rooms_min' => 2, 'rooms_max' => 2,
     ]);
     SearchCriterion::factory()->create([
         'search_id' => $this->search->id, 'wish' => 'Без комісії', 'expected' => Answer::No, 'required' => false,
@@ -28,7 +31,7 @@ beforeEach(function () {
     };
 });
 
-it('shows the conditions and what can be changed', function () {
+it('shows the conditions and the buttons in one message', function () {
     $draft = ($this->startChange)();
 
     press("draft:edit:{$draft->id}")
@@ -36,51 +39,85 @@ it('shows the conditions and what can be changed', function () {
         ->assertRaw(fn ($request) => $request->getRaw('message_id') == 77
             && str_starts_with($request->getRaw('text'), "<b>Змінюємо пошук</b>\n\nМісто: Одеса\nКімнати: 2\nЦіна: до 15 000 грн")
             && str_contains($request->getRaw('text'), "<b>Бажано:</b>\n• Без комісії")
-            // nothing is changed yet, so there is nothing to confirm
-            && array_keys(buttonsIn($request)) === ['Кімнати', 'Скасувати'], 1);
-});
-
-it('asks how many rooms', function () {
-    $draft = ($this->startChange)();
-
-    press("draft:edit-rooms:{$draft->id}")
-        ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), "<b>Кімнати: 2</b>\n\nСкільки кімнат шукати?")
+            // nothing is changed yet, so there is nothing to save
             && buttonsIn($request) === [
                 '1' => "draft:rooms:{$draft->id}:1",
-                '2' => "draft:rooms:{$draft->id}:2",
+                '✓ 2' => "draft:rooms:{$draft->id}:2",
                 '3' => "draft:rooms:{$draft->id}:3",
                 '4+' => "draft:rooms:{$draft->id}:4+",
-                'Будь-яка кількість' => "draft:rooms:{$draft->id}:any",
-                'Назад' => "draft:edit:{$draft->id}",
+                'усі' => "draft:rooms:{$draft->id}:any",
+                '−1 000' => "draft:price:{$draft->id}:-1000",
+                '−500' => "draft:price:{$draft->id}:-500",
+                '+500' => "draft:price:{$draft->id}:+500",
+                '+1 000' => "draft:price:{$draft->id}:+1000",
+                'Ціна без межі' => "draft:price:{$draft->id}:any",
+                'Скасувати' => "draft:cancel:{$draft->id}",
             ], 1);
 });
 
-it('changes the rooms, and the search only after the person confirms', function (string $button, ?int $min, ?int $max, string $line) {
+it('changes a condition, and the search only after the person saves it', function (string $button, array $conditions, string $line) {
     $wish = $this->search->wishes->sole()->only('criterion_id', 'wish', 'expected', 'required');
     $draft = ($this->startChange)();
 
-    press("draft:rooms:{$draft->id}:{$button}")
+    press(sprintf($button, $draft->id))
         ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), $line)
-            && str_contains($request->getRaw('text'), 'натисніть «Підтвердити»')
-            && array_keys(buttonsIn($request)) === ['Кімнати', 'Підтвердити', 'Скасувати'], 1);
-    expect($this->search->refresh()->rooms_min)->toBe(2);
+            && str_contains($request->getRaw('text'), 'натисніть «Зберегти»')
+            && (buttonsIn($request)['Зберегти'] ?? null) === "draft:confirm:{$draft->id}:{$draft->fresh()->version()}", 1);
+    expect($this->search->refresh()->only('rooms_min', 'rooms_max', 'price_max'))
+        ->toBe(['rooms_min' => 2, 'rooms_max' => 2, 'price_max' => 15000]);
 
-    press("draft:confirm:{$draft->id}:{$draft->refresh()->version()}");
+    press("draft:confirm:{$draft->id}:{$draft->fresh()->version()}")
+        ->assertReply('sendMessage', ['text' => 'Готово, пошук змінено.'], 2);
 
     $search = Search::sole();
-    expect($search->only('id', 'city_id', 'price_max', 'rooms_min', 'rooms_max'))->toBe([
-        'id' => $this->search->id, 'city_id' => $this->odesa->id, 'price_max' => 15000, 'rooms_min' => $min, 'rooms_max' => $max,
-    ])
+    expect($search->only('id', 'city_id'))->toBe(['id' => $this->search->id, 'city_id' => $this->odesa->id])
+        ->and($search->only('rooms_min', 'rooms_max', 'price_max'))->toBe($conditions)
         ->and($search->wishes->sole()->only('criterion_id', 'wish', 'expected', 'required'))->toEqual($wish)
         // the words of the person stay: the place is only there
-        ->and($search->text)->toBe("Двушка в Одессе возле парка, до 15к, без комиссии\nВиправлення: {$line}")
+        ->and($search->text)->toBe(WORDS."\nВиправлення: {$line}")
         ->and($this->reader->texts)->toBe([]);
 })->with([
-    ['1', 1, 1, 'Кімнати: 1'],
-    ['3', 3, 3, 'Кімнати: 3'],
-    ['4+', 4, null, 'Кімнати: від 4'],
-    ['any', null, null, 'Кімнати: будь-яка кількість'],
+    ['draft:rooms:%d:3', ['rooms_min' => 3, 'rooms_max' => 3, 'price_max' => 15000], 'Кімнати: 3'],
+    ['draft:rooms:%d:4+', ['rooms_min' => 4, 'rooms_max' => null, 'price_max' => 15000], 'Кімнати: від 4'],
+    ['draft:rooms:%d:any', ['rooms_min' => null, 'rooms_max' => null, 'price_max' => 15000], 'Кімнати: будь-яка кількість'],
+    ['draft:price:%d:+500', ['rooms_min' => 2, 'rooms_max' => 2, 'price_max' => 15500], 'Ціна: до 15 500 грн'],
+    ['draft:price:%d:-1000', ['rooms_min' => 2, 'rooms_max' => 2, 'price_max' => 14000], 'Ціна: до 14 000 грн'],
+    ['draft:price:%d:any', ['rooms_min' => 2, 'rooms_max' => 2, 'price_max' => null], 'Ціна: будь-яка'],
 ]);
+
+it('counts every press and keeps one line for a condition', function () {
+    $draft = ($this->startChange)();
+
+    foreach (['price:%d:+1000', 'rooms:%d:1', 'price:%d:+1000', 'price:%d:-500', 'rooms:%d:3'] as $button) {
+        press('draft:'.sprintf($button, $draft->id));
+    }
+
+    expect($draft->refresh()->description)->priceMax->toBe(16500)->roomsMax->toBe(3)
+        ->and($draft->text)->toBe(WORDS."\nВиправлення: Ціна: до 16 500 грн\nВиправлення: Кімнати: 3");
+});
+
+it('offers prices to start from when there was no limit', function (Currency $currency, array $buttons, int $price) {
+    $this->search->update(['price_max' => null, 'price_currency' => $currency]);
+    $draft = ($this->startChange)();
+
+    press("draft:edit:{$draft->id}")
+        ->assertRaw(fn ($request) => array_slice(array_keys(buttonsIn($request)), 5, 5) === [...$buttons, '✓ Ціна без межі'], 1);
+    press("draft:price:{$draft->id}:{$price}");
+
+    expect($draft->refresh()->description)->priceMax->toBe($price)->currency->toBe($currency);
+})->with([
+    [Currency::Uah, ['до 10 000', 'до 15 000', 'до 20 000', 'до 30 000'], 20000],
+    [Currency::Usd, ['до 300', 'до 400', 'до 500', 'до 700'], 400],
+]);
+
+it('marks no button when the rooms are a range', function () {
+    $this->search->update(['rooms_min' => 1, 'rooms_max' => 2]);
+    $draft = ($this->startChange)();
+
+    press("draft:edit:{$draft->id}")
+        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), 'Кімнати: від 1 до 2')
+            && array_slice(array_keys(buttonsIn($request)), 0, 5) === [1, 2, 3, '4+', 'усі'], 1);
+});
 
 it('tells the model about the change at the next correction in words', function () {
     $draft = ($this->startChange)();
@@ -89,31 +126,27 @@ it('tells the model about the change at the next correction in words', function 
 
     say('до 17');
 
-    expect($reader->texts)->toBe(["Двушка в Одессе возле парка, до 15к, без комиссии\nВиправлення: Кімнати: 3\nВиправлення: до 17"]);
+    expect($reader->texts)->toBe([WORDS."\nВиправлення: Кімнати: 3\nВиправлення: до 17"]);
 });
 
-it('keeps one line for several presses', function () {
+it('changes nothing by what is already there or cannot be pressed', function (string $button) {
+    $this->search->update(['price_max' => 1000]);
     $draft = ($this->startChange)();
 
-    foreach (['1', '3', '4+', '3'] as $button) {
-        press("draft:rooms:{$draft->id}:{$button}");
-    }
+    press(sprintf($button, $draft->id))
+        ->assertRaw(fn ($request) => ! isset(buttonsIn($request)['Зберегти']), 1);
 
-    expect($draft->refresh()->text)->toBe("Двушка в Одессе возле парка, до 15к, без комиссии\nВиправлення: Кімнати: 3");
-});
+    expect($draft->refresh())->description->toBeNull()->text->toBe(WORDS);
+})->with([
+    'the same rooms' => 'draft:rooms:%d:2',
+    'made up rooms' => 'draft:rooms:%d:99',
+    'a price of zero' => 'draft:price:%d:-1000',
+    'a made up step' => 'draft:price:%d:+7',
+    'a price to start from, but there is one' => 'draft:price:%d:20000',
+    'not a price' => 'draft:price:%d:abc',
+]);
 
-it('changes nothing by the number that is already there, or by a made up one', function (string $button) {
-    $draft = ($this->startChange)();
-
-    press("draft:rooms:{$draft->id}:{$button}")
-        ->assertRaw(fn ($request) => array_keys(buttonsIn($request)) === ['Кімнати', 'Скасувати'], 1);
-
-    expect($draft->refresh())
-        ->description->toBeNull()
-        ->text->toBe($this->search->text);
-})->with(['2', '99']);
-
-it('changes a new search too, before it is confirmed', function () {
+it('changes a new search too, before it is created', function () {
     $this->search->delete();
     $draft = SearchDraft::factory()->create([
         'user_id' => $this->user->id, 'text' => 'Двушка в Одессе', 'city_id' => $this->odesa->id,
@@ -126,6 +159,18 @@ it('changes a new search too, before it is confirmed', function () {
     expect(Search::sole()->only('rooms_min', 'rooms_max'))->toBe(['rooms_min' => 1, 'rooms_max' => 1]);
 });
 
+it('does not save by an old button what the person has not seen there', function () {
+    $draft = ($this->startChange)();
+    press("draft:rooms:{$draft->id}:3");
+    $old = $draft->refresh()->version();
+    press("draft:price:{$draft->id}:+500");
+
+    press("draft:confirm:{$draft->id}:{$old}")
+        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), 'Ціна: до 15 500 грн'), 1);
+
+    expect($this->search->refresh()->rooms_min)->toBe(2);
+});
+
 it('shows the present step when the button is under an old message', function (string $button) {
     // The bot has asked for the city since then
     $draft = SearchDraft::factory()->create([
@@ -134,7 +179,8 @@ it('shows the present step when the button is under an old message', function (s
 
     press(sprintf($button, $draft->id))
         ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'У якому місті шукати?'), 1);
-})->with(['draft:edit:%d', 'draft:edit-rooms:%d', 'draft:rooms:%d:3']);
+    expect($draft->refresh()->text)->toBe('Двушка');
+})->with(['draft:edit:%d', 'draft:rooms:%d:3', 'draft:price:%d:any']);
 
 it('does not let one person change the draft of another', function () {
     $draft = ($this->startChange)();

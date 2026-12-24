@@ -79,6 +79,11 @@ final readonly class Description
         return new self(...[...get_object_vars($this), 'roomsMin' => $min, 'roomsMax' => $max]);
     }
 
+    public function withPrice(?int $max): self
+    {
+        return new self(...[...get_object_vars($this), 'priceMax' => $max]);
+    }
+
     /**
      * The search as it would be. It is not saved: the person has not confirmed it.
      */

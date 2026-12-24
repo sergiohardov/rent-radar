@@ -46,8 +46,8 @@ $bot->group(function (Nutgram $bot) {
 
     // Changing the conditions by buttons, without the model
     $bot->onCallbackQueryData('draft:edit:{id}', EditDraftHandler::class);
-    $bot->onCallbackQueryData('draft:edit-rooms:{id}', [EditDraftHandler::class, 'askRooms']);
-    $bot->onCallbackQueryData('draft:rooms:{id}:{rooms}', [EditDraftHandler::class, 'chooseRooms']);
+    $bot->onCallbackQueryData('draft:rooms:{id}:{rooms}', [EditDraftHandler::class, 'rooms']);
+    $bot->onCallbackQueryData('draft:price:{id}:{price}', [EditDraftHandler::class, 'price']);
 
     // Any other message: the description the bot has asked for, or something it does not understand
     $bot->fallbackOn(UpdateType::MESSAGE, OtherMessageHandler::class);

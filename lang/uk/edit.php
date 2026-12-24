@@ -4,12 +4,16 @@
 
 return [
     'title' => 'Змінюємо пошук',
-    'choose' => 'Оберіть, що змінити.',
+    'hint' => 'Натискайте кнопки, умови зміняться тут же.',
     // Only when something is already changed, as the button itself
-    'confirm' => 'Коли все готово, натисніть «Підтвердити».',
-    'back' => 'Назад',
+    'save_hint' => 'Щоб застосувати зміни, натисніть «Зберегти».',
+    'save' => 'Зберегти',
     'rooms' => [
-        'ask' => 'Скільки кімнат шукати?',
-        'any' => 'Будь-яка кількість',
+        'any' => 'усі',
+    ],
+    'price' => [
+        // When there is no limit yet, there is nothing to add to
+        'to' => 'до :price',
+        'any' => 'Ціна без межі',
     ],
 ];

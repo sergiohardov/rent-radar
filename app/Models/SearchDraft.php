@@ -102,19 +102,23 @@ class SearchDraft extends Model
     }
 
     /**
-     * A change made by a button. It goes to the text too: the model reads all of it at the
-     * next correction and would bring the old value back.
+     * A change made by buttons, not in words. It goes to the text too: the model reads all of it
+     * at the next correction and would bring the old value back.
      *
-     * @param  string  $was  the condition in words before the change
-     * @param  string  $now  and after it
+     * @param  array<string, string>  $was  the conditions in words before the change
+     * @param  array<string, string>  $now  and after it, by the same keys
      */
-    public function edit(Description $description, string $was, string $now): void
+    public function edit(Description $description, array $was, array $now): void
     {
-        // Pressed one after another, the buttons of one condition leave one line, not ten
-        $lines = explode("\n", $this->textWith($now));
-        $old = array_search(self::CORRECTION.$was, $lines, true);
-        if ($old !== false) {
-            unset($lines[$old]);
+        $lines = explode("\n", (string) $this->text);
+
+        foreach (array_diff_assoc($now, $was) as $condition => $line) {
+            // Pressed many times: one line for a condition, not ten
+            $old = array_search(self::CORRECTION.$was[$condition], $lines, true);
+            if ($old !== false) {
+                unset($lines[$old]);
+            }
+            $lines[] = self::CORRECTION.$line;
         }
 
         $this->update(['text' => implode("\n", $lines), 'description' => $description]);
