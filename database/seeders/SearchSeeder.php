@@ -44,6 +44,8 @@ class SearchSeeder extends Seeder
             'rooms_min' => 2,
             'rooms_max' => 2,
             'floor_max' => 10,
+            // It would tell about other conditions, and the model reads it at every correction
+            'text' => null,
         ]);
 
         foreach (self::WISHES as [$wish, $question, $expected, $required]) {

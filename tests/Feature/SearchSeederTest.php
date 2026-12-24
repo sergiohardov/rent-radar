@@ -32,10 +32,12 @@ it('adds a sample search in Odesa for the first person in the bot', function () 
 it('can run again without a second search and does not resume a paused one', function () {
     User::factory()->create();
     $this->seed();
-    Search::sole()->update(['status' => SearchStatus::Paused]);
+    Search::sole()->update(['status' => SearchStatus::Paused, 'text' => 'Трикімнатна']);
     $this->seed();
 
     expect(Search::sole()->status)->toBe(SearchStatus::Paused)
+        // the text of another search must not stay with these conditions
+        ->and(Search::sole()->text)->toBeNull()
         ->and(Search::sole()->wishes)->toHaveCount(4);
 });
 
