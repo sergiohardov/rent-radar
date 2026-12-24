@@ -22,27 +22,42 @@ class EditDraftHandler
     ) {}
 
     /**
-     * The button "change by hand".
+     * The button "change by hand" and the first tab.
      */
     public function __invoke(Nutgram $bot, string $id): void
     {
-        $this->show($bot, $this->drafts->pressed($bot, $id));
+        $this->show($bot, $this->drafts->pressed($bot, $id), EditTab::RoomsAndPrice);
+    }
+
+    public function floorAndArea(Nutgram $bot, string $id): void
+    {
+        $this->show($bot, $this->drafts->pressed($bot, $id), EditTab::FloorAndArea);
     }
 
     public function rooms(Nutgram $bot, string $id, string $rooms): void
     {
-        $this->change($bot, $id, fn (Description $current) => $this->panel->withRooms($current, $rooms));
+        $this->change($bot, $id, EditTab::RoomsAndPrice, fn (Description $current) => $this->panel->withRooms($current, $rooms));
     }
 
     public function price(Nutgram $bot, string $id, string $price): void
     {
-        $this->change($bot, $id, fn (Description $current) => $this->panel->withPrice($current, $price));
+        $this->change($bot, $id, EditTab::RoomsAndPrice, fn (Description $current) => $this->panel->withPrice($current, $price));
+    }
+
+    public function floor(Nutgram $bot, string $id, string $floor): void
+    {
+        $this->change($bot, $id, EditTab::FloorAndArea, fn (Description $current) => $this->panel->withFloor($current, $floor));
+    }
+
+    public function area(Nutgram $bot, string $id, string $area): void
+    {
+        $this->change($bot, $id, EditTab::FloorAndArea, fn (Description $current) => $this->panel->withArea($current, $area));
     }
 
     /**
      * @param  Closure(Description): Description  $change  gives the same conditions when there is nothing to change
      */
-    private function change(Nutgram $bot, string $id, Closure $change): void
+    private function change(Nutgram $bot, string $id, EditTab $tab, Closure $change): void
     {
         $draft = $this->drafts->pressed($bot, $id);
 
@@ -65,11 +80,11 @@ class EditDraftHandler
         $draft = $draft->fresh();
         // Canceled or saved by a press at the same time, that one has already changed the message
         if ($draft !== null) {
-            $this->show($bot, $draft);
+            $this->show($bot, $draft, $tab);
         }
     }
 
-    private function show(Nutgram $bot, SearchDraft $draft): void
+    private function show(Nutgram $bot, SearchDraft $draft, EditTab $tab): void
     {
         // Under an old message: say, the bot has asked for the city since then
         if (! $draft->canBeEdited()) {
@@ -80,7 +95,7 @@ class EditDraftHandler
 
         // Cards wait while the person is busy with the search, see User::isBusyWithSearch()
         $draft->touch();
-        PressedMessage::edit($bot, $this->panel->text($draft), $this->panel->buttons($draft));
+        PressedMessage::edit($bot, $this->panel->text($draft), $this->panel->buttons($draft, $tab));
     }
 
     /**

@@ -41,6 +41,8 @@ it('shows the conditions and the buttons in one message', function () {
             && str_contains($request->getRaw('text'), "<b>Бажано:</b>\n• Без комісії")
             // nothing is changed yet, so there is nothing to save
             && buttonsIn($request) === [
+                '✓ Кімнати й ціна' => "draft:edit:{$draft->id}",
+                'Поверх і площа' => "draft:edit-floor:{$draft->id}",
                 '1' => "draft:rooms:{$draft->id}:1",
                 '✓ 2' => "draft:rooms:{$draft->id}:2",
                 '3' => "draft:rooms:{$draft->id}:3",
@@ -101,7 +103,7 @@ it('offers prices to start from when there was no limit', function (Currency $cu
     $draft = ($this->startChange)();
 
     press("draft:edit:{$draft->id}")
-        ->assertRaw(fn ($request) => array_slice(array_keys(buttonsIn($request)), 5, 5) === [...$buttons, '✓ Ціна без межі'], 1);
+        ->assertRaw(fn ($request) => array_slice(array_keys(buttonsIn($request)), 7, 5) === [...$buttons, '✓ Ціна без межі'], 1);
     press("draft:price:{$draft->id}:{$price}");
 
     expect($draft->refresh()->description)->priceMax->toBe($price)->currency->toBe($currency);
@@ -116,8 +118,85 @@ it('marks no button when the rooms are a range', function () {
 
     press("draft:edit:{$draft->id}")
         ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), 'Кімнати: від 1 до 2')
-            && array_slice(array_keys(buttonsIn($request)), 0, 5) === [1, 2, 3, '4+', 'усі'], 1);
+            && array_slice(array_keys(buttonsIn($request)), 2, 5) === [1, 2, 3, '4+', 'усі'], 1);
 });
+
+it('shows the floor and the area on the second tab', function () {
+    $this->search->update(['floor_max' => 9, 'not_last_floor' => true]);
+    $draft = ($this->startChange)();
+
+    press("draft:edit-floor:{$draft->id}")
+        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), "Поверх: не вище 9, крім останнього\nПлоща: будь-яка")
+            && buttonsIn($request) === [
+                'Кімнати й ціна' => "draft:edit:{$draft->id}",
+                '✓ Поверх і площа' => "draft:edit-floor:{$draft->id}",
+                'Не перший' => "draft:floor:{$draft->id}:not-first",
+                '✓ Не останній' => "draft:floor:{$draft->id}:not-last",
+                '−5 пов.' => "draft:floor:{$draft->id}:-5",
+                '−1 пов.' => "draft:floor:{$draft->id}:-1",
+                '+1 пов.' => "draft:floor:{$draft->id}:+1",
+                '+5 пов.' => "draft:floor:{$draft->id}:+5",
+                'Будь-який поверх' => "draft:floor:{$draft->id}:any",
+                'від 30 м²' => "draft:area:{$draft->id}:30",
+                'від 40 м²' => "draft:area:{$draft->id}:40",
+                'від 50 м²' => "draft:area:{$draft->id}:50",
+                'від 60 м²' => "draft:area:{$draft->id}:60",
+                '✓ Будь-яка площа' => "draft:area:{$draft->id}:any",
+                'Скасувати' => "draft:cancel:{$draft->id}",
+            ], 1);
+});
+
+it('changes the floor', function (array $before, array $presses, array $after, string $line) {
+    $columns = ['floor_min', 'floor_max', 'not_last_floor'];
+    $this->search->update(array_combine($columns, $before));
+    $draft = ($this->startChange)();
+
+    foreach ($presses as $press) {
+        // the tab stays open
+        press("draft:floor:{$draft->id}:{$press}")
+            ->assertRaw(fn ($request) => isset(buttonsIn($request)['✓ Поверх і площа']), 1);
+    }
+    press("draft:confirm:{$draft->id}:{$draft->refresh()->version()}");
+
+    expect(array_values($this->search->refresh()->only($columns)))->toBe($after)
+        ->and($this->search->text)->toBe(WORDS."\nВиправлення: {$line}");
+})->with([
+    'not the first' => [[null, null, false], ['not-first'], [2, null, false], 'Поверх: не нижче 2'],
+    'the first again' => [[2, 9, false], ['not-first'], [null, 9, false], 'Поверх: не вище 9'],
+    'not the last' => [[null, 9, false], ['not-last'], [null, 9, true], 'Поверх: не вище 9, крім останнього'],
+    'the last again' => [[2, 9, true], ['not-last'], [2, 9, false], 'Поверх: від 2 до 9'],
+    'from no limit' => [[null, null, false], ['9', '+1', '+5'], [null, 15, false], 'Поверх: не вище 15'],
+    'down to the lowest one, not below' => [[4, 9, false], ['-5'], [4, 4, false], 'Поверх: 4'],
+    'any' => [[2, 9, true], ['any'], [null, null, false], 'Поверх: будь-який'],
+]);
+
+it('does not leave a search without any floor', function () {
+    $this->search->update(['floor_max' => 1]);
+    $draft = ($this->startChange)();
+
+    press("draft:floor:{$draft->id}:not-first");
+
+    expect($draft->refresh()->description)->toBeNull();
+});
+
+it('changes the area', function (array $before, array $presses, array $after, string $line) {
+    $this->search->update(array_combine(['area_min', 'area_max'], $before));
+    $draft = ($this->startChange)();
+
+    foreach ($presses as $press) {
+        press("draft:area:{$draft->id}:{$press}")
+            ->assertRaw(fn ($request) => isset(buttonsIn($request)['✓ Поверх і площа']), 1);
+    }
+    press("draft:confirm:{$draft->id}:{$draft->refresh()->version()}");
+
+    expect(array_values($this->search->refresh()->only('area_min', 'area_max')))->toBe($after)
+        ->and($this->search->text)->toBe(WORDS."\nВиправлення: {$line}");
+})->with([
+    'from no limit' => [[null, null], ['40', '+5'], [45, null], 'Площа: від 45 м²'],
+    'down to the lowest one, not below' => [[15, null], ['-10'], [10, null], 'Площа: від 10 м²'],
+    'up to the largest one, not above' => [[45, 50], ['+10'], [50, 50], 'Площа: 50 м²'],
+    'any' => [[45, 70], ['any'], [null, null], 'Площа: будь-яка'],
+]);
 
 it('tells the model about the change at the next correction in words', function () {
     $draft = ($this->startChange)();
@@ -130,7 +209,7 @@ it('tells the model about the change at the next correction in words', function 
 });
 
 it('changes nothing by what is already there or cannot be pressed', function (string $button) {
-    $this->search->update(['price_max' => 1000]);
+    $this->search->update(['price_max' => 500, 'floor_min' => 4, 'area_max' => 40]);
     $draft = ($this->startChange)();
 
     press(sprintf($button, $draft->id))
@@ -140,10 +219,14 @@ it('changes nothing by what is already there or cannot be pressed', function (st
 })->with([
     'the same rooms' => 'draft:rooms:%d:2',
     'made up rooms' => 'draft:rooms:%d:99',
-    'a price of zero' => 'draft:price:%d:-1000',
+    'a price of zero' => 'draft:price:%d:-500',
     'a made up step' => 'draft:price:%d:+7',
     'a price to start from, but there is one' => 'draft:price:%d:20000',
     'not a price' => 'draft:price:%d:abc',
+    'up to a floor below the lowest one' => 'draft:floor:%d:3',
+    'a step of a floor, but there is no highest one' => 'draft:floor:%d:+1',
+    'an area above the largest one' => 'draft:area:%d:50',
+    'not a floor' => 'draft:floor:%d:abc',
 ]);
 
 it('changes a new search too, before it is created', function () {
@@ -180,7 +263,7 @@ it('shows the present step when the button is under an old message', function (s
     press(sprintf($button, $draft->id))
         ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'У якому місті шукати?'), 1);
     expect($draft->refresh()->text)->toBe('Двушка');
-})->with(['draft:edit:%d', 'draft:rooms:%d:3', 'draft:price:%d:any']);
+})->with(['draft:edit:%d', 'draft:edit-floor:%d', 'draft:rooms:%d:3', 'draft:price:%d:any', 'draft:floor:%d:any', 'draft:area:%d:any']);
 
 it('does not let one person change the draft of another', function () {
     $draft = ($this->startChange)();
