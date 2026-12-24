@@ -99,6 +99,25 @@ it('takes a break after three messages in a row about something else', function 
     expect($reader->texts)->toHaveCount(4);
 });
 
+it('takes the same break when a person chats instead of changing their search', function () {
+    $search = Search::factory()->for($this->user)->for($this->odesa)->create(['text' => FLAT]);
+    // All the text together is still about a flat
+    $chatter = FakeDescriptionReader::description(priceMax: 1, lastLineCounts: false);
+    $reader = modelUnderstands($chatter, $chatter, $chatter, FakeDescriptionReader::description(priceMax: 17000));
+    press("search:change:{$search->id}");
+
+    say('как дела?')->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), __('draft.not_change')."\n\n<b>Зараз пошук такий</b>"), 1);
+    say('и че');
+    say('розкажи анекдот про котів');
+    say('до 17')->assertReply('sendMessage', ['text' => __('draft.limit.off_topic')], 1);
+    expect($reader->texts)->toHaveCount(3);
+
+    // the chatter does not stay in the description
+    $this->travel(61)->minutes();
+    say('до 17');
+    expect($reader->texts[3])->toBe(FLAT."\nВиправлення: до 17");
+});
+
 it('forgets the chatter once the person describes a flat', function () {
     ($this->draft)();
     $chatter = FakeDescriptionReader::description(isSearch: false);

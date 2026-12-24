@@ -67,6 +67,8 @@ final class ReadDraft
 
         $outcome = match (true) {
             ! $description->isSearch => DraftOutcome::NotSearch,
+            // All the text is still about a flat, but "how are you?" at its end must not stay in it
+            ! $step->isFirst() && ! $description->lastLineCounts => DraftOutcome::NotSearch,
             $description->housing !== Housing::Flat => DraftOutcome::OtherHousing,
             default => DraftOutcome::Understood,
         };

@@ -36,6 +36,8 @@ final class DescriptionAgent implements Agent, HasProviderOptions, HasStructured
 
             housing: flat, unless the person asks for a house, for a room in a shared home, or for a rent by the day.
 
+            last_line_counts: about the last line that starts with "Місто:" or "Виправлення:". True when it says something about the home or the search: names, changes, adds or drops a condition, a wish, a place or a city, or takes an earlier change back. False when it says nothing of the kind: small talk, a joke, a question to the bot, or a complaint without what to change, such as "как дела?", "расскажи анекдот", "неверно", "а что там по поиску". True when there are no such lines.
+
             cities: every city the person wants to live in, by its official Ukrainian name in the nominative case ("в одессе" is "Одеса"). Do not work a city out from a street or a district.
 
             price_max: the most they will pay a month, a whole number: "15к" and "15 тысяч" are 15000, "10-15 тысяч" is 15000. There is no field for the lowest price, so it goes to unclear: "от 10 тысяч". currency: UAH unless another one is named.
@@ -74,6 +76,7 @@ final class DescriptionAgent implements Agent, HasProviderOptions, HasStructured
         return [
             'is_search' => $schema->boolean()->required(),
             'housing' => $schema->string()->enum(array_column(Housing::cases(), 'value'))->required(),
+            'last_line_counts' => $schema->boolean()->required(),
             'cities' => $schema->array()->items($schema->string())->required(),
             'price_max' => $number(),
             'currency' => $schema->string()->enum(array_column(Currency::cases(), 'value'))->required(),

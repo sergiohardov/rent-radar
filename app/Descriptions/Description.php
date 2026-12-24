@@ -21,6 +21,7 @@ final readonly class Description
      * @param  list<MentionedPlace>  $places
      * @param  list<DescribedWish>  $wishes
      * @param  list<string>  $unclear  what a listing will not tell, in the words of the person
+     * @param  bool  $lastLineCounts  false: the last correction or answer has nothing about the search
      */
     public function __construct(
         public bool $isSearch,
@@ -40,6 +41,7 @@ final readonly class Description
         public array $wishes,
         public array $unclear,
         public ModelUsage $usage,
+        public bool $lastLineCounts = true,
     ) {}
 
     /**

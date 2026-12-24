@@ -161,7 +161,9 @@ class DraftHandler
 
         match ($outcome) {
             DraftOutcome::Understood => $this->send($bot, $draft, $this->message->text($draft)),
-            DraftOutcome::NotSearch => $this->send($bot, $draft, $draft->step()->isFirst() ? __('draft.not_search') : $this->message->text($draft)),
+            DraftOutcome::NotSearch => $this->send($bot, $draft, $draft->step()->isFirst()
+                ? __('draft.not_search')
+                : __('draft.not_change')."\n\n".$this->message->text($draft)),
             DraftOutcome::OtherHousing => $this->send($bot, $draft, __('draft.other_housing')),
             DraftOutcome::Failed => $this->send($bot, $draft, __($draft->step()->isFirst() ? 'draft.failed' : 'draft.failed_change')),
             DraftOutcome::NoTriesLeft => $this->send($bot, $draft, $this->limitText('draft.limit.person', $draft)),

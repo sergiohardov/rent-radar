@@ -107,6 +107,7 @@ final class AiDescriptionReader implements DescriptionReader
             wishes: $this->wishes($reply, $known),
             unclear: array_values($data['unclear']),
             usage: $reply->usage,
+            lastLineCounts: $data['last_line_counts'],
         );
     }
 
