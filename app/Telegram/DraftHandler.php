@@ -179,6 +179,7 @@ class DraftHandler
     {
         return implode("\n\n", array_filter([
             __($key, ['count' => ReadingLimits::PER_DAY]),
+            $draft->canBeEdited() ? __('draft.limit.by_buttons') : null,
             $draft->step()->isFirst() ? __('draft.limit.saved') : null,
         ]));
     }
@@ -192,7 +193,7 @@ class DraftHandler
     /**
      * In place of the message whose button was pressed.
      */
-    private function show(Nutgram $bot, SearchDraft $draft): void
+    public function show(Nutgram $bot, SearchDraft $draft): void
     {
         $this->keepCardsWaiting($draft);
         PressedMessage::edit($bot, $this->message->text($draft), $this->message->buttons($draft));
@@ -212,7 +213,7 @@ class DraftHandler
      *
      * @throws OutdatedButton
      */
-    private function pressed(Nutgram $bot, string $id): SearchDraft
+    public function pressed(Nutgram $bot, string $id): SearchDraft
     {
         $draft = CurrentUser::of($bot)->searchDraft()->find($id) ?? throw new OutdatedButton(__('draft.gone'));
 

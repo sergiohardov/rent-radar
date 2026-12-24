@@ -46,6 +46,12 @@ final class SearchSummary
         return html_entity_decode(strip_tags($this->details($search)));
     }
 
+    public function rooms(Search $search): string
+    {
+        return $this->limits('rooms', $search->rooms_min, $search->rooms_max)
+            .($search->euro_two_room === EuroTwoRoomChoice::Reject ? __('search.no_euro_two_room') : '');
+    }
+
     private function conditions(Search $search): string
     {
         $price = $search->price_max !== null
@@ -54,8 +60,7 @@ final class SearchSummary
 
         return implode("\n", [
             __('search.city', ['city' => e($search->city->name)]),
-            $this->limits('rooms', $search->rooms_min, $search->rooms_max)
-                .($search->euro_two_room === EuroTwoRoomChoice::Reject ? __('search.no_euro_two_room') : ''),
+            $this->rooms($search),
             $this->limits('price', null, $price),
             $this->limits('floor', $search->floor_min, $search->floor_max)
                 .($search->not_last_floor ? __('search.not_last_floor') : ''),

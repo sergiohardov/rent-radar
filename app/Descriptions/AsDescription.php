@@ -35,7 +35,7 @@ final class AsDescription implements CastsAttributes
                 fn (array $wish) => new DescribedWish(...[...$wish, 'expected' => Answer::from($wish['expected'])]),
                 $data['wishes'],
             ),
-            'usage' => new ModelUsage(...$data['usage']),
+            'usage' => $data['usage'] === null ? null : new ModelUsage(...$data['usage']),
         ]);
     }
 

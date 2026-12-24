@@ -42,7 +42,7 @@ it('shows the search as it is and asks what to change', function () {
         ->assertRaw(fn ($request) => $request->getRaw('message_id') == 77
             && str_starts_with($request->getRaw('text'), "<b>Зараз пошук такий</b>\n\nМісто: Одеса\nКімнати: 2\nЦіна: до 15 000 грн")
             && str_contains($request->getRaw('text'), 'Напишіть, що змінити')
-            && array_keys(buttonsIn($request)) === ['Скасувати'], 1);
+            && array_keys(buttonsIn($request)) === ['Змінити вручну', 'Скасувати'], 1);
 });
 
 it('works as before until the change is confirmed', function () {

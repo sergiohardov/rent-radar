@@ -32,6 +32,9 @@ class SearchDraft extends Model
     /** Shorter says nothing about a flat */
     public const MIN_LENGTH = 10;
 
+    /** Starts the line of a correction */
+    private const CORRECTION = 'Виправлення: ';
+
     /** Of one message */
     public const MAX_LENGTH = 1000;
 
@@ -78,8 +81,43 @@ class SearchDraft extends Model
         return match ($this->step()) {
             DraftStep::Describe, DraftStep::Retry => $message,
             DraftStep::City => "{$this->text}\nМісто: {$message}",
-            DraftStep::Change, DraftStep::Confirm => "{$this->text}\nВиправлення: {$message}",
+            DraftStep::Change, DraftStep::Confirm => "{$this->text}\n".self::CORRECTION.$message,
         };
+    }
+
+    /**
+     * Whether there are conditions to change by buttons, without the model.
+     */
+    public function canBeEdited(): bool
+    {
+        return in_array($this->step(), [DraftStep::Change, DraftStep::Confirm], true);
+    }
+
+    /**
+     * The conditions as they are now: what the person has changed, otherwise those of their search.
+     */
+    public function current(): ?Description
+    {
+        return $this->description ?? ($this->search === null ? null : Description::of($this->search));
+    }
+
+    /**
+     * A change made by a button. It goes to the text too: the model reads all of it at the
+     * next correction and would bring the old value back.
+     *
+     * @param  string  $was  the condition in words before the change
+     * @param  string  $now  and after it
+     */
+    public function edit(Description $description, string $was, string $now): void
+    {
+        // Pressed one after another, the buttons of one condition leave one line, not ten
+        $lines = explode("\n", $this->textWith($now));
+        $old = array_search(self::CORRECTION.$was, $lines, true);
+        if ($old !== false) {
+            unset($lines[$old]);
+        }
+
+        $this->update(['text' => implode("\n", $lines), 'description' => $description]);
     }
 
     /**

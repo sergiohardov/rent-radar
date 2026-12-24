@@ -47,6 +47,7 @@ class ReadDescription extends Command
         }
 
         $usage = $description->usage;
+        assert($usage !== null);
         $this->line(sprintf(
             '%s: %d tokens in, %d out, $%.5f, %.1f s',
             $usage->model, $usage->inputTokens, $usage->outputTokens, $usage->costUsd(), microtime(true) - $startedAt,

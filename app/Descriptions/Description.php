@@ -21,6 +21,7 @@ final readonly class Description
      * @param  list<MentionedPlace>  $places
      * @param  list<DescribedWish>  $wishes
      * @param  list<string>  $unclear  what a listing will not tell, in the words of the person
+     * @param  ModelUsage|null  $usage  null: made from a search, no model was asked
      * @param  bool  $lastLineCounts  false: the last correction or answer has nothing about the search
      */
     public function __construct(
@@ -40,9 +41,43 @@ final readonly class Description
         public array $places,
         public array $wishes,
         public array $unclear,
-        public ModelUsage $usage,
+        public ?ModelUsage $usage,
         public bool $lastLineCounts = true,
     ) {}
+
+    /**
+     * The other way round: a search the person has, to be changed without the model. The
+     * places are only in its text, because a search does not keep them yet.
+     */
+    public static function of(Search $search): self
+    {
+        return new self(
+            isSearch: true,
+            housing: Housing::Flat,
+            cities: [$search->city->name],
+            priceMax: $search->price_max,
+            currency: $search->price_currency,
+            roomsMin: $search->rooms_min,
+            roomsMax: $search->rooms_max,
+            euroTwoRoom: $search->euro_two_room,
+            floorMin: $search->floor_min,
+            floorMax: $search->floor_max,
+            notLastFloor: $search->not_last_floor,
+            areaMin: $search->area_min,
+            areaMax: $search->area_max,
+            places: [],
+            wishes: array_values($search->wishes->map(fn (SearchCriterion $wish) => new DescribedWish(
+                $wish->wish, $wish->criterion_id, $wish->criterion->question, $wish->expected, $wish->required,
+            ))->all()),
+            unclear: [],
+            usage: null,
+        );
+    }
+
+    public function withRooms(?int $min, ?int $max): self
+    {
+        return new self(...[...get_object_vars($this), 'roomsMin' => $min, 'roomsMax' => $max]);
+    }
 
     /**
      * The search as it would be. It is not saved: the person has not confirmed it.
