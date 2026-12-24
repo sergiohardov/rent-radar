@@ -17,6 +17,7 @@ final class ReadDraft
 
     public function __construct(
         private readonly DescriptionReader $reader,
+        private readonly ReadingLimits $limits,
     ) {}
 
     /**
@@ -45,12 +46,20 @@ final class ReadDraft
     {
         $step = $draft->step();
 
-        // Before the call: if it fails, the person does not write everything again
+        $refusal = $this->limits->refusal($draft->user);
+        if ($refusal === DraftOutcome::OffTopic) {
+            return $refusal;
+        }
+
+        // If the model does not read it now, the person does not write everything again
         if ($step->isFirst()) {
             $draft->update(['text' => $text]);
         }
+        if ($refusal !== null) {
+            return $refusal;
+        }
 
-        $description = $this->reader->read($text);
+        $description = $this->reader->read($text, $draft->user);
 
         if (SearchDraft::whereKey($draft->id)->doesntExist()) {
             return DraftOutcome::Gone;
@@ -61,6 +70,10 @@ final class ReadDraft
             $description->housing !== Housing::Flat => DraftOutcome::OtherHousing,
             default => DraftOutcome::Understood,
         };
+
+        $outcome === DraftOutcome::NotSearch
+            ? $this->limits->countOffTopic($draft->user)
+            : $this->limits->forgetOffTopic($draft->user);
 
         if ($outcome !== DraftOutcome::Understood) {
             // Nothing was understood before - start again. Otherwise only the last message is of no use

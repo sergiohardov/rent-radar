@@ -18,7 +18,9 @@ use App\Models\ModelCall;
 use App\Models\Search;
 use App\Models\SearchCriterion;
 use App\Models\Settings;
+use App\Models\User;
 use App\Questions\Answer;
+use App\Questions\DailyLimit;
 use App\Questions\ListingReader;
 use App\Questions\ModelAnswer;
 use App\Questions\Reading;
@@ -239,10 +241,24 @@ it('uses the limit set by an admin and still rejects by the answers it has', fun
     Mail::assertNothingQueued();
 });
 
-it('explains the limit in the letter', function () {
-    $mail = new DailyLimitMail(0.5);
+it('answers about listings when people have used up the limit for descriptions', function () {
+    ModelCall::factory()->create(['user_id' => User::factory(), 'cost' => 900_000]);
+
+    app()->call([new AnswerWishes(decisionWithWishes($this->listing, Criterion::factory()->create())), 'handle']);
+
+    expect($this->reader->calls)->toHaveCount(1)
+        // these are not calls of the person whose search it is
+        ->and(ModelCall::latest('id')->first()->user_id)->toBeNull();
+});
+
+it('explains the limit in the letter', function (DailyLimit $limit, string $consequence) {
+    $mail = new DailyLimitMail($limit, 0.5);
 
     $mail->assertHasSubject(config('app.name').': межу витрат на модель вичерпано');
     $mail->assertSeeInText('$0.50');
+    $mail->assertSeeInText($consequence);
     $mail->assertSeeInText('/admin/settings');
-});
+})->with([
+    [DailyLimit::Listings, 'без відповідей на побажання'],
+    [DailyLimit::Descriptions, 'створити чи змінити пошук не можна'],
+]);

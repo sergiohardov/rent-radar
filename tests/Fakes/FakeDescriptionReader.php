@@ -8,6 +8,8 @@ use App\Descriptions\Description;
 use App\Descriptions\DescriptionReader;
 use App\Descriptions\Housing;
 use App\Matching\EuroTwoRoomChoice;
+use App\Models\ModelCall;
+use App\Models\User;
 use App\Money\Currency;
 
 /**
@@ -26,10 +28,12 @@ final class FakeDescriptionReader implements DescriptionReader
         $this->results = array_values($results);
     }
 
-    public function read(string $text, ?string $model = null): Description
+    public function read(string $text, ?User $user = null, ?string $model = null): Description
     {
         $this->texts[] = $text;
         $result = array_shift($this->results) ?? new ModelFailed('Nothing more to say.');
+        // As the real one does: the limits count by it
+        ModelCall::factory()->create(['user_id' => $user?->id, 'failed' => $result instanceof ModelFailed]);
 
         return $result instanceof Description ? $result : throw $result;
     }

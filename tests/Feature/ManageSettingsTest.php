@@ -5,6 +5,7 @@ use App\Models\Admin;
 use App\Models\Invite;
 use App\Models\ModelCall;
 use App\Models\Settings;
+use App\Models\User;
 use App\Questions\OpenAiKey;
 use App\Telegram\BotAccount;
 use Filament\Actions\Testing\TestAction;
@@ -25,7 +26,7 @@ beforeEach(function () {
 /** Opens the window of a setting by the button next to it */
 function openWindow(string $setting): Testable
 {
-    $button = ['bot_token' => 'editBot', 'openai_key' => 'editOpenAiKey', 'daily_limit' => 'editLimit', 'technical_email' => 'editEmail'][$setting];
+    $button = ['bot_token' => 'editBot', 'openai_key' => 'editOpenAiKey', 'daily_limit' => 'edit_daily_limit', 'description_limit' => 'edit_description_limit', 'technical_email' => 'editEmail'][$setting];
 
     return Livewire::test(ManageSettings::class)->mountAction(TestAction::make($button)->schemaComponent($setting, schema: 'content'));
 }
@@ -308,6 +309,27 @@ it('changes the daily limit and leaves the rest', function () {
         ->toBe(['daily_limit_cents' => 129, 'bot_token' => '111:old', 'openai_key' => 'sk-old-1111']);
 });
 
+it('changes the limit for descriptions apart from the one for listings', function () {
+    openWindow('description_limit')
+        ->assertSet('mountedActions.0.data.description_limit', '0.20')
+        ->fillForm(['description_limit' => '0.35'])
+        ->callMountedAction()
+        ->assertHasNoFormErrors()
+        ->assertSee('$0.35, витрачено');
+
+    expect(Settings::sole()->only('daily_limit_cents', 'description_limit_cents'))->toBe(['daily_limit_cents' => 50, 'description_limit_cents' => 35]);
+});
+
+it('shows what each limit has left', function () {
+    ModelCall::factory()->create(['cost' => 30_000]);
+    ModelCall::factory()->create(['user_id' => User::factory(), 'cost' => 4_000]);
+
+    $this->get('/admin/settings')
+        ->assertSee('$0.50, витрачено $0.0300')
+        ->assertSee('$0.20, витрачено $0.0040')
+        ->assertSee('$0.0340 · 2 запити');
+});
+
 it('does not take a wrong limit', function (string $limit) {
     openWindow('daily_limit')->fillForm(['daily_limit' => $limit])->callMountedAction()->assertHasFormErrors(['daily_limit']);
 
@@ -338,11 +360,11 @@ it('does not take a wrong address', function () {
 });
 
 it('tells when the limit is reached or the model is off', function () {
-    $this->get('/admin/settings')->assertDontSee('Межу вичерпано')->assertDontSee('Модель вимкнено');
+    $this->get('/admin/settings')->assertDontSee('Вичерпано')->assertDontSee('Вимкнено');
 
     ModelCall::factory()->create(['cost' => 500_000]);
-    $this->get('/admin/settings')->assertSee('Межу вичерпано');
+    $this->get('/admin/settings')->assertSee('Вичерпано');
 
     Settings::sole()->update(['daily_limit_cents' => 0]);
-    $this->get('/admin/settings')->assertSee('Модель вимкнено')->assertDontSee('Межу вичерпано');
+    $this->get('/admin/settings')->assertSee('Вимкнено')->assertDontSee('Вичерпано');
 });

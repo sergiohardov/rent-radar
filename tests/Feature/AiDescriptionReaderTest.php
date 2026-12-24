@@ -11,6 +11,7 @@ use App\Models\Criterion;
 use App\Models\ModelCall;
 use App\Models\SearchCriterion;
 use App\Models\Settings;
+use App\Models\User;
 use App\Money\Currency;
 use App\Questions\Answer;
 use Illuminate\Http\Client\Request;
@@ -151,6 +152,14 @@ it('writes down what the call has cost', function () {
     expect(ModelCall::sole()->only('model', 'cost', 'failed'))
         // 1000 tokens in and 400 out, in millionths of a dollar
         ->toBe(['model' => 'gpt-6-luna', 'cost' => 300, 'failed' => false]);
+});
+
+it('writes down whose message it was', function () {
+    $user = User::factory()->create();
+    Http::fake(['*' => Http::response(['error' => ['message' => 'Bad key']], 401)]);
+
+    expect(fn () => app(AiDescriptionReader::class)->read('Двушка до 15к', $user))->toThrow(ModelFailed::class)
+        ->and(ModelCall::sole()->user_id)->toBe($user->id);
 });
 
 it('writes down a call without an answer', function () {

@@ -40,7 +40,7 @@ class AnswerWishes implements ShouldQueue
         public readonly Decision $decision,
     ) {}
 
-    public function handle(AskListing $ask, DailyLimit $limit, WishFilter $filter): void
+    public function handle(AskListing $ask, WishFilter $filter): void
     {
         // Paused after the matching: the card will not go, so there is nothing to pay for
         if ($this->decision->search->isPaused()) {
@@ -51,8 +51,8 @@ class AnswerWishes implements ShouldQueue
 
         foreach ($this->questions()->chunk(self::QUESTIONS_AT_ONCE) as $questions) {
             // The card does not wait for tomorrow: a good flat is gone in hours
-            if ($limit->isReached()) {
-                $limit->sendLetter();
+            if (DailyLimit::Listings->isReached()) {
+                DailyLimit::Listings->sendLetter();
 
                 break;
             }

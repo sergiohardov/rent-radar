@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Users;
 
+use App\Models\ModelCall;
 use App\Models\User;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -26,6 +27,9 @@ class UserResource extends Resource
     {
         return $table
             ->defaultSort('created_at', 'desc')
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query
+                ->withCount(['modelCalls as readings' => self::lastMonth(...)])
+                ->withSum(['modelCalls as readings_cost' => self::lastMonth(...)], 'cost'))
             ->columns([
                 TextColumn::make('name')
                     ->label(__('admin.users.name'))
@@ -38,6 +42,12 @@ class UserResource extends Resource
                 TextColumn::make('created_at')
                     ->label(__('admin.users.created_at'))
                     ->dateTime('d.m.Y H:i')
+                    ->sortable(),
+                TextColumn::make('readings')
+                    ->label(__('admin.users.readings'))
+                    ->description(fn (User $record): ?string => $record->getAttribute('readings') > 0
+                        ? '$'.number_format($record->getAttribute('readings_cost') / 1_000_000, 4)
+                        : null)
                     ->sortable(),
                 TextColumn::make('blocked_at')
                     ->label(__('admin.users.blocked_at'))
@@ -69,6 +79,14 @@ class UserResource extends Resource
                     ->visible(fn (User $record): bool => $record->isBlocked())
                     ->action(fn (User $record) => $record->unblock()),
             ]);
+    }
+
+    /**
+     * @param  Builder<ModelCall>  $calls
+     */
+    private static function lastMonth(Builder $calls): void
+    {
+        $calls->where('created_at', '>=', now()->subDays(30));
     }
 
     public static function getPages(): array
