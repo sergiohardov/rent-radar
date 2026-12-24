@@ -64,7 +64,7 @@ final class DescriptionAgent implements Agent, HasProviderOptions, HasStructured
 
             <current> is the search as it is now, only when a line was added to the message. Then fill the fields as above, except for wishes, and also say what the last line changes. The code keeps the rest as it is in <current>. Without <current> leave changed and removed_wishes empty and current null.
             - changed: every part of the search that the last line touches, and only these: city, price, rooms, floor_min, floor_max, not_last_floor, area_min, area_max, wishes, places. "до 17 тысяч" and "убери ограничение по цене" are price. "не первый этаж" is floor_min alone: the highest floor stays. "любой этаж" is floor_min, floor_max and not_last_floor. "ліфт обов'язково, до 5 поверху" is wishes and floor_max. Earlier lines are already in <current>, do not name what they changed.
-            - wishes: with <current>, only the new ones and those the last line changes. "Желательно" softens only the wish it stands with.
+            - wishes: with <current>, only the new ones and those the last line changes. "Желательно лифт" there makes the lift optional and changes no wish of <current>.
             - current of a wish: its number in <current> when the last line changes it, null for a new one.
             - removed_wishes: the numbers of the wishes in <current> that the last line asks to drop or replaces with another: "кота прибери", "не кіт, а собака". A wish that is only absent from the message is not removed.
 
