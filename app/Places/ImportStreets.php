@@ -4,6 +4,7 @@ namespace App\Places;
 
 use App\Models\City;
 use App\Models\Place;
+use App\Models\PlaceAlias;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -29,23 +30,27 @@ final class ImportStreets
         $pieces = $this->map->streetPieces($city);
 
         return DB::transaction(function () use ($city, $pieces) {
-            $saved = $city->places()->get()->groupBy('name');
+            // "Проспект" and "проспект": different people draw the pieces of one street
+            $byName = fn (Place|FoundPlace $place) => mb_strtolower($place->name);
+            $saved = $city->places()->get()->groupBy($byName);
             $added = $kept = 0;
 
-            foreach (collect($pieces)->groupBy('name') as $name => $sameName) {
+            foreach (collect($pieces)->groupBy($byName) as $name => $sameName) {
                 $known = $saved->get($name, new Collection);
 
-                foreach ($this->streets($sameName->pluck('shape')->all()) as $shape) {
-                    $place = $known->first(fn (Place $place) => $this->isSameStreet($place->shape, $shape));
+                foreach ($this->streets($sameName->all()) as $street) {
+                    $place = $known->first(fn (Place $place) => $this->isSameStreet($place->shape, $street->shape));
 
                     if ($place === null) {
-                        $city->places()->create(['name' => $name, 'shape' => $shape]);
+                        $place = $city->places()->create(['name' => $street->name, 'shape' => $street->shape]);
+                        $this->saveNames($place, $street->names);
                         $added++;
 
                         continue;
                     }
 
-                    $place->update(['shape' => $shape]);
+                    $place->update(['shape' => $street->shape]);
+                    $this->saveNames($place, $street->names);
                     // One saved street is for one found: the next one with this name is another
                     $known = $known->reject(fn (Place $other) => $other->is($place));
                     $kept++;
@@ -60,8 +65,8 @@ final class ImportStreets
      * Joins the pieces that lie near each other. Each piece is compared with the streets made
      * so far, and may connect two of them.
      *
-     * @param  array<Shape>  $pieces  with one name
-     * @return list<Shape>
+     * @param  array<FoundPlace>  $pieces  with one name
+     * @return list<FoundPlace>
      */
     private function streets(array $pieces): array
     {
@@ -69,7 +74,7 @@ final class ImportStreets
         foreach ($pieces as $piece) {
             $apart = [];
             foreach ($streets as $street) {
-                if ($this->isSameStreet($street, $piece)) {
+                if ($this->isSameStreet($street->shape, $piece->shape)) {
                     $piece = $street->join($piece);
                 } else {
                     $apart[] = $street;
@@ -79,6 +84,24 @@ final class ImportStreets
         }
 
         return $streets;
+    }
+
+    /**
+     * Only adds: a name the map has lost is still in old listings.
+     *
+     * @param  list<string>  $names
+     */
+    private function saveNames(Place $place, array $names): void
+    {
+        $rows = [];
+        foreach ($names as $name) {
+            $normalized = PlaceName::of($name)->normalized();
+            // "вулиця Садова" and "ул. Садова" are one name here
+            $rows[$normalized] ??= ['place_id' => $place->id, 'name' => $name, 'normalized' => $normalized];
+        }
+        unset($rows['']);
+
+        PlaceAlias::fillAndInsertOrIgnore(array_values($rows));
     }
 
     private function isSameStreet(Shape $one, Shape $other): bool

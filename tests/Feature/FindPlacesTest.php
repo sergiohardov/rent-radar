@@ -1,0 +1,103 @@
+<?php
+
+use App\Models\City;
+use App\Models\Place;
+use App\Places\FindPlaces;
+use App\Places\PlaceName;
+
+function place(City $city, string $name, string ...$others): Place
+{
+    $place = Place::factory()->for($city)->create(['name' => $name]);
+    foreach ([$name, ...$others] as $one) {
+        $place->names()->firstOrCreate(['normalized' => PlaceName::of($one)->normalized()], ['name' => $one]);
+    }
+
+    return $place;
+}
+
+beforeEach(function () {
+    $this->odesa = City::factory()->create(['name' => 'Одеса']);
+    place($this->odesa, 'вулиця Академіка Сахарова', 'улица Академика Сахарова');
+    place($this->odesa, 'Європейська вулиця', 'Европейская улица', 'Катерининська вулиця', 'Екатерининская улица');
+    place($this->odesa, 'вулиця Нафтовиків');
+    place($this->odesa, 'провулок Нафтовиків');
+    place($this->odesa, 'Садова вулиця');
+    place(City::factory()->create(['name' => 'Київ']), 'Садова вулиця');
+    $this->find = fn (string $text) => app(FindPlaces::class)->find($this->odesa, $text)->places->pluck('name')->all();
+});
+
+it('finds a street by any of its names', function (string $text, array $names) {
+    expect(($this->find)($text))->toBe($names);
+})->with([
+    'as on the map' => ['Європейська вулиця', ['Європейська вулиця']],
+    'in Russian' => ['ул. Европейская', ['Європейська вулиця']],
+    'the old name' => ['Катерининська', ['Європейська вулиця']],
+    'the old name of a site' => ['вул. Невідома(Катерининська)', ['Європейська вулиця']],
+    'without the title' => ['Сахарова', ['вулиця Академіка Сахарова']],
+    'not a part of a word' => ['сад', []],
+    'only in this city' => ['Садова', ['Садова вулиця']],
+    'unknown' => ['вулиця Сезам', []],
+    'nothing' => ['вул.', []],
+    'signs of a search in the database' => ['%', []],
+]);
+
+it('tells a street from a lane when the kind is named', function () {
+    expect(($this->find)('вул. Нафтовиків'))->toBe(['вулиця Нафтовиків'])
+        ->and(($this->find)('пер. Нафтовиків'))->toBe(['провулок Нафтовиків'])
+        // then the person chooses
+        ->and(($this->find)('Нафтовиків'))->toBe(['вулиця Нафтовиків', 'провулок Нафтовиків'])
+        // the kind is wrong, the name is enough
+        ->and(($this->find)('просп. Нафтовиків'))->toHaveCount(2);
+});
+
+it('prefers the whole name to a part of it', function () {
+    place($this->odesa, 'вулиця Сахарова');
+
+    expect(($this->find)('Сахарова'))->toBe(['вулиця Сахарова']);
+});
+
+it('offers names that are alike, but is not sure', function (string $text, array $names) {
+    place($this->odesa, 'Дерибасівська вулиця');
+    place($this->odesa, 'Ольвійська вулиця');
+
+    $found = app(FindPlaces::class)->find($this->odesa, $text);
+
+    expect($found->places->pluck('name')->all())->toBe($names)
+        ->and($found->isSure)->toBeFalse();
+})->with([
+    'the other language' => ['Дерибасовская', ['Дерибасівська вулиця']],
+    'a mistake' => ['Дерибайсівська', ['Дерибасівська вулиця']],
+    // there is no such street here, so only the person can tell
+    'another street' => ['Львівська', ['Ольвійська вулиця']],
+]);
+
+it('is sure of a name written in other letters', function () {
+    place($this->odesa, 'вулиця Капітана Кузнєцова');
+
+    expect(app(FindPlaces::class)->find($this->odesa, 'вул. Капітана Кузнецова'))
+        ->isSure->toBeTrue()
+        ->places->toHaveCount(1);
+});
+
+it('does not take one number for another', function () {
+    place($this->odesa, '54-та лінія');
+
+    expect(($this->find)('53-тя лінія'))->toBe([])
+        ->and(($this->find)('54 линия'))->toBe(['54-та лінія']);
+});
+
+it('offers a few names, the most alike first', function () {
+    foreach (['Мореська', 'Морецька', 'Морелька', 'Моретька', 'Моребька', 'Моремзька'] as $name) {
+        place($this->odesa, "{$name} вулиця");
+    }
+
+    expect(($this->find)('Морезька'))->toHaveCount(5)->and(($this->find)('Морезька')[0])->toBe('Моремзька вулиця');
+});
+
+it('shows what is found', function () {
+    $this->artisan('places:find', ['name' => 'Катерининська'])
+        ->expectsOutputToContain('Европейская улица, Катерининська вулиця')
+        ->assertSuccessful();
+    $this->artisan('places:find', ['name' => 'Сезам'])->expectsOutput('Not in the directory: Сезам')->assertSuccessful();
+    $this->artisan('places:find', ['name' => 'Садова', '--city' => 'Лондон'])->assertFailed();
+});
