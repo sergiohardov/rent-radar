@@ -18,6 +18,7 @@ final class ReadDraft
     public function __construct(
         private readonly DescriptionReader $reader,
         private readonly ReadingLimits $limits,
+        private readonly SettlePlaces $places,
     ) {}
 
     /**
@@ -91,7 +92,12 @@ final class ReadDraft
             return DraftOutcome::Understood;
         }
 
-        $draft->update(['text' => $text, 'description' => $description, 'city_id' => $this->cityId($description)]);
+        $city = $this->city($description);
+        if ($city !== null) {
+            $description = $this->places->settle($description, $city, $city->id === $draft->city_id ? $draft->current() : null);
+        }
+
+        $draft->update(['text' => $text, 'description' => $description, 'city_id' => $city?->id]);
 
         return DraftOutcome::Understood;
     }
@@ -99,10 +105,10 @@ final class ReadDraft
     /**
      * Only when there is nothing to choose from: one city, and the bot searches in it.
      */
-    private function cityId(Description $description): ?int
+    private function city(Description $description): ?City
     {
         return count($description->cities) === 1
-            ? City::searchable()->firstWhere('name', $description->cities[0])?->id
+            ? City::searchable()->firstWhere('name', $description->cities[0])
             : null;
     }
 }

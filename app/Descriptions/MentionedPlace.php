@@ -2,18 +2,56 @@
 
 namespace App\Descriptions;
 
+use App\Places\PlaceKind;
+
 /**
- * A place in the words of the person. Which street or district it is, the code finds later.
+ * A place in the words of the person, and which one of the directory it is.
  */
 final readonly class MentionedPlace
 {
     /**
      * @param  string|null  $within  a larger place named with it: one street name may be in two districts
      * @param  bool  $wanted  false: the person does not want to live there
+     * @param  int|null  $placeId  the place in the directory, null while it is not clear or there is no such
+     * @param  bool  $isSettled  true: found for sure, chosen by the person, or they go on without it
+     * @param  list<int>  $options  places it may be, for the person to choose from
      */
     public function __construct(
         public string $mention,
         public ?string $within,
         public bool $wanted,
+        public PlaceKind $kind = PlaceKind::District,
+        public ?int $placeId = null,
+        public bool $isSettled = false,
+        public array $options = [],
     ) {}
+
+    /**
+     * For now only streets are in the directory, the rest is only shown.
+     */
+    public function isLookedFor(): bool
+    {
+        return $this->wanted && $this->kind === PlaceKind::Street;
+    }
+
+    public function needsAnswer(): bool
+    {
+        return $this->isLookedFor() && ! $this->isSettled;
+    }
+
+    /**
+     * @param  int|null  $placeId  null: the person goes on without it
+     */
+    public function settled(?int $placeId): self
+    {
+        return new self($this->mention, $this->within, $this->wanted, $this->kind, $placeId, isSettled: true);
+    }
+
+    /**
+     * @param  list<int>  $options
+     */
+    public function unclear(array $options): self
+    {
+        return new self($this->mention, $this->within, $this->wanted, $this->kind, options: $options);
+    }
 }

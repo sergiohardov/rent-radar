@@ -68,6 +68,14 @@ class Search extends Model
     }
 
     /**
+     * @return HasMany<SearchPlace, $this>
+     */
+    public function places(): HasMany
+    {
+        return $this->hasMany(SearchPlace::class)->orderBy('id');
+    }
+
+    /**
      * @return HasMany<Decision, $this>
      */
     public function decisions(): HasMany

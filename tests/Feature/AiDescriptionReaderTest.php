@@ -14,6 +14,7 @@ use App\Models\SearchCriterion;
 use App\Models\Settings;
 use App\Models\User;
 use App\Money\Currency;
+use App\Places\PlaceKind;
 use App\Questions\Answer;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -60,6 +61,7 @@ function beforeCorrection(): Description
 {
     return FakeDescriptionReader::description(
         priceMax: 15000, roomsMin: 2, roomsMax: 2, floorMax: 10, notLastFloor: true, areaMin: 40,
+        places: [new MentionedPlace('Сахарова', null, true, PlaceKind::Street, 5, isSettled: true), new MentionedPlace('Черёмушки', null, false)],
         wishes: [
             new DescribedWish('Можна з котом', 7, 'Чи можна жити з котом?', Answer::Yes, required: true),
             new DescribedWish('Посудомийна машина', 8, 'Чи є посудомийна машина?', Answer::Yes, required: false),
@@ -77,7 +79,7 @@ it('turns the answer into the conditions of a search', function () {
     $description = understand([
         'price_max' => 400, 'currency' => 'USD', 'rooms_min' => 2, 'rooms_max' => 2, 'euro_two_room' => 'reject',
         'floor_min' => 2, 'floor_max' => 10, 'not_last_floor' => true, 'area_min' => 40,
-        'places' => [['mention' => 'район Сахарова', 'within' => 'посёлок Котовского', 'wanted' => true]],
+        'places' => [['mention' => 'район Сахарова', 'kind' => 'district', 'within' => 'посёлок Котовского', 'wanted' => true]],
         'wishes' => [wish('Чи можна жити з котом?', $cat->id, wish: 'Можна з котом'), wish('Чи є балкон?', required: false, wish: 'Балкон')],
         'unclear' => ['уютная'],
     ]);
@@ -171,7 +173,7 @@ it('shows back phrases, not essays', function () {
 
     $description = understand([
         'unclear' => array_fill(0, 30, $essay),
-        'places' => [['mention' => $essay, 'within' => "{$essay} і ще", 'wanted' => true]],
+        'places' => [['mention' => $essay, 'kind' => 'street', 'within' => "{$essay} і ще", 'wanted' => true]],
     ]);
 
     expect($description->unclear)->toHaveCount(10)
@@ -184,9 +186,9 @@ it('asks one question once', function () {
 
 it('drops a larger place named twice, but not one named for itself', function () {
     $places = understand(['places' => [
-        ['mention' => 'район Сахарова', 'within' => 'посёлок Котовского', 'wanted' => true],
-        ['mention' => 'Посёлок Котовского', 'within' => null, 'wanted' => true],
-        ['mention' => 'Черёмушки', 'within' => null, 'wanted' => false],
+        ['mention' => 'район Сахарова', 'kind' => 'district', 'within' => 'посёлок Котовского', 'wanted' => true],
+        ['mention' => 'Посёлок Котовского', 'kind' => 'district', 'within' => null, 'wanted' => true],
+        ['mention' => 'Черёмушки', 'kind' => 'district', 'within' => null, 'wanted' => false],
     ]])->places;
 
     expect(array_column($places, 'mention'))->toBe(['район Сахарова', 'Черёмушки']);
@@ -242,6 +244,7 @@ it('keeps what a correction does not touch, even when the model has lost it', fu
         ->and($after->search(City::factory()->make())->only('rooms_min', 'rooms_max', 'floor_max', 'not_last_floor', 'area_min'))
         ->toBe(['rooms_min' => 2, 'rooms_max' => 2, 'floor_max' => 10, 'not_last_floor' => true, 'area_min' => 40])
         ->and($after->wishes)->toEqual($before->wishes)
+        ->and($after->places)->toEqual($before->places)
         ->and($after->cities)->toBe(['Одеса']);
 });
 
@@ -298,7 +301,7 @@ it('shows the model the search as it is now, as data', function () {
     Http::assertSent(function (Request $request) {
         $sent = Str::after(json_encode($request['input'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'Known questions:');
 
-        return str_contains($sent, '<current>\\ncity: Одеса\\nprice: up to 15000 UAH\\nrooms: 2 to 2, euro two-room: flag\\nfloor: any to 10, not the last\\narea: 40 to any\\n')
+        return str_contains($sent, '<current>\\ncity: Одеса\\nprice: up to 15000 UAH\\nrooms: 2 to 2, euro two-room: flag\\nfloor: any to 10, not the last\\narea: 40 to any\\nplaces: Сахарова (street); not Черёмушки (district)\\n')
             && str_contains($sent, '1. Можна з котом - Чи можна жити з котом? required\\n2. Посудомийна машина - Чи є посудомийна машина? optional\\n</current>');
     });
 });

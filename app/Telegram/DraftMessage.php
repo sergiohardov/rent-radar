@@ -2,10 +2,9 @@
 
 namespace App\Telegram;
 
-use App\Descriptions\Description;
 use App\Descriptions\DraftStep;
-use App\Descriptions\MentionedPlace;
 use App\Models\City;
+use App\Models\Place;
 use App\Models\SearchDraft;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
@@ -26,6 +25,7 @@ final class DraftMessage
             DraftStep::Retry => __('draft.failed'),
             DraftStep::Change => $this->changeQuestion($draft),
             DraftStep::City => $this->cityQuestion($draft),
+            DraftStep::Place => $this->placeQuestion($draft),
             DraftStep::Confirm => $this->understood($draft),
         };
     }
@@ -40,6 +40,7 @@ final class DraftMessage
             DraftStep::Change => [[$this->button('edit', $draft)], [$cancel]],
             DraftStep::Retry => [[$this->button('retry', $draft)], [$rewrite, $cancel]],
             DraftStep::City => [...$this->cityRows($draft), [$rewrite, $cancel]],
+            DraftStep::Place => [...$this->placeRows($draft), [$this->button('no-place', $draft, $draft->version())], [$cancel]],
             DraftStep::Confirm => [[$this->button('confirm', $draft, $draft->version()), $cancel], [$this->button('edit', $draft)]],
         };
 
@@ -87,6 +88,34 @@ final class DraftMessage
         return $rows;
     }
 
+    private function placeQuestion(SearchDraft $draft): string
+    {
+        $place = $draft->unclearPlace();
+        assert($place !== null && $draft->city !== null);
+
+        return __($place->options === [] ? 'draft.place.unknown' : 'draft.place.choose', [
+            'mention' => e($place->mention),
+            'city' => e($draft->city->name),
+        ]);
+    }
+
+    /**
+     * @return list<list<InlineKeyboardButton>>
+     */
+    private function placeRows(SearchDraft $draft): array
+    {
+        $options = $draft->unclearPlace()->options ?? [];
+        $names = Place::findMany($options)->pluck('name', 'id');
+
+        $rows = [];
+        // In the order of the search: the most alike is the first
+        foreach ($options as $id) {
+            $rows[] = [new InlineKeyboardButton($names[$id] ?? '?', callback_data: "draft:place:{$draft->id}:{$id}")];
+        }
+
+        return $rows;
+    }
+
     private function understood(SearchDraft $draft): string
     {
         $description = $draft->description;
@@ -95,27 +124,11 @@ final class DraftMessage
         return collect([
             '<b>'.__('draft.understood').'</b>',
             $this->summary->details($description->search($draft->city)),
-            $this->places($description),
             $description->unclear !== [] ? __('draft.unclear', ['what' => e(implode('; ', $description->unclear))]) : null,
             __('draft.confirm'),
         ])
             ->filter()
             ->implode("\n\n");
-    }
-
-    private function places(Description $description): ?string
-    {
-        if ($description->places === []) {
-            return null;
-        }
-
-        $lines = array_map(function (MentionedPlace $place) {
-            $name = e($place->mention).($place->within !== null ? ' ('.e($place->within).')' : '');
-
-            return '• '.($place->wanted ? $name : __('draft.places.except', ['place' => $name]));
-        }, $description->places);
-
-        return '<b>'.__('draft.places.title')."</b>\n".implode("\n", $lines)."\n\n".__('draft.places.not_yet');
     }
 
     /**

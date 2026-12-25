@@ -22,7 +22,7 @@ final class FindPlaces
     private const ALIKE = 0.75;
 
     /** As many as a person can choose from */
-    private const MAX_ALIKE = 5;
+    public const MAX_ALIKE = 5;
 
     public function find(City $city, string $text): FoundPlaces
     {

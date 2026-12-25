@@ -22,8 +22,7 @@ final readonly class Correction
         'area_min' => ['areaMin'],
         'area_max' => ['areaMax'],
         'wishes' => ['wishes'],
-        // A search does not keep them yet, they are only in the text: always as the model has read them
-        'places' => [],
+        'places' => ['places'],
     ];
 
     /**

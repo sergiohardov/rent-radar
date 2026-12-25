@@ -5,8 +5,10 @@ namespace App\Telegram;
 use App\Descriptions\ConfirmDraft;
 use App\Descriptions\DraftOutcome;
 use App\Descriptions\DraftStep;
+use App\Descriptions\MentionedPlace;
 use App\Descriptions\ReadDraft;
 use App\Descriptions\ReadingLimits;
+use App\Descriptions\SettlePlaces;
 use App\Models\City;
 use App\Models\SearchDraft;
 use SergiX44\Nutgram\Nutgram;
@@ -26,6 +28,7 @@ class DraftHandler
         private readonly ConfirmDraft $confirmation,
         private readonly DraftMessage $message,
         private readonly SearchSummary $summary,
+        private readonly SettlePlaces $places,
     ) {}
 
     /**
@@ -99,8 +102,35 @@ class DraftHandler
         $draft = $this->pressed($bot, $id);
         $city = City::searchable()->find($cityId);
 
-        if ($city !== null && $draft->step() === DraftStep::City) {
-            $draft->update(['text' => $draft->textWith($city->name), 'city_id' => $city->id]);
+        if ($city !== null && $draft->description !== null && $draft->step() === DraftStep::City) {
+            $draft->update([
+                'text' => $draft->textWith($city->name),
+                'city_id' => $city->id,
+                'description' => $this->places->settle($draft->description, $city),
+            ]);
+        }
+
+        $this->show($bot, $draft);
+    }
+
+    public function choosePlace(Nutgram $bot, string $id, string $placeId): void
+    {
+        $draft = $this->pressed($bot, $id);
+
+        // Under an old message: the bot asks about another place now
+        if (in_array((int) $placeId, $draft->unclearPlace()->options ?? [], true)) {
+            $this->settlePlace($draft, (int) $placeId);
+        }
+
+        $this->show($bot, $draft);
+    }
+
+    public function skipPlace(Nutgram $bot, string $id, string $version): void
+    {
+        $draft = $this->pressed($bot, $id);
+
+        if ($draft->version() === $version) {
+            $this->settlePlace($draft, null);
         }
 
         $this->show($bot, $draft);
@@ -148,6 +178,23 @@ class DraftHandler
         $draft->search === null
             ? PressedMessage::edit($bot, __('draft.canceled'))
             : $this->mySearch->show($bot, $draft->search);
+    }
+
+    /**
+     * The answer about the place the bot asks for now.
+     */
+    private function settlePlace(SearchDraft $draft, ?int $placeId): void
+    {
+        $asked = $draft->unclearPlace();
+        if ($asked === null || $draft->description === null) {
+            return;
+        }
+
+        $draft->update(['description' => $draft->description->withPlaces(array_map(
+            // The same name said twice is the same place
+            fn (MentionedPlace $place) => $place->needsAnswer() && $place->mention === $asked->mention ? $place->settled($placeId) : $place,
+            $draft->description->places,
+        ))]);
     }
 
     /**

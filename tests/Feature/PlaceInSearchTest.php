@@ -1,0 +1,162 @@
+<?php
+
+use App\Descriptions\DraftStep;
+use App\Descriptions\MentionedPlace;
+use App\Models\City;
+use App\Models\Place;
+use App\Models\Search;
+use App\Models\SearchDraft;
+use App\Models\User;
+use App\Places\PlaceKind;
+use App\Places\PlaceName;
+use Tests\Fakes\FakeDescriptionReader;
+
+// A person names a street: the bot finds it in the directory or asks
+
+function street(City $city, string $name): Place
+{
+    $place = Place::factory()->for($city)->create(['name' => $name]);
+    $place->names()->create(['name' => $name, 'normalized' => PlaceName::of($name)->normalized()]);
+
+    return $place;
+}
+
+function named(string $mention, bool $wanted = true, PlaceKind $kind = PlaceKind::Street): MentionedPlace
+{
+    return new MentionedPlace($mention, null, $wanted, $kind);
+}
+
+beforeEach(function () {
+    $this->user = User::factory()->create(['telegram_id' => 1]);
+    $this->odesa = cityWithFeed('Одеса');
+    $this->sakharova = street($this->odesa, 'вулиця Академіка Сахарова');
+    $this->oil = street($this->odesa, 'вулиця Нафтовиків');
+    $this->oilLane = street($this->odesa, 'провулок Нафтовиків');
+    SearchDraft::factory()->create(['user_id' => $this->user->id]);
+    // The person describes the flat, and the model has read these places in it
+    $this->describe = function (MentionedPlace ...$places) {
+        modelUnderstands(FakeDescriptionReader::description(places: $places));
+
+        return say('Двушка в Одессе на этих улицах');
+    };
+});
+
+it('shows the street it has found and keeps it in the search', function () {
+    ($this->describe)(named('Сахарова'))
+        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), "<b>Де саме:</b>\n• вулиця Академіка Сахарова\n\nВраховувати місце я ще вчуся"), 1);
+
+    $draft = SearchDraft::sole();
+    press("draft:confirm:{$draft->id}:{$draft->version()}")
+        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), '• вулиця Академіка Сахарова'), 1);
+
+    expect(Search::sole()->places->sole()->only('place_id', 'kind', 'mention', 'wanted'))->toBe([
+        'place_id' => $this->sakharova->id, 'kind' => PlaceKind::Street, 'mention' => 'Сахарова', 'wanted' => true,
+    ]);
+});
+
+it('asks when several streets have such a name', function () {
+    ($this->describe)(named('Нафтовиків'))
+        ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'За назвою «Нафтовиків» я знайшов ось що.')
+            && array_slice(array_keys(buttonsIn($request)), 0, 3) === ['вулиця Нафтовиків', 'провулок Нафтовиків', 'Шукати без цієї вулиці'], 1);
+
+    $draft = SearchDraft::sole();
+    expect($draft->step())->toBe(DraftStep::Place);
+
+    press("draft:place:{$draft->id}:{$this->oilLane->id}")
+        ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), '<b>Зрозумів так</b>')
+            && str_contains($request->getRaw('text'), '• провулок Нафтовиків'), 1);
+    expect($draft->refresh()->description->places[0]->placeId)->toBe($this->oilLane->id);
+});
+
+it('asks when the name is only alike', function () {
+    ($this->describe)(named('Нефтовиків'))
+        ->assertRaw(fn ($request) => in_array('вулиця Нафтовиків', array_keys(buttonsIn($request)), true), 1);
+
+    expect(SearchDraft::sole()->step())->toBe(DraftStep::Place);
+});
+
+it('asks to write in other words when it does not know the street', function () {
+    ($this->describe)(named('Сезам <b>'))
+        ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'Не знаю вулиці «Сезам &lt;b&gt;» у місті Одеса.')
+            && array_keys(buttonsIn($request)) === ['Шукати без цієї вулиці', 'Скасувати'], 1);
+
+    $reader = modelUnderstands(FakeDescriptionReader::description(places: [named('Сахарова')]));
+    say('Сахарова')->assertRaw(fn ($request) => str_contains($request->getRaw('text'), '• вулиця Академіка Сахарова'), 1);
+
+    // the model learns which place the answer is about
+    expect($reader->texts)->toBe(["Двушка в Одессе на этих улицах\nМісце «Сезам <b>»: Сахарова"]);
+});
+
+it('goes on without the street when the person says so', function () {
+    ($this->describe)(named('Сезам'), named('Сахарова'));
+    $draft = SearchDraft::sole();
+
+    press("draft:no-place:{$draft->id}:{$draft->version()}")
+        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), "• Сезам - такої вулиці не знаю\n• вулиця Академіка Сахарова"), 1);
+    press("draft:confirm:{$draft->id}:{$draft->refresh()->version()}");
+
+    expect(Search::sole()->places->pluck('place_id')->all())->toBe([null, $this->sakharova->id]);
+});
+
+it('asks about one street at a time and never twice', function () {
+    ($this->describe)(named('Нафтовиків'), named('Сезам'));
+    $draft = SearchDraft::sole();
+    $old = $draft->version();
+
+    press("draft:place:{$draft->id}:{$this->oil->id}")
+        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), '«Сезам»'), 1);
+    // the buttons of the first question are old now
+    press("draft:place:{$draft->id}:{$this->oilLane->id}");
+    press("draft:no-place:{$draft->id}:{$old}");
+    expect($draft->refresh()->step())->toBe(DraftStep::Place)
+        ->and($draft->description->places[0]->placeId)->toBe($this->oil->id);
+    press("draft:no-place:{$draft->id}:{$draft->version()}");
+
+    // a correction makes the model read all of it again
+    modelUnderstands(FakeDescriptionReader::description(priceMax: 17000, places: [named('Нафтовиків'), named('Сезам')]));
+    say('до 17')->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), '<b>Зрозумів так</b>')
+        && str_contains($request->getRaw('text'), '• вулиця Нафтовиків'), 1);
+});
+
+it('takes namesakes for one street: a listing does not tell them apart', function () {
+    street($this->odesa, 'Сонячна вулиця');
+    street($this->odesa, 'Сонячна вулиця');
+
+    ($this->describe)(named('Сонячна'))
+        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), '• Сонячна вулиця'), 1);
+});
+
+it('only shows what it cannot look for yet', function () {
+    ($this->describe)(named('Аркадія', kind: PlaceKind::District), named('Сезам', wanted: false))
+        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), "• Аркадія\n• крім: Сезам"), 1);
+});
+
+it('looks for the street in the city the person has chosen', function () {
+    $kyiv = cityWithFeed('Київ');
+    $inKyiv = street($kyiv, 'вулиця Академіка Сахарова');
+    modelUnderstands(FakeDescriptionReader::description(cities: [], places: [named('Сахарова')]));
+    say('Двушка на Сахарова');
+    $draft = SearchDraft::sole();
+
+    press("draft:city:{$draft->id}:{$kyiv->id}");
+    expect($draft->refresh()->description->places[0]->placeId)->toBe($inKyiv->id);
+
+    modelUnderstands(FakeDescriptionReader::description(cities: ['Одеса'], places: $draft->description->places));
+    say('ні, в Одесі');
+    expect($draft->refresh()->description->places[0]->placeId)->toBe($this->sakharova->id);
+});
+
+it('keeps the street when the search is changed by buttons', function () {
+    ($this->describe)(named('Сахарова'));
+    $draft = SearchDraft::sole();
+    press("draft:confirm:{$draft->id}:{$draft->version()}");
+    $search = Search::sole();
+
+    press("search:change:{$search->id}");
+    $draft = SearchDraft::sole();
+    press("draft:rooms:{$draft->id}:3");
+    press("draft:confirm:{$draft->id}:{$draft->refresh()->version()}");
+
+    expect($search->refresh()->rooms_min)->toBe(3)
+        ->and($search->places->sole()->place_id)->toBe($this->sakharova->id);
+});

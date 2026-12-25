@@ -15,6 +15,8 @@ enum DraftStep
     case Change;
     /** The bot has asked which city */
     case City;
+    /** The bot does not know which place the person means */
+    case Place;
     /** The bot has shown how it understood, and waits for a button or a correction */
     case Confirm;
 
