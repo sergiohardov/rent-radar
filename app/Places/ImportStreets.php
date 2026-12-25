@@ -32,17 +32,17 @@ final class ImportStreets
         return DB::transaction(function () use ($city, $pieces) {
             // "Проспект" and "проспект": different people draw the pieces of one street
             $byName = fn (Place|FoundPlace $place) => mb_strtolower($place->name);
-            $saved = $city->places()->get()->groupBy($byName);
+            $saved = $city->places()->where('kind', PlaceKind::Street)->get()->groupBy($byName);
             $added = $kept = 0;
 
             foreach (collect($pieces)->groupBy($byName) as $name => $sameName) {
                 $known = $saved->get($name, new Collection);
 
                 foreach ($this->streets($sameName->all()) as $street) {
-                    $place = $known->first(fn (Place $place) => $this->isSameStreet($place->shape, $street->shape));
+                    $place = $known->first(fn (Place $place) => $place->shape !== null && $this->isSameStreet($place->shape, $street->shape));
 
                     if ($place === null) {
-                        $place = $city->places()->create(['name' => $street->name, 'shape' => $street->shape]);
+                        $place = $city->places()->create(['kind' => PlaceKind::Street, 'name' => $street->name, 'shape' => $street->shape]);
                         $this->saveNames($place, $street->names);
                         $added++;
 

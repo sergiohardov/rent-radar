@@ -3,6 +3,7 @@
 use App\Models\City;
 use App\Models\Place;
 use App\Places\FindPlaces;
+use App\Places\PlaceKind;
 use App\Places\PlaceName;
 
 function place(City $city, string $name, string ...$others): Place
@@ -92,6 +93,15 @@ it('offers a few names, the most alike first', function () {
     }
 
     expect(($this->find)('Морезька'))->toHaveCount(5)->and(($this->find)('Морезька')[0])->toBe('Моремзька вулиця');
+});
+
+it('looks among the places of one kind or of all', function () {
+    place($this->odesa, 'Садова')->update(['kind' => PlaceKind::District]);
+    $find = fn (?PlaceKind $kind) => app(FindPlaces::class)->find($this->odesa, 'Садова', $kind)->places->pluck('name')->all();
+
+    expect($find(PlaceKind::Street))->toBe(['Садова вулиця'])
+        ->and($find(PlaceKind::District))->toBe(['Садова'])
+        ->and($find(null))->toBe(['Садова', 'Садова вулиця']);
 });
 
 it('shows what is found', function () {

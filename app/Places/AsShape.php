@@ -12,15 +12,13 @@ use Illuminate\Database\Eloquent\Model;
  */
 final class AsShape implements CastsAttributes
 {
-    public function get(Model $model, string $key, mixed $value, array $attributes): Shape
+    public function get(Model $model, string $key, mixed $value, array $attributes): ?Shape
     {
-        return new Shape(json_decode($value, true, flags: JSON_THROW_ON_ERROR));
+        return $value === null ? null : new Shape(json_decode($value, true, flags: JSON_THROW_ON_ERROR));
     }
 
-    public function set(Model $model, string $key, mixed $value, array $attributes): string
+    public function set(Model $model, string $key, mixed $value, array $attributes): ?string
     {
-        assert($value instanceof Shape);
-
-        return json_encode($value->lines, JSON_THROW_ON_ERROR);
+        return $value === null ? null : json_encode($value->lines, JSON_THROW_ON_ERROR);
     }
 }

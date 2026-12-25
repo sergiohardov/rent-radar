@@ -17,6 +17,8 @@ it('writes a name in one way', function (string $name, string $normalized, ?stri
     ['1-я линия', '1', 'line'],
     ['вулиця Салтикова-Щедріна', 'saltikova sedrina', 'street'],
     ['вул.', '', 'street'],
+    ['район Черёмушки', 'ceremuski', 'district'],
+    ['р-н Аркадія', 'arkadia', 'district'],
 ]);
 
 it('does not mind close letters', function (string $one, string $other) {

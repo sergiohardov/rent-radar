@@ -2,6 +2,7 @@
 
 use App\Models\City;
 use App\Models\Place;
+use App\Places\PlaceKind;
 use App\Places\Shape;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Psr7\Request as PsrRequest;
@@ -51,6 +52,16 @@ it('makes one street of its pieces', function () {
         ->and($street->city_id)->toBe($this->odesa->id)
         ->and($street->shape->lines)->toHaveCount(3)
         ->and($street->shape->lines[0])->toBe([[46.48, 30.72], [46.4809, 30.72]]);
+});
+
+it('leaves the districts alone', function () {
+    $district = Place::factory()->for($this->odesa)->create(['name' => 'Дерибасівка', 'kind' => PlaceKind::District, 'shape' => null]);
+    mapHas(way('Дерибасівка', 46.48));
+
+    $this->artisan('places:import Одеса')
+        ->expectsOutput('Одеса: streets added 1, updated 0, not on the map any more 0');
+
+    expect($district->refresh()->shape)->toBeNull();
 });
 
 it('does not mind capital letters', function () {

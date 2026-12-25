@@ -35,14 +35,15 @@ class FindPlace extends Command
         }
 
         $this->info($found->isSure ? 'Found:' : 'Not in the directory, but these are alike:');
-        $this->table(['Id', 'Place', 'Other names', 'On the map'], $found->places->map(function (Place $place) {
-            [$lat, $lng] = $place->shape->lines[0][0];
+        $this->table(['Id', 'Kind', 'Place', 'Other names', 'On the map'], $found->places->map(function (Place $place) {
+            [$lat, $lng] = $place->shape->lines[0][0] ?? [null, null];
 
             return [
                 $place->id,
+                $place->kind->value,
                 $place->name,
                 $place->names->pluck('name')->reject($place->name)->implode(', '),
-                "https://www.openstreetmap.org/?mlat={$lat}&mlon={$lng}#map=16/{$lat}/{$lng}",
+                $lat === null ? '' : "https://www.openstreetmap.org/?mlat={$lat}&mlon={$lng}#map=16/{$lat}/{$lng}",
             ];
         })->all());
 
