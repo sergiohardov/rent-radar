@@ -40,6 +40,8 @@ $bot->group(function (Nutgram $bot) {
     // The buttons while a search is being created or changed
     $bot->onCallbackQueryData('draft:retry:{id}', [DraftHandler::class, 'retry']);
     $bot->onCallbackQueryData('draft:city:{id}:{cityId}', [DraftHandler::class, 'chooseCity']);
+    $bot->onCallbackQueryData('draft:place:{id}:{placeId}', [DraftHandler::class, 'choosePlace']);
+    $bot->onCallbackQueryData('draft:no-place:{id}:{version}', [DraftHandler::class, 'skipPlace']);
     $bot->onCallbackQueryData('draft:confirm:{id}:{version}', [DraftHandler::class, 'confirm']);
     $bot->onCallbackQueryData('draft:rewrite:{id}', [DraftHandler::class, 'rewrite']);
     $bot->onCallbackQueryData('draft:cancel:{id}', [DraftHandler::class, 'cancel']);

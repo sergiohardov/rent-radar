@@ -5,6 +5,7 @@ namespace App\Descriptions;
 use App\Ai\ModelUsage;
 use App\Matching\EuroTwoRoomChoice;
 use App\Money\Currency;
+use App\Places\PlaceKind;
 use App\Questions\Answer;
 use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
 use Illuminate\Database\Eloquent\Model;
@@ -30,7 +31,11 @@ final class AsDescription implements CastsAttributes
             'housing' => Housing::from($data['housing']),
             'currency' => Currency::from($data['currency']),
             'euroTwoRoom' => EuroTwoRoomChoice::from($data['euroTwoRoom']),
-            'places' => array_map(fn (array $place) => new MentionedPlace(...$place), $data['places']),
+            'places' => array_map(
+                // Drafts from before the kinds have none
+                fn (array $place) => new MentionedPlace(...[...$place, 'kind' => PlaceKind::from($place['kind'] ?? 'district')]),
+                $data['places'],
+            ),
             'wishes' => array_map(
                 fn (array $wish) => new DescribedWish(...[...$wish, 'expected' => Answer::from($wish['expected'])]),
                 $data['wishes'],

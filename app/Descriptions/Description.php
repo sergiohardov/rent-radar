@@ -7,6 +7,7 @@ use App\Matching\EuroTwoRoomChoice;
 use App\Models\City;
 use App\Models\Search;
 use App\Models\SearchCriterion;
+use App\Models\SearchPlace;
 use App\Money\Currency;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -46,8 +47,7 @@ final readonly class Description
     ) {}
 
     /**
-     * The other way round: a search the person has, to be changed without the model. The
-     * places are only in its text, because a search does not keep them yet.
+     * The other way round: a search the person has, to be changed without the model.
      */
     public static function of(Search $search): self
     {
@@ -65,7 +65,10 @@ final readonly class Description
             notLastFloor: $search->not_last_floor,
             areaMin: $search->area_min,
             areaMax: $search->area_max,
-            places: [],
+            places: array_values($search->places->map(fn (SearchPlace $place) => new MentionedPlace(
+                // It was settled before the search was saved
+                $place->mention, $place->within, $place->wanted, $place->kind, $place->place_id, isSettled: true,
+            ))->all()),
             wishes: array_values($search->wishes->map(fn (SearchCriterion $wish) => new DescribedWish(
                 $wish->wish, $wish->criterion_id, $wish->criterion->question, $wish->expected, $wish->required,
             ))->all()),
@@ -95,6 +98,14 @@ final readonly class Description
     }
 
     /**
+     * @param  list<MentionedPlace>  $places
+     */
+    public function withPlaces(array $places): self
+    {
+        return new self(...[...get_object_vars($this), 'places' => $places]);
+    }
+
+    /**
      * The search as it would be. It is not saved: the person has not confirmed it.
      */
     public function search(City $city): Search
@@ -106,7 +117,14 @@ final readonly class Description
                 'wish' => $wish->wish,
                 'expected' => $wish->expected,
                 'required' => $wish->required,
-            ]), $this->wishes)));
+            ]), $this->wishes)))
+            ->setRelation('places', new Collection(array_map(fn (MentionedPlace $place) => new SearchPlace([
+                'place_id' => $place->placeId,
+                'kind' => $place->kind,
+                'mention' => $place->mention,
+                'within' => $place->within,
+                'wanted' => $place->wanted,
+            ]), $this->places)));
     }
 
     /**

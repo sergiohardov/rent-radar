@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Descriptions\AsDescription;
 use App\Descriptions\Description;
 use App\Descriptions\DraftStep;
+use App\Descriptions\MentionedPlace;
 use Database\Factories\SearchDraftFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -65,11 +66,23 @@ class SearchDraft extends Model
     public function step(): DraftStep
     {
         return match (true) {
-            $this->description !== null => $this->city_id === null ? DraftStep::City : DraftStep::Confirm,
+            $this->description !== null => match (true) {
+                $this->city_id === null => DraftStep::City,
+                $this->unclearPlace() !== null => DraftStep::Place,
+                default => DraftStep::Confirm,
+            },
             $this->search_id !== null => DraftStep::Change,
             $this->text !== null => DraftStep::Retry,
             default => DraftStep::Describe,
         };
+    }
+
+    /**
+     * The bot asks about one place at a time.
+     */
+    public function unclearPlace(): ?MentionedPlace
+    {
+        return array_find($this->description->places ?? [], fn (MentionedPlace $place) => $place->needsAnswer());
     }
 
     /**
@@ -81,6 +94,7 @@ class SearchDraft extends Model
         return match ($this->step()) {
             DraftStep::Describe, DraftStep::Retry => $message,
             DraftStep::City => "{$this->text}\nМісто: {$message}",
+            DraftStep::Place => "{$this->text}\nМісце «{$this->unclearPlace()?->mention}»: {$message}",
             DraftStep::Change, DraftStep::Confirm => "{$this->text}\n".self::CORRECTION.$message,
         };
     }
@@ -130,7 +144,7 @@ class SearchDraft extends Model
      */
     public function version(): string
     {
-        return substr(md5($this->text.$this->city_id), 0, 8);
+        return substr(md5($this->text.$this->city_id.json_encode($this->description?->places)), 0, 8);
     }
 
     /**

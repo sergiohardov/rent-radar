@@ -27,7 +27,7 @@ final class ConfirmDraft
         return DB::transaction(function () use ($draft) {
             // The second of two presses waits here and then finds no draft
             $draft = SearchDraft::lockForUpdate()->find($draft->id);
-            if ($draft?->description === null || $draft->city === null) {
+            if ($draft?->description === null || $draft->city === null || $draft->unclearPlace() !== null) {
                 return null;
             }
 
@@ -44,6 +44,8 @@ final class ConfirmDraft
             ])->save();
 
             $this->saveWishes($search, $draft->description);
+            $search->places()->delete();
+            $search->places()->saveMany($draft->description->search($draft->city)->places);
             $this->matchWaitingAgain($search);
             $draft->delete();
 

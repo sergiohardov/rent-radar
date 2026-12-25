@@ -13,6 +13,7 @@ use App\Models\ModelCall;
 use App\Models\SearchCriterion;
 use App\Models\User;
 use App\Money\Currency;
+use App\Places\PlaceKind;
 use App\Questions\Answer;
 use Illuminate\Support\Str;
 
@@ -114,6 +115,10 @@ final class AiDescriptionReader implements DescriptionReader
             "rooms: {$range($current->roomsMin, $current->roomsMax)}, euro two-room: {$current->euroTwoRoom->value}",
             "floor: {$range($current->floorMin, $current->floorMax)}".($current->notLastFloor ? ', not the last' : ''),
             "area: {$range($current->areaMin, $current->areaMax)}",
+            'places: '.(implode('; ', array_map(
+                fn (MentionedPlace $place) => ($place->wanted ? '' : 'not ')."{$place->mention} ({$place->kind->value})",
+                $current->places,
+            )) ?: 'any'),
             'wishes:',
             ...($wishes ?: ['none']),
         ]);
@@ -162,7 +167,7 @@ final class AiDescriptionReader implements DescriptionReader
      * The model may name the larger place twice, with the smaller one and on its own.
      * Alone it would mean the whole district.
      *
-     * @param  array<array{mention: string, within: string|null, wanted: bool}>  $places
+     * @param  array<array{mention: string, kind: string, within: string|null, wanted: bool}>  $places
      * @return list<MentionedPlace>
      */
     private function places(array $places): array
@@ -181,6 +186,7 @@ final class AiDescriptionReader implements DescriptionReader
                 Str::limit($place['mention'], self::MAX_PHRASE),
                 $place['within'] === null ? null : Str::limit($place['within'], self::MAX_PHRASE),
                 $place['wanted'],
+                PlaceKind::from($place['kind']),
             ),
             array_slice(array_values($separate), 0, self::MAX_PHRASES),
         );

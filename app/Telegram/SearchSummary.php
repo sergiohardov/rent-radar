@@ -5,6 +5,9 @@ namespace App\Telegram;
 use App\Matching\EuroTwoRoomChoice;
 use App\Models\Search;
 use App\Models\SearchCriterion;
+use App\Models\SearchPlace;
+use App\Places\PlaceKind;
+use App\Places\PlaceName;
 use Illuminate\Support\Collection;
 
 /**
@@ -23,7 +26,7 @@ final class SearchSummary
     }
 
     /**
-     * Only the conditions and the wishes, also of a search that is not saved yet.
+     * Only the conditions, the wishes and the places, also of a search that is not saved yet.
      */
     public function details(Search $search): string
     {
@@ -33,6 +36,7 @@ final class SearchSummary
             implode("\n", $this->conditions($search)),
             $this->wishes(__('search.required'), $required),
             $this->wishes(__('search.optional'), $optional),
+            $this->places($search),
         ])
             ->filter()
             ->implode("\n\n");
@@ -66,6 +70,30 @@ final class SearchSummary
                 .($search->not_last_floor ? __('search.not_last_floor') : ''),
             'area' => $this->limits('area', $search->area_min, $search->area_max),
         ];
+    }
+
+    private function places(Search $search): ?string
+    {
+        if ($search->places->isEmpty()) {
+            return null;
+        }
+
+        $lines = $search->places->map(function (SearchPlace $place) {
+            $name = e(match (true) {
+                $place->place === null => $place->mention.($place->within !== null ? " ({$place->within})" : ''),
+                // "Черняховського" is "вулиця Артура Савельєва" now, and the person may not know it
+                array_diff(PlaceName::of($place->mention)->words, PlaceName::of($place->place->name)->words) !== [] => "{$place->place->name} ({$place->mention})",
+                default => $place->place->name,
+            });
+
+            return '• '.match (true) {
+                ! $place->wanted => __('search.places.except', ['place' => $name]),
+                $place->kind === PlaceKind::Street && $place->place === null => __('search.places.unknown', ['place' => $name]),
+                default => $name,
+            };
+        });
+
+        return '<b>'.__('search.places.title')."</b>\n{$lines->implode("\n")}\n\n".__('search.places.not_yet');
     }
 
     /**
