@@ -4,7 +4,6 @@ namespace App\Telegram;
 
 use App\Descriptions\DraftStep;
 use App\Models\City;
-use App\Models\Place;
 use App\Models\SearchDraft;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
@@ -93,7 +92,13 @@ final class DraftMessage
         $place = $draft->unclearPlace();
         assert($place !== null && $draft->city !== null);
 
-        return __($place->options === [] ? 'draft.place.unknown' : 'draft.place.choose', [
+        $question = match (true) {
+            $place->options === [] => 'unknown',
+            $place->isAlike => 'alike',
+            default => 'choose',
+        };
+
+        return __("draft.place.{$question}", [
             'mention' => e($place->mention),
             'city' => e($draft->city->name),
         ]);
@@ -104,13 +109,9 @@ final class DraftMessage
      */
     private function placeRows(SearchDraft $draft): array
     {
-        $options = $draft->unclearPlace()->options ?? [];
-        $names = Place::findMany($options)->pluck('name', 'id');
-
         $rows = [];
-        // In the order of the search: the most alike is the first
-        foreach ($options as $id) {
-            $rows[] = [new InlineKeyboardButton($names[$id] ?? '?', callback_data: "draft:place:{$draft->id}:{$id}")];
+        foreach ($draft->unclearPlace()->options ?? [] as $id => $name) {
+            $rows[] = [new InlineKeyboardButton($name, callback_data: "draft:place:{$draft->id}:{$id}")];
         }
 
         return $rows;

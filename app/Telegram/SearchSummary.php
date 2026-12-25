@@ -7,6 +7,7 @@ use App\Models\Search;
 use App\Models\SearchCriterion;
 use App\Models\SearchPlace;
 use App\Places\PlaceKind;
+use App\Places\PlaceName;
 use Illuminate\Support\Collection;
 
 /**
@@ -78,7 +79,12 @@ final class SearchSummary
         }
 
         $lines = $search->places->map(function (SearchPlace $place) {
-            $name = e($place->place->name ?? $place->mention.($place->within !== null ? " ({$place->within})" : ''));
+            $name = e(match (true) {
+                $place->place === null => $place->mention.($place->within !== null ? " ({$place->within})" : ''),
+                // "Черняховського" is "вулиця Артура Савельєва" now, and the person may not know it
+                array_diff(PlaceName::of($place->mention)->words, PlaceName::of($place->place->name)->words) !== [] => "{$place->place->name} ({$place->mention})",
+                default => $place->place->name,
+            });
 
             return '• '.match (true) {
                 ! $place->wanted => __('search.places.except', ['place' => $name]),

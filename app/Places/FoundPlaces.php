@@ -13,11 +13,14 @@ final readonly class FoundPlaces
 {
     /**
      * @param  Collection<int, Place>  $places
+     * @param  array<int, string>  $otherNames  by the id of a place, when it is found by an old or a Russian name:
+     *                                          a person who has written "Пушкінська" may not know "Італійська"
      * @param  bool  $isSure  false: the names are only alike, "Львівська" and "Ольвійська" are too. A person
      *                        may be asked "did you mean...", but a flat must not be rejected by this
      */
     public function __construct(
         public Collection $places,
+        public array $otherNames,
         public bool $isSure,
     ) {}
 }

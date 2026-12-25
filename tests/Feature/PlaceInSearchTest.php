@@ -13,10 +13,12 @@ use Tests\Fakes\FakeDescriptionReader;
 
 // A person names a street: the bot finds it in the directory or asks
 
-function street(City $city, string $name): Place
+function street(City $city, string $name, string ...$others): Place
 {
     $place = Place::factory()->for($city)->create(['name' => $name]);
-    $place->names()->create(['name' => $name, 'normalized' => PlaceName::of($name)->normalized()]);
+    foreach ([$name, ...$others] as $one) {
+        $place->names()->create(['name' => $one, 'normalized' => PlaceName::of($one)->normalized()]);
+    }
 
     return $place;
 }
@@ -56,7 +58,7 @@ it('shows the street it has found and keeps it in the search', function () {
 
 it('asks when several streets have such a name', function () {
     ($this->describe)(named('Нафтовиків'))
-        ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'За назвою «Нафтовиків» я знайшов ось що.')
+        ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'За назвою «Нафтовиків» є кілька вулиць.')
             && array_slice(array_keys(buttonsIn($request)), 0, 3) === ['вулиця Нафтовиків', 'провулок Нафтовиків', 'Шукати без цієї вулиці'], 1);
 
     $draft = SearchDraft::sole();
@@ -70,9 +72,23 @@ it('asks when several streets have such a name', function () {
 
 it('asks when the name is only alike', function () {
     ($this->describe)(named('Нефтовиків'))
-        ->assertRaw(fn ($request) => in_array('вулиця Нафтовиків', array_keys(buttonsIn($request)), true), 1);
+        ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'Вулиці «Нефтовиків» у місті Одеса я не знаю. Можливо, ви мали на увазі')
+            // a street goes before a lane
+            && array_keys(buttonsIn($request)) === ['вулиця Нафтовиків', 'провулок Нафтовиків', 'Шукати без цієї вулиці', 'Скасувати'], 1);
 
     expect(SearchDraft::sole()->step())->toBe(DraftStep::Place);
+});
+
+it('says by which name it has found a renamed street', function () {
+    street($this->odesa, 'Італійська вулиця', 'Пушкінська вулиця');
+
+    // for sure
+    ($this->describe)(named('Пушкінська'))
+        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), '• Італійська вулиця (Пушкінська)'), 1);
+    // and when it is only alike
+    modelUnderstands(FakeDescriptionReader::description(places: [named('Пушкарська')]));
+    say('Пушкарська')
+        ->assertRaw(fn ($request) => array_key_first(buttonsIn($request)) === 'Італійська вулиця (Пушкінська вулиця)', 1);
 });
 
 it('asks to write in other words when it does not know the street', function () {

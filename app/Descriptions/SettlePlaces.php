@@ -48,6 +48,11 @@ final class SettlePlaces
 
         return $found->isSure && $different->count() === 1
             ? $place->settled($different[0]->id)
-            : $place->unclear(array_values($different->pluck('id')->take(FindPlaces::MAX_ALIKE)->all()));
+            : $place->unclear(
+                $different->take(FindPlaces::MAX_ALIKE)->mapWithKeys(fn (Place $place) => [
+                    $place->id => $place->name.(isset($found->otherNames[$place->id]) ? " ({$found->otherNames[$place->id]})" : ''),
+                ])->all(),
+                isAlike: ! $found->isSure,
+            );
     }
 }

@@ -14,7 +14,8 @@ final readonly class MentionedPlace
      * @param  bool  $wanted  false: the person does not want to live there
      * @param  int|null  $placeId  the place in the directory, null while it is not clear or there is no such
      * @param  bool  $isSettled  true: found for sure, chosen by the person, or they go on without it
-     * @param  list<int>  $options  places it may be, for the person to choose from
+     * @param  array<int, string>  $options  places it may be, for the person to choose from: the id => how to call it
+     * @param  bool  $isAlike  the names of the options are only alike, there is no such one
      */
     public function __construct(
         public string $mention,
@@ -24,6 +25,7 @@ final readonly class MentionedPlace
         public ?int $placeId = null,
         public bool $isSettled = false,
         public array $options = [],
+        public bool $isAlike = false,
     ) {}
 
     /**
@@ -48,10 +50,10 @@ final readonly class MentionedPlace
     }
 
     /**
-     * @param  list<int>  $options
+     * @param  array<int, string>  $options
      */
-    public function unclear(array $options): self
+    public function unclear(array $options, bool $isAlike): self
     {
-        return new self($this->mention, $this->within, $this->wanted, $this->kind, options: $options);
+        return new self($this->mention, $this->within, $this->wanted, $this->kind, options: $options, isAlike: $isAlike);
     }
 }

@@ -16,10 +16,10 @@ use Illuminate\Support\Collection;
 final class FindPlaces
 {
     /**
-     * How much of a word must be the same. Chosen on the Russian names of 78 streets from real
-     * listings: 76 are found by it, and the right one is always among them.
+     * How much of a word must be the same. Chosen on the names of streets from real listings: when
+     * the bot is not sure, the right one is always among the offered. With less come random streets.
      */
-    private const ALIKE = 0.75;
+    private const ALIKE = 0.7;
 
     /** As many as a person can choose from */
     public const MAX_ALIKE = 5;
@@ -37,14 +37,18 @@ final class FindPlaces
             foreach ($names as $name) {
                 $found = $this->ofSameKind($search($city, $name), $name);
                 if ($found->isNotEmpty()) {
-                    return new FoundPlaces($found, isSure: true);
+                    return new FoundPlaces($found, $this->otherNames($found, $names), isSure: true);
                 }
             }
         }
 
-        $alike = collect($names)->flatMap(fn (PlaceName $name) => $this->alike($city, $name))->unique('id');
+        $alike = collect($names)
+            ->flatMap(fn (PlaceName $name) => $this->alike($city, $name))
+            ->unique('id')
+            ->take(self::MAX_ALIKE)
+            ->values();
 
-        return new FoundPlaces($alike->take(self::MAX_ALIKE)->values(), isSure: false);
+        return new FoundPlaces($alike, $this->otherNames($alike, $names), isSure: false);
     }
 
     /**
@@ -83,12 +87,40 @@ final class FindPlaces
                 $scores[$alias->place_id] = max($score, $scores[$alias->place_id] ?? 0);
             }
         }
-        arsort($scores);
 
         return Place::findMany(array_keys($scores))
-            ->sortBy(fn (Place $place) => array_search($place->id, array_keys($scores), true))
+            // Equally alike: for "Школьная улица" a street goes before a lane
+            ->sortByDesc(fn (Place $place) => [$scores[$place->id], PlaceName::of($place->name)->kind === ($name->kind ?? 'street')])
             ->values()
             ->toBase();
+    }
+
+    /**
+     * The name of each place that is the most like the given one, when it is not the main name.
+     *
+     * @param  Collection<int, Place>  $places
+     * @param  array<PlaceName>  $names
+     * @return array<int, string>
+     */
+    private function otherNames(Collection $places, array $names): array
+    {
+        $aliases = PlaceAlias::whereIn('place_id', $places->pluck('id'))->orderBy('id')->get()->groupBy('place_id');
+
+        $others = [];
+        foreach ($places as $place) {
+            $likeness = fn (string $normalized) => max([0.0, ...array_map(
+                fn (PlaceName $name) => $this->likeness($name->words, explode(' ', $normalized)),
+                $names,
+            )]);
+            // The first of the best ones: the main name goes before the others
+            $best = $aliases->get($place->id)?->sortByDesc(fn (PlaceAlias $alias) => $likeness($alias->normalized))->first();
+
+            if ($best !== null && $likeness(PlaceName::of($place->name)->normalized()) < $likeness($best->normalized)) {
+                $others[$place->id] = $best->name;
+            }
+        }
+
+        return $others;
     }
 
     /**

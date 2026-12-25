@@ -118,7 +118,7 @@ class DraftHandler
         $draft = $this->pressed($bot, $id);
 
         // Under an old message: the bot asks about another place now
-        if (in_array((int) $placeId, $draft->unclearPlace()->options ?? [], true)) {
+        if (isset($draft->unclearPlace()->options[$placeId])) {
             $this->settlePlace($draft, (int) $placeId);
         }
 
