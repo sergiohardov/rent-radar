@@ -13,6 +13,7 @@ it('adds Odesa with its DIM.RIA feed', function () {
     $feed = $odesa->feeds()->sole();
 
     expect($odesa->only('name', 'region'))->toBe(['name' => 'Одеса', 'region' => 'Одеська область'])
+        ->and($odesa->osm_id)->toBe(1413934)
         ->and($feed->source)->toBe(SourceName::DimRia)
         ->and($feed->params)->toBe(['state_id' => 12, 'city_id' => 12]);
 });

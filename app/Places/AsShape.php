@@ -1,0 +1,26 @@
+<?php
+
+namespace App\Places;
+
+use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
+use Illuminate\Database\Eloquent\Model;
+
+/**
+ * Keeps a Shape in a JSON column.
+ *
+ * @implements CastsAttributes<Shape, Shape>
+ */
+final class AsShape implements CastsAttributes
+{
+    public function get(Model $model, string $key, mixed $value, array $attributes): Shape
+    {
+        return new Shape(json_decode($value, true, flags: JSON_THROW_ON_ERROR));
+    }
+
+    public function set(Model $model, string $key, mixed $value, array $attributes): string
+    {
+        assert($value instanceof Shape);
+
+        return json_encode($value->lines, JSON_THROW_ON_ERROR);
+    }
+}

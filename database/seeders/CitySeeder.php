@@ -13,7 +13,11 @@ class CitySeeder extends Seeder
 {
     public function run(): void
     {
-        $odesa = City::updateOrCreate(['name' => 'Одеса', 'region' => 'Одеська область']);
+        $odesa = City::updateOrCreate(
+            ['name' => 'Одеса', 'region' => 'Одеська область'],
+            // https://www.openstreetmap.org/relation/1413934
+            ['osm_id' => 1413934],
+        );
 
         $odesa->feeds()->updateOrCreate(
             ['source' => SourceName::DimRia],

@@ -1,0 +1,88 @@
+<?php
+
+namespace App\Places;
+
+use App\Models\City;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Factory;
+
+/**
+ * Reads places of a city from OpenStreetMap through Overpass, a public server that answers
+ * questions about the map. Only an import asks it, never a listing or a person in the bot.
+ */
+final class OpenStreetMap
+{
+    private const URL = 'https://overpass-api.de/api/interpreter';
+
+    /** A run on the hosting lasts up to 60 seconds, the rest is for saving */
+    private const TIMEOUT_SECONDS = 45;
+
+    /** Overpass makes an area of a boundary and gives it this number plus its own */
+    private const AREA = 3_600_000_000;
+
+    /** Named paths, stops and service roads are not what people call a street */
+    private const ROADS = 'residential|living_street|unclassified|tertiary|secondary|primary|trunk|pedestrian';
+
+    /** Tenths of a metre, the map is not more exact */
+    private const DECIMALS = 6;
+
+    public function __construct(
+        private readonly Factory $http,
+    ) {}
+
+    /**
+     * One street is many pieces here: from crossing to crossing, or where the surface changes.
+     *
+     * @return list<FoundPlace>
+     *
+     * @throws MapFailed
+     */
+    public function streetPieces(City $city): array
+    {
+        $area = self::AREA + $city->osm_id;
+        $roads = self::ROADS;
+
+        $pieces = $this->ask("area({$area})->.city; way[\"highway\"~\"^({$roads})$\"][\"name\"](area.city); out tags geom;");
+
+        return array_map(fn (array $way) => new FoundPlace(
+            trim($way['tags']['name']),
+            new Shape([array_map(
+                fn (array $point) => [round($point['lat'], self::DECIMALS), round($point['lon'], self::DECIMALS)],
+                array_values($way['geometry']),
+            )]),
+        ), $pieces);
+    }
+
+    /**
+     * @return non-empty-list<array<string, mixed>>
+     *
+     * @throws MapFailed
+     */
+    private function ask(string $query): array
+    {
+        $timeout = self::TIMEOUT_SECONDS - 5;
+
+        try {
+            $response = $this->http
+                // Without a name the server answers 406
+                ->withUserAgent('apartment-search-bot')
+                ->timeout(self::TIMEOUT_SECONDS)
+                ->asForm()
+                ->post(self::URL, ['data' => "[out:json][timeout:{$timeout}]; {$query}"]);
+        } catch (ConnectionException $e) {
+            throw new MapFailed("OpenStreetMap does not answer: {$e->getMessage()}", previous: $e);
+        }
+
+        if ($response->failed()) {
+            throw new MapFailed("OpenStreetMap answers {$response->status()}, it is often busy: try again later.");
+        }
+
+        // Out of time or memory it still answers 200, with a part of the data and this remark
+        $remark = $response->json('remark');
+        if ($remark !== null) {
+            throw new MapFailed("OpenStreetMap has not finished: {$remark}");
+        }
+
+        return $response->json('elements') ?: throw new MapFailed('OpenStreetMap has found nothing.');
+    }
+}
