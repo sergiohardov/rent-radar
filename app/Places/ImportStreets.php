@@ -95,7 +95,7 @@ final class ImportStreets
     {
         $rows = [];
         foreach ($names as $name) {
-            $normalized = PlaceName::of($name)->normalized;
+            $normalized = PlaceName::of($name)->normalized();
             // "вулиця Садова" and "ул. Садова" are one name here
             $rows[$normalized] ??= ['place_id' => $place->id, 'name' => $name, 'normalized' => $normalized];
         }

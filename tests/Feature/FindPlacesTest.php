@@ -9,7 +9,7 @@ function place(City $city, string $name, string ...$others): Place
 {
     $place = Place::factory()->for($city)->create(['name' => $name]);
     foreach ([$name, ...$others] as $one) {
-        $place->names()->create(['name' => $one, 'normalized' => PlaceName::of($one)->normalized]);
+        $place->names()->firstOrCreate(['normalized' => PlaceName::of($one)->normalized()], ['name' => $one]);
     }
 
     return $place;
@@ -23,7 +23,7 @@ beforeEach(function () {
     place($this->odesa, 'провулок Нафтовиків');
     place($this->odesa, 'Садова вулиця');
     place(City::factory()->create(['name' => 'Київ']), 'Садова вулиця');
-    $this->find = fn (string $text) => app(FindPlaces::class)->find($this->odesa, $text)->pluck('name')->all();
+    $this->find = fn (string $text) => app(FindPlaces::class)->find($this->odesa, $text)->places->pluck('name')->all();
 });
 
 it('finds a street by any of its names', function (string $text, array $names) {
@@ -54,6 +54,44 @@ it('prefers the whole name to a part of it', function () {
     place($this->odesa, 'вулиця Сахарова');
 
     expect(($this->find)('Сахарова'))->toBe(['вулиця Сахарова']);
+});
+
+it('offers names that are alike, but is not sure', function (string $text, array $names) {
+    place($this->odesa, 'Дерибасівська вулиця');
+    place($this->odesa, 'Ольвійська вулиця');
+
+    $found = app(FindPlaces::class)->find($this->odesa, $text);
+
+    expect($found->places->pluck('name')->all())->toBe($names)
+        ->and($found->isSure)->toBeFalse();
+})->with([
+    'the other language' => ['Дерибасовская', ['Дерибасівська вулиця']],
+    'a mistake' => ['Дерибайсівська', ['Дерибасівська вулиця']],
+    // there is no such street here, so only the person can tell
+    'another street' => ['Львівська', ['Ольвійська вулиця']],
+]);
+
+it('is sure of a name written in other letters', function () {
+    place($this->odesa, 'вулиця Капітана Кузнєцова');
+
+    expect(app(FindPlaces::class)->find($this->odesa, 'вул. Капітана Кузнецова'))
+        ->isSure->toBeTrue()
+        ->places->toHaveCount(1);
+});
+
+it('does not take one number for another', function () {
+    place($this->odesa, '54-та лінія');
+
+    expect(($this->find)('53-тя лінія'))->toBe([])
+        ->and(($this->find)('54 линия'))->toBe(['54-та лінія']);
+});
+
+it('offers a few names, the most alike first', function () {
+    foreach (['Мореська', 'Морецька', 'Морелька', 'Моретька', 'Моребька', 'Моремзька'] as $name) {
+        place($this->odesa, "{$name} вулиця");
+    }
+
+    expect(($this->find)('Морезька'))->toHaveCount(5)->and(($this->find)('Морезька')[0])->toBe('Моремзька вулиця');
 });
 
 it('shows what is found', function () {

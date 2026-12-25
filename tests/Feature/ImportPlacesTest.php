@@ -147,11 +147,11 @@ it('saves the Ukrainian, the Russian and the old names once', function () {
     $this->artisan('places:import Одеса');
 
     expect(Place::sole()->names->pluck('normalized', 'name')->all())->toBe([
-        'Європейська вулиця' => 'европейська',
-        'Европейская улица' => 'европейская',
-        'Катерининська вулиця' => 'катерининська',
-        'вулиця Карла Маркса' => 'карла маркса',
-        'Екатерининская улица' => 'екатерининская',
+        'Європейська вулиця' => 'evropejska',
+        'Европейская улица' => 'evropejskaa',
+        'Катерининська вулиця' => 'katerininska',
+        'вулиця Карла Маркса' => 'karla marksa',
+        'Екатерининская улица' => 'ekaterininskaa',
     ]);
 });
 

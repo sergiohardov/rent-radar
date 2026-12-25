@@ -28,13 +28,14 @@ class FindPlace extends Command
         }
 
         $found = $places->find($city, $this->argument('name'));
-        if ($found->isEmpty()) {
+        if ($found->places->isEmpty()) {
             $this->warn("Not in the directory: {$this->argument('name')}");
 
             return self::SUCCESS;
         }
 
-        $this->table(['Id', 'Place', 'Other names', 'On the map'], $found->map(function (Place $place) {
+        $this->info($found->isSure ? 'Found:' : 'Not in the directory, but these are alike:');
+        $this->table(['Id', 'Place', 'Other names', 'On the map'], $found->places->map(function (Place $place) {
             [$lat, $lng] = $place->shape->lines[0][0];
 
             return [

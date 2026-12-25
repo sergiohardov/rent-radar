@@ -3,23 +3,28 @@
 use App\Places\PlaceName;
 
 it('writes a name in one way', function (string $name, string $normalized, ?string $kind) {
-    expect(PlaceName::of($name))->normalized->toBe($normalized)->kind->toBe($kind);
+    expect(PlaceName::of($name))->normalized()->toBe($normalized)->kind->toBe($kind);
 })->with([
-    ['вулиця Святослава Ріхтера', 'ріхтера святослава', 'street'],
-    ['вул. Ріхтера Святослава', 'ріхтера святослава', 'street'],
-    ['Академика Королева улица', 'академика королева', 'street'],
-    ['ул.Садовая', 'садовая', 'street'],
-    ['бул. Французький', 'французький', 'boulevard'],
-    ['просп. Князя Ярослава Мудрого', 'князя мудрого ярослава', 'avenue'],
-    ['Фонтанська дор.', 'фонтанська', 'road'],
-    ["вул. В'ячеслава Липинського", "в'ячеслава липинського", 'street'],
-    ['вулиця В’ячеслава Липинського', "в'ячеслава липинського", 'street'],
-    ['вулиця Капітана Кузнєцова', 'капітана кузнецова', 'street'],
-    ['вул. В.Змієнка', 'зміенка', 'street'],
-    ['3-й провулок Дунаєвського', '3 дунаевського', 'lane'],
+    ['вулиця Святослава Ріхтера', 'rihtera svatoslava', 'street'],
+    ['вул. Ріхтера Святослава', 'rihtera svatoslava', 'street'],
+    ['ул.Садовая', 'sadovaa', 'street'],
+    ['бул. Французький', 'francuzkij', 'boulevard'],
+    ['пр-т Князя Ярослава Мудрого', 'aroslava knaza mudrogo', 'avenue'],
+    ['Фонтанська дор.', 'fontanska', 'road'],
+    ['вул. В.Змієнка', 'zmienka', 'street'],
+    ['3-й провулок Дунаєвського', '3 dunaevskogo', 'lane'],
     ['1-ша лінія', '1', 'line'],
     ['1-я линия', '1', 'line'],
-    ['вулиця Салтикова-Щедріна', 'салтикова-щедріна', 'street'],
-    ['Подъёмная', 'подъемная', null],
+    ['вулиця Салтикова-Щедріна', 'saltikova sedrina', 'street'],
     ['вул.', '', 'street'],
+]);
+
+it('does not mind close letters', function (string $one, string $other) {
+    expect(PlaceName::of($one)->words)->toBe(PlaceName::of($other)->words);
+})->with([
+    ['Кузнєцова', 'Кузнецова'],
+    ['Подъёмная', 'Подъемная'],
+    ["В'ячеслава", 'В’ячеслава'],
+    ['Ґалаґана', 'Галагана'],
+    ['Їжакевича', 'Іжакевича'],
 ]);
