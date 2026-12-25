@@ -53,9 +53,9 @@ return [
     'places' => [
         'title' => 'Де саме:',
         'except' => 'крім: :place',
-        'unknown' => ':place - такої вулиці не знаю',
-        // Some of the wanted places are not streets
-        'whole_city' => 'Райони, ЖК та орієнтири враховувати я ще вчуся: поки що шукатиму по всьому місту.',
+        'unknown' => ':place - такого місця не знаю',
+        // Some of the wanted places are not in the directory
+        'whole_city' => 'ЖК та орієнтири враховувати я ще вчуся: поки що шукатиму по всьому місту.',
         'except_not_yet' => 'Відсіювати «крім» я ще вчуся: такі квартири поки що можуть приходити.',
     ],
     'required' => "Обов'язково:",

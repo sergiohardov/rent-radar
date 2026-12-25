@@ -42,17 +42,24 @@ final class SettlePlaces
 
     private function find(MentionedPlace $place, City $city): MentionedPlace
     {
-        $found = $this->directory->find($city, $place->mention);
+        $found = $this->directory->find($city, $place->mention, $place->kind);
+        // "Район Сахарова" is not a district, but there is such a street: the person may choose it
+        $isOtherKind = $found->places->isEmpty();
+        if ($isOtherKind) {
+            $found = $this->directory->find($city, $place->mention);
+        }
+        $isSure = $found->isSure && ! $isOtherKind;
+
         // Two streets with one name are one here: the text of a listing does not tell them apart either
         $different = $found->places->unique(fn (Place $place) => Str::lower($place->name))->values();
 
-        return $found->isSure && $different->count() === 1
+        return $isSure && $different->count() === 1
             ? $place->settled($different[0]->id)
             : $place->unclear(
                 $different->take(FindPlaces::MAX_ALIKE)->mapWithKeys(fn (Place $place) => [
                     $place->id => $place->name.(isset($found->otherNames[$place->id]) ? " ({$found->otherNames[$place->id]})" : ''),
                 ])->all(),
-                isAlike: ! $found->isSure,
+                isAlike: ! $isSure,
             );
     }
 }

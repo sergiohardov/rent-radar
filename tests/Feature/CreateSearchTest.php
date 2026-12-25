@@ -11,6 +11,7 @@ use App\Models\Criterion;
 use App\Models\Search;
 use App\Models\SearchDraft;
 use App\Models\User;
+use App\Places\PlaceKind;
 use App\Questions\Answer;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Cache;
@@ -40,7 +41,7 @@ it('shows how it has understood the description', function () {
     ($this->draft)();
     $reader = modelUnderstands(FakeDescriptionReader::description(
         priceMax: 15000, roomsMin: 2, roomsMax: 2, euroTwoRoom: EuroTwoRoomChoice::Reject, floorMax: 10,
-        places: [new MentionedPlace('район Сахарова', 'посёлок <Котовского>', wanted: true), new MentionedPlace('Черёмушки', null, wanted: false)],
+        places: [new MentionedPlace('ЖК Акрополь', 'посёлок <Котовского>', wanted: true, kind: PlaceKind::Complex), new MentionedPlace('Черёмушки', null, wanted: false)],
         wishes: [
             new DescribedWish('Можна з котом', $cat->id, 'Чи можна жити з котом?', Answer::Yes, required: true),
             new DescribedWish('Без комісії', null, 'Чи треба платити комісію?', Answer::No, required: false),
@@ -66,10 +67,10 @@ it('shows how it has understood the description', function () {
             • Без комісії
 
             <b>Де саме:</b>
-            • район Сахарова (посёлок &lt;Котовского&gt;)
+            • ЖК Акрополь (посёлок &lt;Котовского&gt;)
             • крім: Черёмушки
 
-            Райони, ЖК та орієнтири враховувати я ще вчуся: поки що шукатиму по всьому місту.
+            ЖК та орієнтири враховувати я ще вчуся: поки що шукатиму по всьому місту.
 
             Відсіювати «крім» я ще вчуся: такі квартири поки що можуть приходити.
 
@@ -89,7 +90,7 @@ it('shows how it has understood the description', function () {
 it('keeps what the model understood and does not pay again', function () {
     ($this->draft)();
     $description = FakeDescriptionReader::description(
-        priceMax: 400, places: [new MentionedPlace('Аркадія', null, wanted: true)],
+        priceMax: 400, places: [new MentionedPlace('ЖК Акрополь', null, wanted: true, kind: PlaceKind::Complex)],
         wishes: [new DescribedWish('Є ліфт', null, 'Чи є ліфт?', Answer::Yes, required: true)],
     );
     $reader = modelUnderstands($description);

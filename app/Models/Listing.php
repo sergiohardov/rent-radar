@@ -19,13 +19,14 @@ use Illuminate\Support\Carbon;
  * @property Currency|null $currency
  * @property float|null $area
  * @property string|null $street without the house, in the words of the site
+ * @property string|null $district in the words of the site, a large or a small one
  * @property list<string> $details what the site keeps apart from the text, in words
  * @property list<string> $photo_urls
  * @property array<string, mixed> $raw
  * @property Carbon|null $published_at
  */
 #[Fillable([
-    'source', 'external_id', 'city_id', 'url', 'title', 'description', 'address', 'street', 'details',
+    'source', 'external_id', 'city_id', 'url', 'title', 'description', 'address', 'street', 'district', 'details',
     'price', 'currency', 'rooms', 'floor', 'floors_total', 'area', 'photo_urls', 'raw', 'published_at',
 ])]
 class Listing extends Model

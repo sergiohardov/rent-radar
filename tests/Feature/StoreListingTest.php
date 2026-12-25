@@ -33,6 +33,7 @@ it('saves a new listing with everything the site said', function () {
         ->and($listing->description)->toStartWith('Довгострокова оренда без виселення на літо')
         ->and($listing->address)->toBe('вул. Генуезька, 1Ж корпус 1 · Аркадія')
         ->and($listing->street)->toBe('вул. Генуезька')
+        ->and($listing->district)->toBe('Аркадія')
         ->and($listing->details)->toBe(['Оперативний показ', 'Гарний краєвид', 'Престижний район'])
         ->and($listing->price)->toBe(1050)
         ->and($listing->currency)->toBe(Currency::Usd)

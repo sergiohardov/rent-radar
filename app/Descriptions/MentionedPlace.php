@@ -28,12 +28,9 @@ final readonly class MentionedPlace
         public bool $isAlike = false,
     ) {}
 
-    /**
-     * For now only streets are in the directory, the rest is only shown.
-     */
     public function isLookedFor(): bool
     {
-        return $this->wanted && $this->kind === PlaceKind::Street;
+        return $this->wanted && $this->kind->isInDirectory();
     }
 
     public function needsAnswer(): bool

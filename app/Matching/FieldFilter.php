@@ -15,7 +15,7 @@ final class FieldFilter
     public function __construct(
         private readonly ExchangeRates $rates,
         private readonly EuroTwoRoomDetector $euroTwoRoom,
-        private readonly StreetFilter $street,
+        private readonly PlaceFilter $place,
     ) {}
 
     public function check(Search $search, Listing $listing): FilterResult
@@ -52,7 +52,7 @@ final class FieldFilter
             Condition::Floor => $this->inRange($listing->floor, $search->floor_min, $search->floor_max),
             Condition::NotLastFloor => $search->not_last_floor ? $this->isBelowLastFloor($listing) : true,
             Condition::Area => $this->inRange($listing->area, $search->area_min, $search->area_max),
-            Condition::Street => $this->street->suits($search, $listing),
+            Condition::Place => $this->place->suits($search, $listing),
         };
     }
 

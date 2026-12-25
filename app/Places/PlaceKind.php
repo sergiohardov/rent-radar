@@ -3,7 +3,7 @@
 namespace App\Places;
 
 /**
- * What a person names as a place. For now the bot knows only streets.
+ * What a person names as a place.
  */
 enum PlaceKind: string
 {
@@ -13,4 +13,12 @@ enum PlaceKind: string
     case Complex = 'complex';
     /** A park, a station, the sea */
     case Landmark = 'landmark';
+
+    /**
+     * The rest is only shown for now.
+     */
+    public function isInDirectory(): bool
+    {
+        return $this === self::Street || $this === self::District;
+    }
 }

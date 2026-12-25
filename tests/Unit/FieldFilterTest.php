@@ -5,7 +5,7 @@ use App\Matching\EuroTwoRoomChoice;
 use App\Matching\EuroTwoRoomDetector;
 use App\Matching\FieldFilter;
 use App\Matching\FilterResult;
-use App\Matching\StreetFilter;
+use App\Matching\PlaceFilter;
 use App\Models\Listing;
 use App\Models\Search;
 use App\Money\Currency;
@@ -22,10 +22,10 @@ use Tests\Fakes\FakeExchangeRates;
  */
 function checkFlat(array $conditions, array $fields = [], ExchangeRates $rates = new FakeExchangeRates): FilterResult
 {
-    // The streets need the directory, so they have their own test
+    // The places need the directory, so they have their own test
     $search = (new Search($conditions))->setRelation('places', new Collection);
 
-    return (new FieldFilter($rates, new EuroTwoRoomDetector, new StreetFilter(new FindPlaces)))->check($search, new Listing($fields + [
+    return (new FieldFilter($rates, new EuroTwoRoomDetector, new PlaceFilter(new FindPlaces)))->check($search, new Listing($fields + [
         'price' => 12000,
         'currency' => Currency::Uah,
         'rooms' => 2,
