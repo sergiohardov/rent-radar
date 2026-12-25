@@ -9,6 +9,7 @@ use App\Matching\FilterResult;
 use App\Matching\WishFilter;
 use App\Models\Listing;
 use App\Models\Search;
+use App\Models\SearchPlace;
 use Illuminate\Console\Command;
 
 /**
@@ -25,7 +26,7 @@ class PreviewSearch extends Command
 
     public function handle(FieldFilter $filter, WishFilter $wishes): int
     {
-        $search = Search::with('city', 'wishes')->find($this->argument('search'));
+        $search = Search::with('city', 'wishes', 'places.place')->find($this->argument('search'));
         if ($search === null) {
             $this->error("No search with id {$this->argument('search')}");
 
@@ -38,7 +39,7 @@ class PreviewSearch extends Command
             ->latest('id')
             ->limit((int) $this->option('limit'))
             // without the site's whole answer, which is large and not needed here
-            ->get(['id', 'url', 'price', 'currency', 'rooms', 'floor', 'floors_total', 'area', 'title', 'description']);
+            ->get(['id', 'url', 'price', 'currency', 'rooms', 'floor', 'floors_total', 'area', 'title', 'description', 'street']);
 
         if ($listings->isEmpty()) {
             $this->warn('No saved listings in this city yet.');
@@ -129,10 +130,18 @@ class PreviewSearch extends Command
             $this->range('floor', $search->floor_min, $search->floor_max),
             $search->not_last_floor ? 'not last floor' : null,
             $this->range('area', $search->area_min, $search->area_max),
+            $this->places($search),
             $required->isNotEmpty() ? 'required: '.$required->implode(', ') : null,
         ]);
 
         return $conditions === [] ? 'no conditions' : implode(', ', $conditions);
+    }
+
+    private function places(Search $search): ?string
+    {
+        $names = $search->places->where('wanted', true)->map(fn (SearchPlace $place) => $place->place->name ?? "{$place->mention} (not checked)");
+
+        return $names->isEmpty() ? null : 'on: '.$names->implode(', ');
     }
 
     private function range(string $name, ?int $min, ?int $max): ?string
