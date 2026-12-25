@@ -45,7 +45,7 @@ beforeEach(function () {
 
 it('shows the street it has found and keeps it in the search', function () {
     ($this->describe)(named('Сахарова'))
-        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), "<b>Де саме:</b>\n• вулиця Академіка Сахарова\n\nВраховувати місце я ще вчуся"), 1);
+        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), "<b>Де саме:</b>\n• вулиця Академіка Сахарова\n\nЯкщо все правильно"), 1);
 
     $draft = SearchDraft::sole();
     press("draft:confirm:{$draft->id}:{$draft->version()}")

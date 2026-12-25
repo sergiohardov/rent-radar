@@ -93,7 +93,16 @@ final class SearchSummary
             };
         });
 
-        return '<b>'.__('search.places.title')."</b>\n{$lines->implode("\n")}\n\n".__('search.places.not_yet');
+        // What the bot does not take into account, see StreetFilter
+        $isWholeCity = $search->places->contains(fn (SearchPlace $place) => $place->wanted && $place->kind !== PlaceKind::Street);
+
+        return collect([
+            '<b>'.__('search.places.title')."</b>\n{$lines->implode("\n")}",
+            $isWholeCity ? __('search.places.whole_city') : null,
+            $search->places->contains(fn (SearchPlace $place) => ! $place->wanted) ? __('search.places.except_not_yet') : null,
+        ])
+            ->filter()
+            ->implode("\n\n");
     }
 
     /**

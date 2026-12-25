@@ -42,6 +42,7 @@ final class DimRiaListingMapper
             publishedAt: $this->kyivTime($card['publishing_date'] ?? null),
             photoUrls: $this->photoUrls($card),
             details: $this->details($card),
+            street: $this->text($card['street_name_uk'] ?? null) ?? $this->text($card['street_name'] ?? null),
         );
     }
 
