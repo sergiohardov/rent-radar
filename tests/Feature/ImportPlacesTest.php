@@ -12,12 +12,13 @@ use Illuminate\Support\Facades\Http;
 /**
  * A piece of a street as Overpass gives it, from this point about 100 metres to the north.
  *
+ * @param  array<string, string>  $tags  other names
  * @return array<string, mixed>
  */
-function way(string $name, float $lat, float $lng = 30.72): array
+function way(string $name, float $lat, float $lng = 30.72, array $tags = []): array
 {
     return [
-        'type' => 'way', 'id' => 1, 'tags' => ['highway' => 'residential', 'name' => $name],
+        'type' => 'way', 'id' => 1, 'tags' => ['highway' => 'residential', 'name' => $name, ...$tags],
         'geometry' => [['lat' => $lat, 'lon' => $lng], ['lat' => $lat + 0.0009, 'lon' => $lng]],
     ];
 }
@@ -50,6 +51,14 @@ it('makes one street of its pieces', function () {
         ->and($street->city_id)->toBe($this->odesa->id)
         ->and($street->shape->lines)->toHaveCount(3)
         ->and($street->shape->lines[0])->toBe([[46.48, 30.72], [46.4809, 30.72]]);
+});
+
+it('does not mind capital letters', function () {
+    mapHas(way('проспект Шевченка', 46.48), way('Проспект Шевченка', 46.4809));
+
+    $this->artisan('places:import Одеса');
+
+    expect(Place::sole())->name->toBe('проспект Шевченка')->shape->lines->toHaveCount(2);
 });
 
 it('asks only for the streets inside the city', function () {
@@ -124,6 +133,27 @@ it('leaves the directory as it was when the map fails', function (Closure $answe
     ],
     'nothing' => [fn () => Http::response(['elements' => []]), 'has found nothing'],
 ]);
+
+it('saves the Ukrainian, the Russian and the old names once', function () {
+    mapHas(
+        way('Європейська вулиця', 46.48, tags: ['name:uk' => 'Європейська вулиця', 'name:ru' => 'Европейская улица', 'name:en' => 'Yevropeiska Street', 'name:etymology' => 'Європа']),
+        // another piece knows the old ones
+        way('Європейська вулиця', 46.4809, tags: [
+            'old_name' => 'Катерининська вулиця; вулиця Карла Маркса', 'old_name:ru:-2023-09-27' => 'Екатерининская улица', 'old_name:pl' => 'ulica Katarzyny',
+        ]),
+    );
+
+    $this->artisan('places:import Одеса');
+    $this->artisan('places:import Одеса');
+
+    expect(Place::sole()->names->pluck('normalized', 'name')->all())->toBe([
+        'Європейська вулиця' => 'европейська',
+        'Европейская улица' => 'европейская',
+        'Катерининська вулиця' => 'катерининська',
+        'вулиця Карла Маркса' => 'карла маркса',
+        'Екатерининская улица' => 'екатерининская',
+    ]);
+});
 
 it('needs a city with a boundary', function () {
     City::factory()->create(['name' => 'Київ']);
