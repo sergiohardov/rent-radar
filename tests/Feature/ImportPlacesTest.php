@@ -64,6 +64,16 @@ it('leaves the districts alone', function () {
     expect($district->refresh()->shape)->toBeNull();
 });
 
+it('gives a line to a street an admin has added and leaves it hidden', function () {
+    $added = Place::factory()->for($this->odesa)->create(['name' => 'Садова вулиця', 'shape' => null]);
+    $added->hide();
+    mapHas(way('Садова вулиця', 46.48));
+
+    $this->artisan('places:import Одеса')->expectsOutput('Одеса: streets added 0, updated 1, not on the map any more 0');
+
+    expect(Place::sole())->shape->not->toBeNull()->hidden_at->not->toBeNull();
+});
+
 it('does not mind capital letters', function () {
     mapHas(way('проспект Шевченка', 46.48), way('Проспект Шевченка', 46.4809));
 

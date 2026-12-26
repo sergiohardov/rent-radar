@@ -64,6 +64,14 @@ it('takes any of the streets', function () {
     expect(($this->comes)('вул. Садова'))->not->toBeNull();
 });
 
+it('still looks where it did when an admin hides the place', function () {
+    ($this->wants)($this->sakharova);
+    $this->sakharova->hide();
+
+    expect(($this->comes)('вул. Канатна'))->toBeNull()
+        ->and(($this->comes)('вул. Сахарова')?->unknown->all())->toBe([]);
+});
+
 it('does not lose a flat when it cannot tell the street', function (?string $street) {
     ($this->wants)($this->sakharova);
 
