@@ -49,7 +49,7 @@ final class StoreListing
     }
 
     /**
-     * Raised without a change it is left as it is.
+     * Raised without a change it only gets the new time: the flat is still free, see listings:prune.
      */
     public function update(RawListing $raw): void
     {
@@ -59,6 +59,8 @@ final class StoreListing
 
             // The time and the links to the photos decide nothing
             if (! $listing->isDirty(array_diff(array_keys($this->fields($raw)), ['published_at', 'photo_urls', 'url']))) {
+                Listing::whereKey($listing->id)->update(['published_at' => $listing->published_at]);
+
                 return;
             }
 
