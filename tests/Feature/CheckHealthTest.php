@@ -1,0 +1,120 @@
+<?php
+
+use App\Jobs\AnswerWishes;
+use App\Jobs\MatchListing;
+use App\Mail\HealthMail;
+use App\Models\City;
+use App\Models\Listing;
+use App\Models\Search;
+use App\Models\Settings;
+use App\Sources\SourceName;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
+
+beforeEach(function () {
+    Mail::fake();
+    Settings::current()->fill(['technical_email' => 'tech@example.com'])->save();
+    $this->city = City::factory()->create(['name' => 'Одеса']);
+    Search::factory()->for($this->city)->create();
+    $this->feed = $this->city->feeds()->create(['source' => SourceName::Olx, 'params' => []]);
+    $this->state = fn (array $columns) => $this->feed->forceFill($columns)->save();
+    ($this->state)(['last_success_at' => now()]);
+    $this->listing = Listing::factory()->for($this->city)->create();
+    $this->failed = fn (string $class) => DB::table('failed_jobs')->insert([
+        'uuid' => $uuid = (string) Str::uuid(), 'connection' => 'database', 'queue' => 'default', 'exception' => 'x', 'failed_at' => now(),
+        'payload' => json_encode(['uuid' => $uuid, 'displayName' => $class, 'data' => ['commandName' => $class, 'command' => serialize(new MatchListing($this->listing))]]),
+    ]);
+    $this->letters = fn () => Mail::queued(HealthMail::class)->map(fn (HealthMail $mail) => implode("\n", $mail->troubles))->all();
+});
+
+it('is quiet when all is well', function () {
+    Listing::factory()->for($this->city)->create(['source' => SourceName::Olx]);
+    // one failure is usual
+    ($this->state)(['failures' => 1]);
+
+    $this->artisan('health:check')->assertSuccessful();
+
+    Mail::assertNothingQueued();
+});
+
+it('writes once a day about a site that does not answer', function () {
+    ($this->state)(['failures' => 12, 'last_error' => 'RequestException: 403', 'last_success_at' => now()->subHours(2)]);
+
+    $this->artisan('health:check');
+    $this->artisan('health:check');
+    expect(($this->letters)())->toBe(['OLX, Одеса: сайт не відповідає, збоїв поспіль: 12. Остання помилка: RequestException: 403']);
+
+    $this->travel(25)->hours();
+    $this->artisan('health:check');
+    expect(($this->letters)())->toHaveCount(2);
+});
+
+it('writes again when the site has worked in between', function () {
+    $broken = ['failures' => 5, 'last_success_at' => now()->subHours(2)];
+    ($this->state)($broken);
+    $this->artisan('health:check');
+    ($this->state)(['failures' => 0, 'last_success_at' => now()]);
+    $this->artisan('health:check');
+    ($this->state)($broken);
+    $this->artisan('health:check');
+
+    expect(($this->letters)())->toHaveCount(2);
+});
+
+it('notices a site that answers but gives nothing new', function () {
+    Listing::factory()->for($this->city)->create(['source' => SourceName::Olx, 'created_at' => now()->subHours(25)]);
+    // the others work, and that does not help
+    Listing::factory()->for($this->city)->create(['source' => SourceName::DimRia]);
+
+    $this->artisan('health:check');
+
+    expect(($this->letters)()[0])->toContain('нових оголошень немає вже 24 годин');
+});
+
+it('does not worry about a site nobody needs now', function (Closure $change) {
+    ($this->state)(['failures' => 12, 'last_success_at' => null]);
+    $change->call($this);
+
+    $this->artisan('health:check');
+
+    Mail::assertNothingQueued();
+})->with([
+    'turned off' => [fn () => ($this->state)(['enabled' => false])],
+    'no searches in the city' => [fn () => Search::query()->update(['status' => 'paused'])],
+]);
+
+it('tries a failed job once more, and then writes', function () {
+    config(['queue.default' => 'database']);
+    ($this->failed)(MatchListing::class);
+
+    $this->artisan('health:check');
+    expect(DB::table('jobs')->count())->toBe(1)
+        ->and(DB::table('failed_jobs')->count())->toBe(0)
+        ->and(($this->letters)())->toBe([]);
+
+    // it fails again, under the same number
+    $uuid = json_decode(DB::table('jobs')->value('payload'), true)['uuid'];
+    ($this->failed)(MatchListing::class);
+    DB::table('failed_jobs')->update(['uuid' => $uuid]);
+    $this->artisan('health:check');
+    expect(DB::table('failed_jobs')->count())->toBe(1)
+        ->and(($this->letters)()[0])->toContain('не виконалися й після повтору: 1');
+});
+
+it('leaves a job that has already done without the answer', function () {
+    config(['queue.default' => 'database']);
+    ($this->failed)(AnswerWishes::class);
+
+    $this->artisan('health:check');
+
+    expect(DB::table('jobs')->count())->toBe(0);
+    Mail::assertNothingQueued();
+});
+
+it('says in the letter where to look', function () {
+    $letter = new HealthMail(['OLX: сайт не відповідає <403>']);
+
+    $letter->assertSeeInText('OLX: сайт не відповідає <403>');
+    $letter->assertSeeInText('/admin/feeds');
+});
