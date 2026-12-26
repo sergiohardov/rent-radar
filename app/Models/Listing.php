@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Money\Currency;
+use App\Places\PlaceKind;
 use App\Sources\SourceName;
 use Database\Factories\ListingFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -23,13 +24,14 @@ use Illuminate\Support\Carbon;
  * @property string|null $street without the house, in the words of the site
  * @property string|null $district in the words of the site, a large or a small one
  * @property string|null $complex the residential complex, in the words of the site
+ * @property list<array{kind: string, name: string}>|null $text_places where the flat is by its text, null when it was not read, see ReadPlaces
  * @property list<string> $details what the site keeps apart from the text, in words
  * @property list<string> $photo_urls
  * @property array<string, mixed> $raw
  * @property Carbon|null $published_at
  */
 #[Fillable([
-    'source', 'external_id', 'original_key', 'city_id', 'url', 'title', 'description', 'address', 'street', 'district', 'complex', 'details',
+    'source', 'external_id', 'original_key', 'city_id', 'url', 'title', 'description', 'address', 'street', 'district', 'complex', 'text_places', 'details',
     'price', 'currency', 'rooms', 'floor', 'floors_total', 'area', 'is_owner', 'photo_urls', 'raw', 'published_at',
 ])]
 class Listing extends Model
@@ -61,6 +63,25 @@ class Listing extends Model
     }
 
     /**
+     * @return list<string>
+     */
+    public function namedInText(PlaceKind $kind): array
+    {
+        return array_column(array_filter($this->text_places ?? [], fn (array $place) => $place['kind'] === $kind->value), 'name');
+    }
+
+    /**
+     * Whether its text may tell more about the place than the site does.
+     */
+    public function shouldReadPlaces(): bool
+    {
+        return $this->text_places === null
+            && $this->street === null
+            && $this->complex === null
+            && trim($this->title.$this->description) !== '';
+    }
+
+    /**
      * Where the link leads: ЛУН sends people to the site it took the listing from.
      */
     public function siteName(): string
@@ -89,6 +110,7 @@ class Listing extends Model
             'currency' => Currency::class,
             'area' => 'float',
             'is_owner' => 'boolean',
+            'text_places' => 'array',
             'details' => 'array',
             'photo_urls' => 'array',
             'raw' => 'array',

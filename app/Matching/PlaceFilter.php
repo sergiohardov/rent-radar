@@ -64,7 +64,7 @@ final class PlaceFilter
             return true;
         }
 
-        $answers = $places->map(fn (Place $place) => $this->isIn($place, $listing));
+        $answers = $places->flatMap(fn (Place $place) => $this->isIn($place, $listing));
 
         return match (true) {
             $answers->contains(true) => true,
@@ -80,73 +80,117 @@ final class PlaceFilter
             return true;
         }
 
-        return match ($this->isIn($excluded->place, $listing)) {
+        $answers = $this->isIn($excluded->place, $listing);
+
+        return match (true) {
+            $this->areAll(false, $answers) => true,
             // The text may name the complex next door, and a good flat would be lost
-            true => $excluded->place->kind === PlaceKind::Complex && $listing->complex === null ? null : false,
-            false => true,
-            null => null,
+            $excluded->place->kind === PlaceKind::Complex && $listing->complex === null => null,
+            $this->areAll(true, $answers) => false,
+            // On the unwanted street with one side only, or not known
+            default => null,
         };
     }
 
     /**
      * Not by the kind the person has named: for "район Сахарова" they may have chosen the street.
+     *
+     * @return non-empty-list<bool|null> an answer for every name in the listing: a house at a corner
+     *                                   is on two streets. null when the bot cannot tell
      */
-    private function isIn(Place $place, Listing $listing): ?bool
+    private function isIn(Place $place, Listing $listing): array
     {
         return match ($place->kind) {
-            PlaceKind::Street => $this->isOnStreet($place, $listing),
+            PlaceKind::Street => $this->isNamed($place, $listing->street, $listing),
             PlaceKind::Complex => $this->isInComplex($place, $listing),
-            default => $this->isInDistrict($place, $listing),
-        };
-    }
-
-    private function isOnStreet(Place $street, Listing $listing): ?bool
-    {
-        $found = $this->find($street->city, PlaceKind::Street, $listing->street);
-
-        return $found?->places->contains('id', $street->id);
-    }
-
-    private function isInDistrict(Place $district, Listing $listing): ?bool
-    {
-        $found = $this->find($district->city, PlaceKind::District, $listing->district);
-
-        return match (true) {
-            $found === null => null,
-            $found->places->contains('id', $district->id) => true,
-            // "Приморський" is said of a flat in Аркадія too, and the other way round
-            $found->places->contains(fn (Place $place) => $place->is_borough !== $district->is_borough) => null,
-            default => false,
+            default => $this->isNamed($place, $listing->district, $listing),
         };
     }
 
     /**
      * Almost half of the listings do not name the complex. Then the text may, and after it the
      * street tells whether the flat may be there.
+     *
+     * @return non-empty-list<bool|null>
      */
-    private function isInComplex(Place $complex, Listing $listing): ?bool
+    private function isInComplex(Place $complex, Listing $listing): array
     {
-        if ($listing->complex !== null) {
-            return $this->find($complex->city, PlaceKind::Complex, $listing->complex)?->places->contains('id', $complex->id);
+        if ($listing->complex === null) {
+            $text = "{$listing->title}\n{$listing->description}";
+            if ($complex->names->contains(fn (PlaceAlias $alias) => PlaceName::isInText($alias->name, $text))) {
+                return [true];
+            }
         }
 
-        $text = "{$listing->title}\n{$listing->description}";
-        if ($complex->names->contains(fn (PlaceAlias $alias) => PlaceName::isInText($alias->name, $text))) {
-            return true;
+        $answers = $this->isNamed($complex, $listing->complex, $listing);
+        if ($listing->complex !== null || $answers !== [null]) {
+            return $answers;
         }
 
-        $streets = $this->find($complex->city, PlaceKind::Street, $complex->street)?->places->pluck('id');
-        $street = $this->find($complex->city, PlaceKind::Street, $listing->street)?->places->pluck('id');
-
+        $streets = $this->find($complex->city, PlaceKind::Street, $complex->street);
         // On the same street there are other houses too, so it is never sure
-        return $streets === null || $street === null || $streets->intersect($street)->isNotEmpty() ? null : false;
+        $isElsewhere = $streets !== null && $streets->places->every(
+            fn (Place $street) => $this->areAll(false, $this->isNamed($street, $listing->street, $listing)),
+        );
+
+        return [$isElsewhere ? false : null];
     }
 
     /**
-     * What the site calls a place of this kind, in the directory.
+     * The site is asked first. When it does not say, or says only the large district, the words
+     * of the owner count.
      *
-     * @return FoundPlaces|null null when the site does not say or the name is only alike:
-     *                          it may be another place, and that is no reason to reject
+     * @param  string|null  $name  what the site calls a place of this kind
+     * @return non-empty-list<bool|null>
+     */
+    private function isNamed(Place $place, ?string $name, Listing $listing): array
+    {
+        $bySite = $this->is($place, $name);
+        $byText = array_map(fn (string $name) => $this->is($place, $name), $listing->namedInText($place->kind));
+
+        return $bySite !== null || $byText === [] ? [$bySite] : $byText;
+    }
+
+    /**
+     * @return bool|null null when there is no name or it does not tell for sure
+     */
+    private function is(Place $place, ?string $name): ?bool
+    {
+        $found = $this->find($place->city, $place->kind, $name)?->places;
+
+        return match (true) {
+            $found === null => null,
+            $found->contains('id', $place->id) => $this->areNamesakes($found) ? true : null,
+            // "Приморський" is said of a flat in Аркадія too, and the other way round
+            $found->contains(fn (Place $one) => $one->is_borough !== $place->is_borough) => null,
+            default => false,
+        };
+    }
+
+    /**
+     * @param  non-empty-list<bool|null>  $answers
+     */
+    private function areAll(bool $answer, array $answers): bool
+    {
+        return array_all($answers, fn (?bool $one) => $one === $answer);
+    }
+
+    /**
+     * Two streets with one name are not told apart. But "Жемчужина" is a part of forty names,
+     * and it does not say which of them.
+     *
+     * @param  Collection<int, Place>  $places
+     */
+    private function areNamesakes(Collection $places): bool
+    {
+        return $places->unique(fn (Place $place) => PlaceName::of($place->name)->normalized())->count() === 1;
+    }
+
+    /**
+     * What this name is in the directory.
+     *
+     * @return FoundPlaces|null null when there is no name or it is only alike: it may be another
+     *                          place, and that is no reason to reject
      */
     private function find(City $city, PlaceKind $kind, ?string $name): ?FoundPlaces
     {

@@ -4,6 +4,7 @@ namespace App\Questions;
 
 use App\Ai\ModelFailed;
 use App\Ai\ModelUsage;
+use App\Ai\Quote;
 use App\Models\Listing;
 use App\Models\ModelCall;
 
@@ -58,18 +59,6 @@ final class AskListing
 
     private function isProven(ModelAnswer $answer, string $text): bool
     {
-        $quote = $this->words((string) $answer->quote);
-
-        return $answer->answer !== Answer::Unknown
-            && $quote !== ''
-            && str_contains(" {$this->words($text)} ", " {$quote} ");
-    }
-
-    /**
-     * Only the words: models change the case, the marks, the spaces and drop emoji.
-     */
-    private function words(string $text): string
-    {
-        return trim((string) preg_replace('/[^\p{L}\p{N}]+/u', ' ', mb_strtolower($text)));
+        return $answer->answer !== Answer::Unknown && Quote::isIn((string) $answer->quote, $text);
     }
 }
