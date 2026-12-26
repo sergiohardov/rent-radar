@@ -3,9 +3,11 @@
 namespace App\Telegram;
 
 use App\Descriptions\Description;
+use App\Models\City;
 use App\Models\SearchDraft;
 use App\Money\Currency;
 use Closure;
+use Illuminate\Support\Collection;
 use SergiX44\Nutgram\Telegram\Properties\ButtonStyle;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
@@ -49,14 +51,14 @@ final class EditPanel
     /**
      * Telegram HTML.
      */
-    public function text(SearchDraft $draft): string
+    public function text(SearchDraft $draft, EditTab $tab): string
     {
         assert($draft->city !== null);
 
         return implode("\n\n", [
             '<b>'.__('edit.title').'</b>',
             $this->summary->details($this->current($draft)->search($draft->city)),
-            __('edit.hint').($this->isChanged($draft) ? "\n".__('edit.save_hint') : ''),
+            __($tab === EditTab::City && $this->current($draft)->places !== [] ? 'edit.city_hint' : 'edit.hint').($this->isChanged($draft) ? "\n".__('edit.save_hint') : ''),
         ]);
     }
 
@@ -70,10 +72,13 @@ final class EditPanel
             [
                 $this->button(__('edit.tabs.rooms'), "draft:edit:{$draft->id}", isChosen: $tab === EditTab::RoomsAndPrice),
                 $this->button(__('edit.tabs.floor'), "draft:edit-floor:{$draft->id}", isChosen: $tab === EditTab::FloorAndArea),
+                // While there is one city, there is nothing to choose
+                ...($this->cities()->count() > 1 ? [$this->button(__('edit.tabs.city'), "draft:edit-city:{$draft->id}", isChosen: $tab === EditTab::City)] : []),
             ],
             ...match ($tab) {
                 EditTab::RoomsAndPrice => $this->roomsAndPrice($draft, $current),
                 EditTab::FloorAndArea => $this->floorAndArea($draft, $current),
+                EditTab::City => $this->cityRows($draft),
             },
             $this->isChanged($draft) ? [$save, $cancel] : [$cancel],
         ];
@@ -170,6 +175,28 @@ final class EditPanel
                 isChosen: $current->areaMin === null && $current->areaMax === null,
             )],
         ];
+    }
+
+    /**
+     * @return list<list<InlineKeyboardButton>>
+     */
+    private function cityRows(SearchDraft $draft): array
+    {
+        return array_values($this->cities()
+            ->map(fn (City $city) => $this->button($city->name, "draft:to-city:{$draft->id}:{$city->id}", isChosen: $city->id === $draft->city_id))
+            ->chunk(2)
+            ->map(fn (Collection $row) => array_values($row->all()))
+            ->all());
+    }
+
+    /**
+     * Where the bot can search.
+     *
+     * @return Collection<int, City>
+     */
+    private function cities(): Collection
+    {
+        return City::searchable()->orderBy('name')->get();
     }
 
     /**

@@ -5,6 +5,9 @@ namespace App\Places;
 use App\Models\City;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory;
+use JsonMachine\Exception\JsonMachineException;
+use JsonMachine\Items;
+use JsonMachine\JsonDecoder\ExtJsonDecoder;
 
 /**
  * Reads places of a city from OpenStreetMap through Overpass, a public server that answers
@@ -60,10 +63,8 @@ final class OpenStreetMap
         $area = self::AREA + $city->osm_id;
         $roads = self::ROADS;
 
-        $pieces = $this->ask("area({$area})->.city; way[\"highway\"~\"^({$roads})$\"][\"name\"](area.city); out tags geom;")
+        return $this->ask("area({$area})->.city; way[\"highway\"~\"^({$roads})$\"][\"name\"](area.city); out tags geom;")
             ?: throw new MapFailed('OpenStreetMap has found nothing.');
-
-        return array_map(fn (array $way) => new FoundPlace(trim($way['tags']['name']), $this->names($way['tags']), $this->shape($way)), $pieces);
     }
 
     /**
@@ -76,17 +77,14 @@ final class OpenStreetMap
     public function landmarks(City $city): array
     {
         $area = self::AREA + $city->osm_id;
-        $kinds = implode(' ', array_map(fn (string $tag) => "nwr[{$tag}][\"name\"](area.city);", self::LANDMARKS));
 
-        $landmarks = array_map(
-            fn (array $found) => new FoundPlace(trim($found['tags']['name']), $this->names($found['tags']), $this->shape($found)),
-            $this->ask("area({$area})->.city; ({$kinds}); out geom;"),
-        );
+        $kinds = implode(' ', array_map(fn (string $tag) => "nwr[{$tag}][\"name\"](area.city);", self::LANDMARKS));
+        $landmarks = $this->ask("area({$area})->.city; ({$kinds}); out geom;");
 
         $metres = self::COAST_METRES;
         $coast = $this->ask("rel({$city->osm_id})->.city; way(around.city:{$metres})[\"natural\"=\"coastline\"]; out geom;");
         if ($coast !== []) {
-            $lines = array_merge(...array_map(fn (array $way) => $this->shape($way)->lines, $coast));
+            $lines = array_merge(...array_map(fn (FoundPlace $way) => $way->shape->lines, $coast));
             $landmarks[] = new FoundPlace(self::SEA[0], self::SEA, new Shape($lines));
         }
 
@@ -120,7 +118,7 @@ final class OpenStreetMap
      */
     private function names(array $tags): array
     {
-        $names = [trim($tags['name'])];
+        $names = [trim($tags['name'] ?? '')];
         foreach ($tags as $tag => $value) {
             $details = explode(':', $tag);
             $isName = in_array(array_shift($details), self::NAME_TAGS, true);
@@ -135,7 +133,7 @@ final class OpenStreetMap
     }
 
     /**
-     * @return list<array<string, mixed>>
+     * @return list<FoundPlace>
      *
      * @throws MapFailed
      */
@@ -158,12 +156,24 @@ final class OpenStreetMap
             throw new MapFailed("OpenStreetMap answers {$response->status()}, it is often busy: try again later.");
         }
 
-        // Out of time or memory it still answers 200, with a part of the data and this remark
-        $remark = $response->json('remark');
-        if ($remark !== null) {
-            throw new MapFailed("OpenStreetMap has not finished: {$remark}");
+        $body = $response->body();
+
+        // Out of time or memory it still answers 200, with a part of the data and this remark at the end
+        if (preg_match('/"remark":\s*"([^"]*)/', substr($body, -1000), $remark) === 1) {
+            throw new MapFailed("OpenStreetMap has not finished: {$remark[1]}");
         }
 
-        return $response->json('elements') ?? throw new MapFailed('OpenStreetMap gives an unexpected answer.');
+        try {
+            $places = [];
+            // One after another: all the streets of Київ as arrays do not fit into the memory of the hosting
+            foreach (Items::fromString($body, ['pointer' => '/elements', 'decoder' => new ExtJsonDecoder(true)]) as $found) {
+                $tags = $found['tags'] ?? [];
+                $places[] = new FoundPlace(trim($tags['name'] ?? ''), $this->names($tags), $this->shape($found));
+            }
+
+            return $places;
+        } catch (JsonMachineException $e) {
+            throw new MapFailed('OpenStreetMap gives an unexpected answer.', previous: $e);
+        }
     }
 }

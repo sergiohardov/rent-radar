@@ -51,6 +51,8 @@ $bot->group(function (Nutgram $bot) {
     // Changing the conditions by buttons, without the model
     $bot->onCallbackQueryData('draft:edit:{id}', EditDraftHandler::class);
     $bot->onCallbackQueryData('draft:edit-floor:{id}', [EditDraftHandler::class, 'floorAndArea']);
+    $bot->onCallbackQueryData('draft:edit-city:{id}', [EditDraftHandler::class, 'city']);
+    $bot->onCallbackQueryData('draft:to-city:{id}:{cityId}', [EditDraftHandler::class, 'toCity']);
     $bot->onCallbackQueryData('draft:rooms:{id}:{rooms}', [EditDraftHandler::class, 'rooms']);
     $bot->onCallbackQueryData('draft:price:{id}:{price}', [EditDraftHandler::class, 'price']);
     $bot->onCallbackQueryData('draft:floor:{id}:{floor}', [EditDraftHandler::class, 'floor']);

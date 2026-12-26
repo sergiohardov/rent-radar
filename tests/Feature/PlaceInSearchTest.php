@@ -258,6 +258,16 @@ it('means the district when a landmark has the same name', function () {
     expect(SearchDraft::sole()->description->places[0]->placeId)->toBe($district->id);
 });
 
+it('means the station when it is named so', function () {
+    district($this->odesa, 'Оболонь');
+    $station = street($this->odesa, 'Оболонь');
+    $station->update(['kind' => PlaceKind::Landmark]);
+
+    ($this->describe)(new MentionedPlace('метро Оболонь', null, true, PlaceKind::Landmark, radius: 1000));
+
+    expect(SearchDraft::sole()->description->places[0]->placeId)->toBe($station->id);
+});
+
 it('says when it cannot measure from a place', function () {
     // the map has no boundary for most districts
     district($this->odesa, 'Слобідка')->update(['shape' => null]);

@@ -11,17 +11,21 @@ use Illuminate\Database\Seeder;
  */
 class CitySeeder extends Seeder
 {
+    /** The name, the region, the boundary in OpenStreetMap (/relation/<number>) and how each site names the city */
+    private const CITIES = [
+        ['Одеса', 'Одеська область', 1413934, ['dimria' => ['state_id' => 12, 'city_id' => 12], 'lun' => ['geo_id' => 10016589], 'olx' => ['region_id' => 9, 'city_id' => 62]]],
+        ['Київ', 'Київ', 421866, ['dimria' => ['state_id' => 10, 'city_id' => 10], 'lun' => ['geo_id' => 10009580], 'olx' => ['region_id' => 25, 'city_id' => 268]]],
+    ];
+
     public function run(): void
     {
-        $odesa = City::updateOrCreate(
-            ['name' => 'Одеса', 'region' => 'Одеська область'],
-            // https://www.openstreetmap.org/relation/1413934
-            ['osm_id' => 1413934],
-        );
+        foreach (self::CITIES as [$name, $region, $osmId, $sites]) {
+            $city = City::updateOrCreate(['name' => $name, 'region' => $region], ['osm_id' => $osmId]);
 
-        $this->feed($odesa, SourceName::DimRia, ['state_id' => 12, 'city_id' => 12]);
-        $this->feed($odesa, SourceName::Lun, ['geo_id' => 10016589]);
-        $this->feed($odesa, SourceName::Olx, ['region_id' => 9, 'city_id' => 62]);
+            foreach ($sites as $site => $params) {
+                $this->feed($city, SourceName::from($site), $params);
+            }
+        }
     }
 
     /**

@@ -78,6 +78,14 @@ final readonly class Description
         );
     }
 
+    /**
+     * The places stay in the city they are in.
+     */
+    public function inCity(City $city): self
+    {
+        return new self(...[...get_object_vars($this), 'cities' => [$city->name], 'places' => []]);
+    }
+
     public function withRooms(?int $min, ?int $max): self
     {
         return new self(...[...get_object_vars($this), 'roomsMin' => $min, 'roomsMax' => $max]);

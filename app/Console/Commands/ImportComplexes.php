@@ -3,8 +3,12 @@
 namespace App\Console\Commands;
 
 use App\Models\City;
+use App\Models\Listing;
+use App\Places\FindPlaces;
 use App\Places\PlaceKind;
+use App\Places\PlaceName;
 use App\Sources\DimRia\DimRiaComplexes;
+use App\Sources\SourceName;
 use App\Sources\UnexpectedResponse;
 use Illuminate\Console\Command;
 use Illuminate\Http\Client\ConnectionException;
@@ -20,6 +24,9 @@ class ImportComplexes extends Command
     protected $signature = 'places:import-complexes
         {city : the name of the city, e.g. Одеса}
         {slug : the same city in the address of the catalogue of DIM.RIA, e.g. odessa}';
+
+    /** The sites that name a complex from their own list. On OLX it is only in the text */
+    private const NAMED_BY = [SourceName::DimRia, SourceName::Lun];
 
     protected $description = 'Fill the directory of residential complexes of a city from DIM.RIA';
 
@@ -55,7 +62,35 @@ class ImportComplexes extends Command
         });
 
         $this->info("{$city->name}: complexes added {$added}, already saved ".(count($complexes) - $added));
+        $this->info('From the saved listings: '.$this->addFromListings($city));
 
         return self::SUCCESS;
+    }
+
+    /**
+     * The catalogue has only what is being sold: in Київ it knows a third of the complexes people rent
+     * in. The rest are named in listings, with the street.
+     *
+     * @return int how many are added
+     */
+    private function addFromListings(City $city): int
+    {
+        $directory = app(FindPlaces::class);
+        $named = Listing::whereBelongsTo($city)->whereIn('source', self::NAMED_BY)->whereNotNull('complex')->get(['complex', 'street'])->groupBy('complex');
+
+        $added = 0;
+        foreach ($named as $name => $listings) {
+            $name = (string) $name;
+            if (PlaceName::of($name)->words === [] || $directory->find($city, $name, PlaceKind::Complex, withHidden: true)->isSure) {
+                continue;
+            }
+
+            // One owner may be mistaken in the street, most are not
+            $street = $listings->pluck('street')->filter()->countBy()->sortDesc()->keys()->first();
+            $city->places()->create(['kind' => PlaceKind::Complex, 'name' => $name, 'street' => $street])->addName($name);
+            $added++;
+        }
+
+        return $added;
     }
 }

@@ -21,15 +21,25 @@ class LandmarkSeeder extends Seeder
         'Національний університет «Одеська політехніка»' => ['Політех', 'Политех'],
     ];
 
+    private const KYIV = [
+        'Київ-Пасажирський' => ['Вокзал', 'Залізничний вокзал', 'Железнодорожный вокзал', 'ЖД вокзал'],
+        'ВДНГ' => ['ВДНХ', 'Виставка досягнень'],
+    ];
+
     public function run(): void
     {
-        $odesa = City::where('name', 'Одеса')->sole();
+        foreach (['Одеса' => self::ODESA, 'Київ' => self::KYIV] as $cityName => $landmarks) {
+            $city = City::firstWhere('name', $cityName);
+            if ($city === null) {
+                continue;
+            }
 
-        foreach (self::ODESA as $name => $others) {
-            $place = $odesa->places()->firstOrCreate(['kind' => PlaceKind::Landmark, 'name' => $name]);
+            foreach ($landmarks as $name => $others) {
+                $place = $city->places()->firstOrCreate(['kind' => PlaceKind::Landmark, 'name' => $name]);
 
-            foreach ([$name, ...$others] as $one) {
-                $place->addName($one);
+                foreach ([$name, ...$others] as $one) {
+                    $place->addName($one);
+                }
             }
         }
     }
