@@ -36,7 +36,7 @@ class MatchListing implements ShouldQueue
 
         foreach (Search::active()->with('places.place.city', 'places.place.names')->where('city_id', $this->listing->city_id)->lazyById() as $search) {
             $result = $filter->check($search, $this->listing);
-            if (! $result->passes()) {
+            if (! $result->passes() || $this->isKnownFromAnotherSite($search)) {
                 continue;
             }
 
@@ -47,6 +47,18 @@ class MatchListing implements ShouldQueue
         if ($suits !== []) {
             Log::info("Listing {$this->listing->url} suits searches: ".implode(', ', $suits));
         }
+    }
+
+    /**
+     * The same listing on another site has been decided on: one card is enough, and the model
+     * would read the same text for money.
+     */
+    private function isKnownFromAnotherSite(Search $search): bool
+    {
+        return $this->listing->original_key !== null && $search->decisions()
+            ->whereRelation('listing', 'original_key', $this->listing->original_key)
+            ->where('listing_id', '!=', $this->listing->id)
+            ->exists();
     }
 
     /**

@@ -55,6 +55,31 @@ it('keeps a decision for every active search the listing suits', function () {
         ->and(Decision::first()->unknown->all())->toBe([]);
 });
 
+it('sends one card for a flat listed on two sites', function () {
+    Search::factory()->for($this->city)->create();
+    $original = new RawListing(SourceName::Olx, '944852868', 'https://www.olx.ua/x-ID11Vwoo.html', []);
+    $copy = new RawListing(SourceName::Lun, '4731869252', 'https://www.olx.ua/x-ID11Vwoo.html', [], originalKey: 'olx:944852868');
+
+    foreach ([$original, $copy] as $listing) {
+        app(StoreListing::class)->store($listing, $this->city);
+    }
+
+    expect(Listing::pluck('original_key')->all())->toBe(['olx:944852868', 'olx:944852868'])
+        ->and(Decision::sole()->listing->source)->toBe(SourceName::Olx)
+        ->and($this->sender->sent)->toHaveCount(1);
+});
+
+it('takes the copy when the original does not suit by its fields', function () {
+    // the owner has mistaken on one of the sites
+    Search::factory()->for($this->city)->create(['rooms_min' => 2]);
+    $listing = fn (SourceName $source, int $rooms) => new RawListing($source, '1', 'https://www.olx.ua/x-ID1.html', [], rooms: $rooms, originalKey: 'olx:1');
+
+    app(StoreListing::class)->store($listing(SourceName::Olx, 1), $this->city);
+    app(StoreListing::class)->store($listing(SourceName::Lun, 2), $this->city);
+
+    expect(Decision::sole()->listing->source)->toBe(SourceName::Lun);
+});
+
 it('does not look for those who cannot get a card', function (string $close) {
     Search::factory()->for($this->city)->create()->user->{$close}();
 
