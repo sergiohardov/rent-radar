@@ -199,6 +199,7 @@ it('adds the landmarks and the sea', function () {
         ],
         default => [
             ['type' => 'node', 'id' => 1, 'lat' => 46.4668, 'lon' => 30.7407, 'tags' => ['railway' => 'station', 'name' => 'Одеса-Головна']],
+            ['type' => 'relation', 'id' => 3, 'tags' => ['amenity' => 'university', 'name' => 'Політех'], 'bounds' => ['minlat' => 46.4, 'minlon' => 30.6, 'maxlat' => 46.6, 'maxlon' => 30.8], 'members' => [['type' => 'relation']]],
             ['type' => 'relation', 'id' => 2, 'tags' => ['leisure' => 'park', 'name' => 'Парк Шевченка', 'name:ru' => 'Парк Шевченко'], 'members' => [
                 ['type' => 'way', 'role' => 'outer', 'geometry' => [['lat' => 46.48, 'lon' => 30.75], ['lat' => 46.481, 'lon' => 30.75]]],
                 ['type' => 'node', 'role' => 'label'],
@@ -209,12 +210,14 @@ it('adds the landmarks and the sea', function () {
     $this->artisan('places:import Одеса')
         ->expectsOutput('Одеса: streets added 1, updated 0, not on the map any more 0')
         // the rest of the names of the seeder are not in this answer
-        ->expectsOutput('Одеса: landmarks added 2, updated 1, not on the map any more 4')
+        ->expectsOutput('Одеса: landmarks added 3, updated 1, not on the map any more 4')
         ->assertSuccessful();
 
     $landmarks = Place::where('kind', PlaceKind::Landmark)->whereNotNull('shape')->get()->keyBy('name');
     expect($landmarks->map(fn (Place $place) => $place->shape->lines)->all())->toEqual([
         'Одеса-Головна' => [[[46.4668, 30.7407]]],
+        // only its bounds are known
+        'Політех' => [[[46.5, 30.7]]],
         'Парк Шевченка' => [[[46.48, 30.75], [46.481, 30.75]]],
         'Море' => [[[46.49, 30.75], [46.48, 30.76]], [[46.40, 30.75], [46.39, 30.76]]],
     ])->and($landmarks['Одеса-Головна']->names->pluck('name')->all())->toContain('Вокзал');

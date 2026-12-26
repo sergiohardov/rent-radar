@@ -21,3 +21,6 @@ Schedule::command('health:check')->everyTenMinutes()->withoutOverlapping(5);
 
 // They are kept to be looked at, but not for good
 Schedule::command('queue:prune-failed --hours=336')->daily();
+
+// At night, when there are few new listings
+Schedule::command('listings:prune')->dailyAt('04:30')->timezone('Europe/Kyiv')->withoutOverlapping(30);

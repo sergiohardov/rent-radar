@@ -57,6 +57,8 @@ it('leaves a raised listing as it is when nothing has changed', function () {
     app(StoreListing::class)->update(($this->raw)(time: '2026-12-27 10:00'));
 
     Queue::assertNothingPushed();
+    // but the flat is still free
+    expect($this->listing->refresh()->published_at->toDateString())->toBe('2026-12-27');
 });
 
 it('asks the model again only when the text has changed', function (array $change, int $answers, ?array $places) {
