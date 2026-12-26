@@ -15,10 +15,10 @@ enum PlaceKind: string
     case Landmark = 'landmark';
 
     /**
-     * The rest is only shown for now.
+     * A landmark is only shown for now.
      */
     public function isInDirectory(): bool
     {
-        return $this === self::Street || $this === self::District;
+        return $this !== self::Landmark;
     }
 }

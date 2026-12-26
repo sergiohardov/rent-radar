@@ -11,7 +11,7 @@ use App\Places\PlaceName;
 use App\Telegram\CardSender;
 use Tests\Fakes\FakeCardSender;
 
-// A search with streets and districts gets only the flats there
+// A search with streets, districts and complexes gets only the flats there
 
 beforeEach(function () {
     app()->instance(CardSender::class, new FakeCardSender);
@@ -30,16 +30,19 @@ beforeEach(function () {
     $this->borough = fn (string ...$names) => $place(['kind' => PlaceKind::District, 'is_borough' => true], ...$names);
     $this->sakharova = ($this->street)('вулиця Академіка Сахарова', 'вулиця Горького');
     ($this->street)('Канатна вулиця');
+    $this->complex = fn (string $name, ?string $street) => $place(['kind' => PlaceKind::Complex, 'street' => $street], $name);
     // What the person has named
     $this->wants = fn (?Place $place, bool $wanted = true, PlaceKind $kind = PlaceKind::Street) => $this->search->places()->create([
         'place_id' => $place?->id, 'kind' => $kind, 'mention' => 'як написала людина', 'wanted' => $wanted,
     ]);
-    // A new listing with this street and district
-    $this->comes = function (?string $street, ?string $district = null): ?Decision {
-        MatchListing::dispatchSync(Listing::factory()->for($this->search->city)->create(['street' => $street, 'district' => $district]));
+    // A new listing with these fields
+    $this->listed = function (array $fields): ?Decision {
+        MatchListing::dispatchSync(Listing::factory()->for($this->search->city)->create($fields));
 
         return Decision::first();
     };
+    // A new listing with this street and district
+    $this->comes = fn (?string $street, ?string $district = null) => ($this->listed)(['street' => $street, 'district' => $district]);
 });
 
 it('takes a flat on the street, however the site writes it', function (string $street) {
@@ -86,9 +89,9 @@ it('looks in the whole city when it does not know the place', function (Closure 
 })->with([
     'no places' => [fn () => null],
     'a street the person goes on without' => [fn () => ($this->wants)(null)],
-    'a complex beside a street' => [function () {
+    'a landmark beside a street' => [function () {
         ($this->wants)($this->sakharova);
-        ($this->wants)(null, kind: PlaceKind::Complex);
+        ($this->wants)(null, kind: PlaceKind::Landmark);
     }],
     'only where not to live' => [fn () => ($this->wants)($this->sakharova, wanted: false)],
 ]);
@@ -126,6 +129,29 @@ it('tells one borough from another, but not what is inside', function () {
     expect(($this->comes)('вул. Канатна', 'Київський'))->toBeNull()
         ->and(($this->comes)('вул. Канатна', 'Аркадія')?->unknown->all())->toBe([Condition::Place]);
 });
+
+it('looks for a complex by its name, then in the text, then by the street', function (array $listing, ?array $unknown) {
+    ($this->wants)(($this->complex)('ЖК Сорок третя перлина', 'вул. Академіка Сахарова'), kind: PlaceKind::Complex);
+    ($this->complex)('ЖК Родос', 'вул. Академіка Сахарова');
+
+    expect(($this->listed)($listing)?->unknown->all())->toBe($unknown);
+})->with([
+    'the site names it' => [['complex' => 'ЖК Сорок третя перлина', 'street' => 'вул. Канатна'], []],
+    // the name is stronger than the text
+    'the site names another' => [['complex' => 'ЖК Родос', 'street' => 'вул. Сахарова', 'description' => 'Поруч ЖК 43 жемчужина'], null],
+    'the site names an unknown one' => [['complex' => 'ЖК Сезам', 'street' => 'вул. Канатна'], [Condition::Place]],
+    'only the text names it' => [['street' => 'вул. Канатна', 'description' => 'Сдам в ЖК «43 Жемчужина»'], []],
+    'on its street' => [['street' => 'вул. Сахарова'], [Condition::Place]],
+    'on another street' => [['street' => 'вул. Канатна'], null],
+    'no street' => [['street' => null], [Condition::Place]],
+    'an unknown street' => [['street' => 'вул. Сезамова'], [Condition::Place]],
+]);
+
+it('does not reject by the street when that of the complex is unknown', function (?string $street) {
+    ($this->wants)(($this->complex)('ЖК Родос', $street), kind: PlaceKind::Complex);
+
+    expect(($this->listed)(['street' => 'вул. Канатна'])?->unknown->all())->toBe([Condition::Place]);
+})->with([null, 'вул. Сезамова']);
 
 it('takes a flat on the street or in the district when the person has named both', function (?string $street, ?string $district, ?array $unknown) {
     ($this->wants)($this->sakharova);

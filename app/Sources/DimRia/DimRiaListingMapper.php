@@ -44,6 +44,7 @@ final class DimRiaListingMapper
             details: $this->details($card),
             street: $this->text($card['street_name_uk'] ?? null) ?? $this->text($card['street_name'] ?? null),
             district: $this->text($card['district_name_uk'] ?? null) ?? $this->text($card['district_name'] ?? null),
+            complex: $this->text($card['user_newbuild_name_uk'] ?? null) ?? $this->text($card['user_newbuild_name'] ?? null),
         );
     }
 

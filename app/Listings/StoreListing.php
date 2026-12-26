@@ -37,6 +37,7 @@ final class StoreListing
                 'address' => $raw->address,
                 'street' => $raw->street,
                 'district' => $raw->district,
+                'complex' => $raw->complex,
                 'details' => $raw->details,
                 'price' => $raw->price,
                 'currency' => $raw->currency,

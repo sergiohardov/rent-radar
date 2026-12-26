@@ -2,17 +2,20 @@
 
 namespace App\Matching;
 
+use App\Models\City;
 use App\Models\Listing;
 use App\Models\Place;
+use App\Models\PlaceAlias;
 use App\Models\Search;
 use App\Models\SearchPlace;
 use App\Places\FindPlaces;
 use App\Places\FoundPlaces;
 use App\Places\PlaceKind;
+use App\Places\PlaceName;
 
 /**
- * Checks whether a listing is in one of the places of a search: on the street or in the district.
- * Both come from the words of the site, not from its point on the map: some sites give none, some
+ * Checks whether a listing is in one of the places of a search: on the street, in the district or
+ * in the complex. They come from the words of the site, not from its point on the map: some sites give none, some
  * only about where it is.
  */
 final class PlaceFilter
@@ -31,7 +34,7 @@ final class PlaceFilter
     {
         $wanted = $search->places->filter(fn (SearchPlace $place) => $place->wanted);
 
-        // "Сахарова or ЖК Акрополь": the bot does not know where a complex is yet, so any flat may suit
+        // "Сахарова or near the station": the bot does not know where a landmark is yet, so any flat may suit
         if ($wanted->contains(fn (SearchPlace $place) => ! $place->kind->isInDirectory())) {
             return true;
         }
@@ -43,9 +46,11 @@ final class PlaceFilter
         }
 
         // Not by the kind the person has named: for "район Сахарова" they may have chosen the street
-        $answers = $places->map(fn (Place $place) => $place->kind === PlaceKind::Street
-            ? $this->isOnStreet($place, $listing)
-            : $this->isInDistrict($place, $listing));
+        $answers = $places->map(fn (Place $place) => match ($place->kind) {
+            PlaceKind::Street => $this->isOnStreet($place, $listing),
+            PlaceKind::Complex => $this->isInComplex($place, $listing),
+            default => $this->isInDistrict($place, $listing),
+        });
 
         return match (true) {
             $answers->contains(true) => true,
@@ -56,14 +61,14 @@ final class PlaceFilter
 
     private function isOnStreet(Place $street, Listing $listing): ?bool
     {
-        $found = $this->find($street, $listing->street);
+        $found = $this->find($street->city, PlaceKind::Street, $listing->street);
 
         return $found?->places->contains('id', $street->id);
     }
 
     private function isInDistrict(Place $district, Listing $listing): ?bool
     {
-        $found = $this->find($district, $listing->district);
+        $found = $this->find($district->city, PlaceKind::District, $listing->district);
 
         return match (true) {
             $found === null => null,
@@ -75,18 +80,40 @@ final class PlaceFilter
     }
 
     /**
+     * Almost half of the listings do not name the complex. Then the text may, and after it the
+     * street tells whether the flat may be there.
+     */
+    private function isInComplex(Place $complex, Listing $listing): ?bool
+    {
+        if ($listing->complex !== null) {
+            return $this->find($complex->city, PlaceKind::Complex, $listing->complex)?->places->contains('id', $complex->id);
+        }
+
+        $text = "{$listing->title}\n{$listing->description}";
+        if ($complex->names->contains(fn (PlaceAlias $alias) => PlaceName::isInText($alias->name, $text))) {
+            return true;
+        }
+
+        $streets = $this->find($complex->city, PlaceKind::Street, $complex->street)?->places->pluck('id');
+        $street = $this->find($complex->city, PlaceKind::Street, $listing->street)?->places->pluck('id');
+
+        // On the same street there are other houses too, so it is never sure
+        return $streets === null || $street === null || $streets->intersect($street)->isNotEmpty() ? null : false;
+    }
+
+    /**
      * What the site calls a place of this kind, in the directory.
      *
      * @return FoundPlaces|null null when the site does not say or the name is only alike:
      *                          it may be another place, and that is no reason to reject
      */
-    private function find(Place $wanted, ?string $name): ?FoundPlaces
+    private function find(City $city, PlaceKind $kind, ?string $name): ?FoundPlaces
     {
         if ($name === null) {
             return null;
         }
 
-        $found = $this->found["{$wanted->city_id} {$wanted->kind->value} {$name}"] ??= $this->directory->find($wanted->city, $name, $wanted->kind);
+        $found = $this->found["{$city->id} {$kind->value} {$name}"] ??= $this->directory->find($city, $name, $kind);
 
         return $found->isSure ? $found : null;
     }

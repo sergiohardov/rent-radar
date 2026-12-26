@@ -24,6 +24,7 @@ it('maps a card in dollars with a street, house and district', function () {
         ->and($listing->title)->toBeNull()
         ->and($listing->description)->toStartWith('Довгострокова оренда без виселення на літо')
         ->and($listing->address)->toBe('вул. Генуезька, 1Ж корпус 1 · Аркадія')
+        ->and($listing->complex)->toBe('ЖК Еллада')
         ->and($listing->price)->toBe(1050)
         ->and($listing->currency)->toBe(Currency::Usd)
         ->and([$listing->rooms, $listing->floor, $listing->floorsTotal])->toBe([2, 19, 26])
