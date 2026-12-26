@@ -103,11 +103,19 @@ final class OpenStreetMap
             array_values($points),
         );
 
-        return new Shape(match (true) {
+        $lines = match (true) {
             isset($found['geometry']) => [$line($found['geometry'])],
-            isset($found['members']) => array_values(array_map($line, array_filter(array_column($found['members'], 'geometry')))),
-            default => [$line([$found])],
-        });
+            isset($found['lat']) => [$line([$found])],
+            default => array_values(array_map($line, array_filter(array_column($found['members'] ?? [], 'geometry')))),
+        };
+
+        if ($lines === []) {
+            // Made of something else: at least the middle of it, a place without a point is nowhere
+            $bounds = $found['bounds'];
+            $lines = [$line([['lat' => ($bounds['minlat'] + $bounds['maxlat']) / 2, 'lon' => ($bounds['minlon'] + $bounds['maxlon']) / 2]])];
+        }
+
+        return new Shape($lines);
     }
 
     /**
