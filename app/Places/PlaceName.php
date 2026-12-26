@@ -5,8 +5,8 @@ namespace App\Places;
 use Transliterator;
 
 /**
- * The name of a street in a simple form, so that "вул. Ріхтера Святослава" and
- * "вулиця Святослава Ріхтера" are the same. The kind of the street is apart:
+ * The name of a street or a district in a simple form, so that "вул. Ріхтера Святослава" and
+ * "вулиця Святослава Ріхтера" are the same. The kind of the place is apart:
  * "вулиця Нафтовиків" and "провулок Нафтовиків" are two places.
  */
 final readonly class PlaceName
@@ -23,6 +23,7 @@ final readonly class PlaceName
         'dead end' => ['тупик', 'туп'],
         'line' => ['лінія', 'линия'],
         'alley' => ['алея', 'аллея'],
+        'district' => ['район', 'р-н', 'мікрорайон', 'микрорайон', 'мкр', 'масив', 'массив', 'житломасив', 'жилмассив'],
     ];
 
     /**

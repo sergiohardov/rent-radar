@@ -11,7 +11,7 @@ use App\Places\PlaceKind;
 use App\Places\PlaceName;
 use Tests\Fakes\FakeDescriptionReader;
 
-// A person names a street: the bot finds it in the directory or asks
+// A person names a street or a district: the bot finds it in the directory or asks
 
 function street(City $city, string $name, string ...$others): Place
 {
@@ -19,6 +19,14 @@ function street(City $city, string $name, string ...$others): Place
     foreach ([$name, ...$others] as $one) {
         $place->names()->create(['name' => $one, 'normalized' => PlaceName::of($one)->normalized()]);
     }
+
+    return $place;
+}
+
+function district(City $city, string $name, string ...$others): Place
+{
+    $place = street($city, $name, ...$others);
+    $place->update(['kind' => PlaceKind::District]);
 
     return $place;
 }
@@ -58,8 +66,8 @@ it('shows the street it has found and keeps it in the search', function () {
 
 it('asks when several streets have such a name', function () {
     ($this->describe)(named('Нафтовиків'))
-        ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'За назвою «Нафтовиків» є кілька вулиць.')
-            && array_slice(array_keys(buttonsIn($request)), 0, 3) === ['вулиця Нафтовиків', 'провулок Нафтовиків', 'Шукати без цієї вулиці'], 1);
+        ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'За назвою «Нафтовиків» є кілька місць.')
+            && array_slice(array_keys(buttonsIn($request)), 0, 3) === ['вулиця Нафтовиків', 'провулок Нафтовиків', 'Шукати без цього місця'], 1);
 
     $draft = SearchDraft::sole();
     expect($draft->step())->toBe(DraftStep::Place);
@@ -72,9 +80,9 @@ it('asks when several streets have such a name', function () {
 
 it('asks when the name is only alike', function () {
     ($this->describe)(named('Нефтовиків'))
-        ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'Вулиці «Нефтовиків» у місті Одеса я не знаю. Можливо, ви мали на увазі')
+        ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'Місця «Нефтовиків» у місті Одеса я не знаю. Можливо, ви мали на увазі')
             // a street goes before a lane
-            && array_keys(buttonsIn($request)) === ['вулиця Нафтовиків', 'провулок Нафтовиків', 'Шукати без цієї вулиці', 'Скасувати'], 1);
+            && array_keys(buttonsIn($request)) === ['вулиця Нафтовиків', 'провулок Нафтовиків', 'Шукати без цього місця', 'Скасувати'], 1);
 
     expect(SearchDraft::sole()->step())->toBe(DraftStep::Place);
 });
@@ -93,8 +101,8 @@ it('says by which name it has found a renamed street', function () {
 
 it('asks to write in other words when it does not know the street', function () {
     ($this->describe)(named('Сезам <b>'))
-        ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'Не знаю вулиці «Сезам &lt;b&gt;» у місті Одеса.')
-            && array_keys(buttonsIn($request)) === ['Шукати без цієї вулиці', 'Скасувати'], 1);
+        ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'Не знаю місця «Сезам &lt;b&gt;» у місті Одеса.')
+            && array_keys(buttonsIn($request)) === ['Шукати без цього місця', 'Скасувати'], 1);
 
     $reader = modelUnderstands(FakeDescriptionReader::description(places: [named('Сахарова')]));
     say('Сахарова')->assertRaw(fn ($request) => str_contains($request->getRaw('text'), '• вулиця Академіка Сахарова'), 1);
@@ -108,7 +116,7 @@ it('goes on without the street when the person says so', function () {
     $draft = SearchDraft::sole();
 
     press("draft:no-place:{$draft->id}:{$draft->version()}")
-        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), "• Сезам - такої вулиці не знаю\n• вулиця Академіка Сахарова"), 1);
+        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), "• Сезам - такого місця не знаю\n• вулиця Академіка Сахарова"), 1);
     press("draft:confirm:{$draft->id}:{$draft->refresh()->version()}");
 
     expect(Search::sole()->places->pluck('place_id')->all())->toBe([null, $this->sakharova->id]);
@@ -142,9 +150,37 @@ it('takes namesakes for one street: a listing does not tell them apart', functio
         ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), '• Сонячна вулиця'), 1);
 });
 
+it('finds a district', function () {
+    $slobidka = district($this->odesa, 'Слобідка', 'Слободка');
+
+    ($this->describe)(named('Слободка', kind: PlaceKind::District))
+        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), "• Слобідка (Слободка)\n\nЯкщо все правильно"), 1);
+
+    expect(SearchDraft::sole()->description->places[0]->placeId)->toBe($slobidka->id);
+});
+
+it('tells a district from a street with the same name', function () {
+    $street = street($this->odesa, 'вулиця Шкільний');
+    $district = district($this->odesa, 'Шкільний');
+
+    ($this->describe)(named('Шкільний'), named('Шкільний район', kind: PlaceKind::District));
+
+    expect(array_column(SearchDraft::sole()->description->places, 'placeId'))->toBe([$street->id, $district->id]);
+});
+
+it('offers a street when there is no such district', function () {
+    ($this->describe)(named('район Сахарова', kind: PlaceKind::District))
+        ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'Місця «район Сахарова» у місті Одеса я не знаю.')
+            && array_keys(buttonsIn($request)) === ['вулиця Академіка Сахарова', 'Шукати без цього місця', 'Скасувати'], 1);
+
+    $draft = SearchDraft::sole();
+    press("draft:place:{$draft->id}:{$this->sakharova->id}")
+        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), '• вулиця Академіка Сахарова'), 1);
+});
+
 it('only shows what it cannot look for yet', function () {
-    ($this->describe)(named('Аркадія', kind: PlaceKind::District), named('Сезам', wanted: false))
-        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), "• Аркадія\n• крім: Сезам"), 1);
+    ($this->describe)(named('ЖК Акрополь', kind: PlaceKind::Complex), named('Сезам', wanted: false))
+        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), "• ЖК Акрополь\n• крім: Сезам"), 1);
 });
 
 it('looks for the street in the city the person has chosen', function () {

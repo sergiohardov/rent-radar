@@ -14,6 +14,7 @@ final readonly class RawListing
     /**
      * @param  array<string, mixed>  $raw  the site's own payload, kept to map it again if the adapter was wrong
      * @param  string|null  $street  without the house, in the words of the site
+     * @param  string|null  $district  in the words of the site, a large or a small one
      * @param  list<string>  $details  what the site keeps apart from the text, in words: "Без тварин"
      * @param  list<string>  $photoUrls  the main photo first
      */
@@ -35,5 +36,6 @@ final readonly class RawListing
         public array $photoUrls = [],
         public array $details = [],
         public ?string $street = null,
+        public ?string $district = null,
     ) {}
 }

@@ -24,7 +24,10 @@ final class FindPlaces
     /** As many as a person can choose from */
     public const MAX_ALIKE = 5;
 
-    public function find(City $city, string $text): FoundPlaces
+    /**
+     * @param  PlaceKind|null  $kind  null: any of them
+     */
+    public function find(City $city, string $text, ?PlaceKind $kind = null): FoundPlaces
     {
         // A site adds the old name: "Толвінського(Леваневського) туп."
         preg_match('/\(([^)]+)\)/u', $text, $old);
@@ -35,7 +38,7 @@ final class FindPlaces
 
         foreach ([$this->whole(...), $this->part(...)] as $search) {
             foreach ($names as $name) {
-                $found = $this->ofSameKind($search($city, $name), $name);
+                $found = $this->ofSameKind($search($city, $name, $kind), $name);
                 if ($found->isNotEmpty()) {
                     return new FoundPlaces($found, $this->otherNames($found, $names), isSure: true);
                 }
@@ -43,7 +46,7 @@ final class FindPlaces
         }
 
         $alike = collect($names)
-            ->flatMap(fn (PlaceName $name) => $this->alike($city, $name))
+            ->flatMap(fn (PlaceName $name) => $this->alike($city, $name, $kind))
             ->unique('id')
             ->take(self::MAX_ALIKE)
             ->values();
@@ -54,9 +57,9 @@ final class FindPlaces
     /**
      * @return Collection<int, Place>
      */
-    private function whole(City $city, PlaceName $name): Collection
+    private function whole(City $city, PlaceName $name, ?PlaceKind $kind): Collection
     {
-        return $this->places($city, fn (Builder $names) => $names->where('normalized', $name->normalized()));
+        return $this->places($city, $kind, fn (Builder $names) => $names->where('normalized', $name->normalized()));
     }
 
     /**
@@ -64,9 +67,9 @@ final class FindPlaces
      *
      * @return Collection<int, Place>
      */
-    private function part(City $city, PlaceName $name): Collection
+    private function part(City $city, PlaceName $name, ?PlaceKind $kind): Collection
     {
-        return $this->places($city, function (Builder $names) use ($name) {
+        return $this->places($city, $kind, function (Builder $names) use ($name) {
             foreach ($name->words as $word) {
                 $names->whereRaw("concat(' ', normalized, ' ') like ?", ["% {$word} %"]);
             }
@@ -78,10 +81,11 @@ final class FindPlaces
      *
      * @return Collection<int, Place>
      */
-    private function alike(City $city, PlaceName $name): Collection
+    private function alike(City $city, PlaceName $name, ?PlaceKind $kind): Collection
     {
         $scores = [];
-        foreach (PlaceAlias::whereRelation('place', 'city_id', $city->id)->toBase()->get(['place_id', 'normalized']) as $alias) {
+        $aliases = PlaceAlias::whereIn('place_id', $this->ofKind($city, $kind)->select('id'));
+        foreach ($aliases->toBase()->get(['place_id', 'normalized']) as $alias) {
             $score = $this->likeness($name->words, explode(' ', $alias->normalized));
             if ($score >= self::ALIKE) {
                 $scores[$alias->place_id] = max($score, $scores[$alias->place_id] ?? 0);
@@ -153,9 +157,17 @@ final class FindPlaces
      * @param  Closure(Builder<PlaceAlias>): mixed  $condition  for one of the names
      * @return Collection<int, Place>
      */
-    private function places(City $city, Closure $condition): Collection
+    private function places(City $city, ?PlaceKind $kind, Closure $condition): Collection
     {
-        return $city->places()->whereHas('names', $condition)->orderBy('name')->orderBy('id')->get()->toBase();
+        return $this->ofKind($city, $kind)->whereHas('names', $condition)->orderBy('name')->orderBy('id')->get()->toBase();
+    }
+
+    /**
+     * @return Builder<Place>
+     */
+    private function ofKind(City $city, ?PlaceKind $kind): Builder
+    {
+        return Place::whereBelongsTo($city)->when($kind !== null, fn (Builder $places) => $places->where('kind', $kind));
     }
 
     /**

@@ -26,7 +26,7 @@ class PreviewSearch extends Command
 
     public function handle(FieldFilter $filter, WishFilter $wishes): int
     {
-        $search = Search::with('city', 'wishes', 'places.place')->find($this->argument('search'));
+        $search = Search::with('city', 'wishes', 'places.place.city')->find($this->argument('search'));
         if ($search === null) {
             $this->error("No search with id {$this->argument('search')}");
 
@@ -39,7 +39,7 @@ class PreviewSearch extends Command
             ->latest('id')
             ->limit((int) $this->option('limit'))
             // without the site's whole answer, which is large and not needed here
-            ->get(['id', 'url', 'price', 'currency', 'rooms', 'floor', 'floors_total', 'area', 'title', 'description', 'street']);
+            ->get(['id', 'url', 'price', 'currency', 'rooms', 'floor', 'floors_total', 'area', 'title', 'description', 'street', 'district']);
 
         if ($listings->isEmpty()) {
             $this->warn('No saved listings in this city yet.');
@@ -141,7 +141,7 @@ class PreviewSearch extends Command
     {
         $names = $search->places->where('wanted', true)->map(fn (SearchPlace $place) => $place->place->name ?? "{$place->mention} (not checked)");
 
-        return $names->isEmpty() ? null : 'on: '.$names->implode(', ');
+        return $names->isEmpty() ? null : 'in: '.$names->implode(', ');
     }
 
     private function range(string $name, ?int $min, ?int $max): ?string

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Places\AsShape;
+use App\Places\PlaceKind;
 use App\Places\Shape;
 use Database\Factories\PlaceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -12,12 +13,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * A place people name when they look for a flat, for now a street. The names are not
+ * A place people name when they look for a flat: a street or a district. The names are not
  * unique: two streets of a city may share one.
  *
- * @property Shape $shape
+ * @property PlaceKind $kind
+ * @property bool $is_borough one of the few large districts a city is officially divided into
+ * @property Shape|null $shape null for a district: the map has no boundary for most of them
+ * @property-read City $city
  */
-#[Fillable(['city_id', 'name', 'shape'])]
+#[Fillable(['city_id', 'kind', 'name', 'is_borough', 'shape'])]
 class Place extends Model
 {
     /** @use HasFactory<PlaceFactory> */
@@ -46,6 +50,6 @@ class Place extends Model
      */
     protected function casts(): array
     {
-        return ['shape' => AsShape::class];
+        return ['kind' => PlaceKind::class, 'is_borough' => 'boolean', 'shape' => AsShape::class];
     }
 }

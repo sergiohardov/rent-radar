@@ -6,7 +6,6 @@ use App\Matching\EuroTwoRoomChoice;
 use App\Models\Search;
 use App\Models\SearchCriterion;
 use App\Models\SearchPlace;
-use App\Places\PlaceKind;
 use App\Places\PlaceName;
 use Illuminate\Support\Collection;
 
@@ -88,13 +87,13 @@ final class SearchSummary
 
             return '• '.match (true) {
                 ! $place->wanted => __('search.places.except', ['place' => $name]),
-                $place->kind === PlaceKind::Street && $place->place === null => __('search.places.unknown', ['place' => $name]),
+                $place->kind->isInDirectory() && $place->place === null => __('search.places.unknown', ['place' => $name]),
                 default => $name,
             };
         });
 
-        // What the bot does not take into account, see StreetFilter
-        $isWholeCity = $search->places->contains(fn (SearchPlace $place) => $place->wanted && $place->kind !== PlaceKind::Street);
+        // What the bot does not take into account, see PlaceFilter
+        $isWholeCity = $search->places->contains(fn (SearchPlace $place) => $place->wanted && ! $place->kind->isInDirectory());
 
         return collect([
             '<b>'.__('search.places.title')."</b>\n{$lines->implode("\n")}",

@@ -43,6 +43,7 @@ final class DimRiaListingMapper
             photoUrls: $this->photoUrls($card),
             details: $this->details($card),
             street: $this->text($card['street_name_uk'] ?? null) ?? $this->text($card['street_name'] ?? null),
+            district: $this->text($card['district_name_uk'] ?? null) ?? $this->text($card['district_name'] ?? null),
         );
     }
 

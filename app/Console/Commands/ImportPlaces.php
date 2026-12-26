@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\City;
 use App\Places\ImportStreets;
 use App\Places\MapFailed;
+use App\Places\PlaceKind;
 use Illuminate\Console\Command;
 
 /**
@@ -37,7 +38,7 @@ class ImportPlaces extends Command
 
         $this->info("{$city->name}: streets added {$result->added}, updated {$result->kept}, not on the map any more {$result->missing}");
 
-        $twins = $city->places()->select('name')->groupBy('name')->havingRaw('count(*) > 1')->pluck('name');
+        $twins = $city->places()->where('kind', PlaceKind::Street)->select('name')->groupBy('name')->havingRaw('count(*) > 1')->pluck('name');
         if ($twins->isNotEmpty()) {
             $this->line("Several streets with one name: {$twins->implode(', ')}");
         }
