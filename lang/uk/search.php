@@ -53,10 +53,10 @@ return [
     'places' => [
         'title' => 'Де саме:',
         'except' => 'крім: :place',
-        'unknown' => ':place - шукаю без цього місця',
+        // Not in the directory, or a landmark the person does not want
+        'skipped' => ':place - поки що не враховую',
         // Some of the wanted places are not in the directory
         'whole_city' => 'Орієнтири враховувати я ще вчуся: поки що шукатиму по всьому місту.',
-        'except_not_yet' => 'Відсіювати «крім» я ще вчуся: такі квартири поки що можуть приходити.',
     ],
     'required' => "Обов'язково:",
     'optional' => 'Бажано:',

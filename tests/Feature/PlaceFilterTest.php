@@ -101,7 +101,7 @@ it('looks in the whole city when it does not know the place', function (Closure 
         ($this->wants)($this->sakharova);
         ($this->wants)(null, kind: PlaceKind::Landmark);
     }],
-    'only where not to live' => [fn () => ($this->wants)($this->sakharova, wanted: false)],
+    'an unknown street the person does not want' => [fn () => ($this->wants)(null, wanted: false)],
 ]);
 
 it('takes a flat in the district, whatever the street is', function (string $district) {
@@ -174,6 +174,39 @@ it('takes a flat on the street or in the district when the person has named both
     'maybe in the district' => ['вул. Канатна', null, [Condition::Place]],
 ]);
 
+it('leaves out a flat where the person does not want to live', function (?string $street, ?string $district, ?array $unknown) {
+    ($this->wants)(($this->district)('Аркадія'), kind: PlaceKind::District);
+    ($this->wants)($this->sakharova, wanted: false);
+    ($this->district)('Таїрова');
+
+    expect(($this->comes)($street, $district)?->unknown->all())->toBe($unknown);
+})->with([
+    'in the district, on another street' => ['вул. Канатна', 'Аркадія', []],
+    'in the district, but on that street' => ['вул. Сахарова', 'Аркадія', null],
+    'in the district, the street is unknown' => [null, 'Аркадія', [Condition::Place]],
+    'in another district' => ['вул. Канатна', 'Таїрова', null],
+]);
+
+it('takes the rest of the city when the person says only where not to live', function () {
+    ($this->wants)($this->sakharova, wanted: false);
+
+    expect(($this->comes)('вул. Сахарова'))->toBeNull()
+        ->and(($this->comes)('вул. Канатна')?->unknown->all())->toBe([]);
+});
+
+it('leaves out an unwanted complex only by the word of the site', function (array $listing, ?array $unknown) {
+    ($this->wants)(($this->complex)('ЖК Родос', 'вул. Академіка Сахарова'), wanted: false, kind: PlaceKind::Complex);
+    ($this->complex)('ЖК Альтаїр', 'вул. Академіка Сахарова');
+
+    expect(($this->listed)($listing)?->unknown->all())->toBe($unknown);
+})->with([
+    'the site names it' => [['complex' => 'ЖК Родос', 'street' => 'вул. Сахарова'], null],
+    'the site names another' => [['complex' => 'ЖК Альтаїр', 'street' => 'вул. Сахарова'], []],
+    // it may be the one next door
+    'only the text names it' => [['street' => 'вул. Канатна', 'description' => 'Поруч ЖК Родос'], [Condition::Place]],
+    'on another street' => [['street' => 'вул. Канатна'], []],
+]);
+
 it('looks on the street the person has chosen for an unknown district', function () {
     // "район Сахарова"
     ($this->wants)($this->sakharova, kind: PlaceKind::District);
@@ -184,10 +217,11 @@ it('looks on the street the person has chosen for an unknown district', function
 
 it('shows the street in the preview of a search', function () {
     ($this->wants)($this->sakharova);
+    ($this->wants)(($this->district)('Таїрова'), wanted: false, kind: PlaceKind::District);
     Listing::factory()->for($this->search->city)->create(['street' => 'вул. Канатна']);
 
     $this->artisan("searches:preview {$this->search->id}")
-        ->expectsOutputToContain('in: вулиця Академіка Сахарова')
+        ->expectsOutputToContain('in: вулиця Академіка Сахарова, not in: Таїрова')
         ->expectsOutputToContain('Rejected: 1 of 1')
         ->expectsOutputToContain('place');
 });
