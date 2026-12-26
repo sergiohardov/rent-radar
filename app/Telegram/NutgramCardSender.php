@@ -128,6 +128,8 @@ final class NutgramCardSender implements CardSender
             $buttons[] = new InlineKeyboardButton(__('card.more_photos'), callback_data: "photos:{$decision->id}");
         }
 
-        return (new InlineKeyboardMarkup)->addRow(...$buttons);
+        return (new InlineKeyboardMarkup)
+            ->addRow(...$buttons)
+            ->addRow(new InlineKeyboardButton(__('feedback.button'), callback_data: "feedback:ask:{$decision->id}"));
     }
 }

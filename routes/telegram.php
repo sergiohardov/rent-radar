@@ -7,6 +7,7 @@
 use App\Telegram\BotBlockHandler;
 use App\Telegram\DraftHandler;
 use App\Telegram\EditDraftHandler;
+use App\Telegram\FeedbackHandler;
 use App\Telegram\MorePhotosHandler;
 use App\Telegram\MySearchHandler;
 use App\Telegram\OnlyPeopleInside;
@@ -54,6 +55,12 @@ $bot->group(function (Nutgram $bot) {
     $bot->onCallbackQueryData('draft:price:{id}:{price}', [EditDraftHandler::class, 'price']);
     $bot->onCallbackQueryData('draft:floor:{id}:{floor}', [EditDraftHandler::class, 'floor']);
     $bot->onCallbackQueryData('draft:area:{id}:{area}', [EditDraftHandler::class, 'area']);
+
+    // "The bot is wrong" under a card
+    $bot->onCallbackQueryData('feedback:ask:{id}', FeedbackHandler::class);
+    $bot->onCallbackQueryData('feedback:reason:{id}:{reason}', [FeedbackHandler::class, 'reason']);
+    $bot->onCallbackQueryData('feedback:wish:{id}:{criterionId}', [FeedbackHandler::class, 'wish']);
+    $bot->onCallbackQueryData('feedback:done', [FeedbackHandler::class, 'done']);
 
     // Any other message: the description the bot has asked for, or something it does not understand
     $bot->fallbackOn(UpdateType::MESSAGE, OtherMessageHandler::class);

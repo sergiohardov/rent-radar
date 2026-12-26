@@ -5,17 +5,22 @@ namespace App\Telegram;
 use SergiX44\Nutgram\Nutgram;
 
 /**
- * A message that is not a command or a button of the menu. While the person is creating
+ * A message that is not a command or a button of the menu. After a complaint it is a comment to it. While the person is creating
  * a search, it is about that search. Otherwise the bot does not understand it and gives a hint.
  */
 class OtherMessageHandler
 {
     public function __construct(
         private readonly DraftHandler $draft,
+        private readonly FeedbackHandler $feedback,
     ) {}
 
     public function __invoke(Nutgram $bot): void
     {
+        if ($this->feedback->takeComment($bot)) {
+            return;
+        }
+
         $user = CurrentUser::of($bot);
         $draft = $user->searchDraft;
 
