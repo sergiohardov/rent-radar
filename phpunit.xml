@@ -32,6 +32,7 @@
         <server name="TELEGRAM_TOKEN" value="" force="true"/>
         <server name="TELEGRAM_BOT_USERNAME" value="" force="true"/>
         <server name="OPENAI_API_KEY" value="" force="true"/>
+        <server name="SOURCES_RELAY_URL" value="" force="true"/>
         <!-- Expected errors in tests are not written to the development log -->
         <server name="LOG_CHANNEL" value="null" force="true"/>
         <env name="DB_URL" value=""/>
