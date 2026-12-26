@@ -25,7 +25,7 @@ it('tells the person and leaves their search as it is', function () {
     // plain text, so the words of the person need no escaping
     $bot->assertReplyMessage([
         'chat_id' => 555,
-        'text' => 'Тепер я знаю «ЖК «Сезам» <b>», ви просили додати це місце. Щоб шукати там, натисніть «Мій пошук», потім «Змінити».',
+        'text' => 'Тепер я знаю «ЖК «Сезам» <b>», ви просили додати це місце. Щоб шукати там, натисніть «Мій пошук», потім «Змінити» і напишіть це місце ще раз.',
     ]);
     expect($search->places()->count())->toBe(0);
 });
