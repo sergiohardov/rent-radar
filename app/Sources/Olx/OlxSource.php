@@ -70,7 +70,11 @@ final class OlxSource implements ListingSource
 
             foreach ($offers as $place => $offer) {
                 if (! in_array($place, $promoted, true)) {
-                    yield new FoundListing((string) $offer['id'], fn () => ($offer['status'] ?? 'active') === 'active' ? $this->mapper->map($offer) : null);
+                    yield new FoundListing(
+                        (string) $offer['id'],
+                        fn () => ($offer['status'] ?? 'active') === 'active' ? $this->mapper->map($offer) : null,
+                        isWhole: true,
+                    );
                 }
             }
 

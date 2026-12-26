@@ -119,19 +119,21 @@ final class PollFeed
     }
 
     /**
-     * A saved listing is known by its id, and the site is not asked for the rest.
+     * A saved listing is known by its id, and the site is not asked for the rest. When it has
+     * come whole in the list, it may have changed since then: its owner has raised it.
      *
      * @return bool whether the listing is new
      */
     private function saveIfNew(FoundListing $found, Feed $feed): bool
     {
-        if ($this->store->isSaved($feed->source, $found->externalId)) {
+        $isSaved = $this->store->isSaved($feed->source, $found->externalId);
+        if ($isSaved && ! $found->isWhole) {
             return false;
         }
 
         $listing = $found->read();
 
-        return $listing !== null && $this->save($listing, $feed);
+        return $listing !== null && $this->save($listing, $feed, $isSaved);
     }
 
     /**
@@ -140,9 +142,15 @@ final class PollFeed
      *
      * @return bool whether the listing is new
      */
-    private function save(RawListing $listing, Feed $feed): bool
+    private function save(RawListing $listing, Feed $feed, bool $isSaved): bool
     {
         try {
+            if ($isSaved) {
+                $this->store->update($listing);
+
+                return false;
+            }
+
             return $this->store->store($listing, $feed->city);
         } catch (QueryException $e) {
             // SQLSTATE class 22 is about the values themselves, not about the database
