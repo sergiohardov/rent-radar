@@ -27,7 +27,7 @@ class FindPlace extends Command
             return self::FAILURE;
         }
 
-        $found = $places->find($city, $this->argument('name'));
+        $found = $places->find($city, $this->argument('name'), withHidden: true);
         if ($found->places->isEmpty()) {
             $this->warn("Not in the directory: {$this->argument('name')}");
 
@@ -40,7 +40,7 @@ class FindPlace extends Command
 
             return [
                 $place->id,
-                $place->kind->value,
+                $place->kind->value.($place->hidden_at !== null ? ', hidden' : ''),
                 $place->name,
                 $place->names->pluck('name')->reject($place->name)->implode(', '),
                 $lat === null ? '' : "https://www.openstreetmap.org/?mlat={$lat}&mlon={$lng}#map=16/{$lat}/{$lng}",

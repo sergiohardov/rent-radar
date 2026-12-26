@@ -41,7 +41,7 @@ it('reads all the pages of the catalogue', function () {
         ['ЖК Острови' => 'Одеса'],
     );
 
-    $this->artisan('places:import-complexes Одеса odessa')->expectsOutput('Одеса: complexes added 3, updated 0')->assertSuccessful();
+    $this->artisan('places:import-complexes Одеса odessa')->expectsOutput('Одеса: complexes added 3, already saved 0')->assertSuccessful();
 
     expect(Place::where('kind', PlaceKind::Complex)->orderBy('id')->pluck('street', 'name')->all())->toBe([
         "ЖК Дев'ята перлина" => 'бул. Французький', 'ЖК Одеська Чайка' => 'вул. Академіка Сахарова', 'ЖК Острови' => null,
@@ -54,9 +54,22 @@ it('can run again without duplicates', function () {
     catalogueHas(['ЖК Родос' => 'Одеса<!-- -->, вул. Академіка Сахарова']);
 
     $this->artisan('places:import-complexes Одеса odessa');
-    $this->artisan('places:import-complexes Одеса odessa')->expectsOutput('Одеса: complexes added 0, updated 1');
+    $this->artisan('places:import-complexes Одеса odessa')->expectsOutput('Одеса: complexes added 0, already saved 1');
 
     expect(Place::sole()->names)->toHaveCount(1);
+});
+
+it('keeps what an admin has changed', function () {
+    catalogueHas(['ЖК Родос' => 'Одеса<!-- -->, вул. Помилкова', 'ЖК Острови' => 'Одеса<!-- -->, вул. Канатна']);
+    $rhodes = Place::factory()->for($this->odesa)->create(['kind' => PlaceKind::Complex, 'name' => 'ЖК Родос', 'street' => 'вул. Генуезька']);
+    $rhodes->hide();
+    $islands = Place::factory()->for($this->odesa)->create(['kind' => PlaceKind::Complex, 'name' => 'ЖК Острови']);
+
+    $this->artisan('places:import-complexes Одеса odessa');
+
+    expect($rhodes->refresh())->street->toBe('вул. Генуезька')->hidden_at->not->toBeNull()
+        // there was none
+        ->and($islands->refresh()->street)->toBe('вул. Канатна');
 });
 
 it('leaves the directory as it was when the site fails', function (string $body, int $status) {

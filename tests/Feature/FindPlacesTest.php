@@ -104,6 +104,13 @@ it('looks among the places of one kind or of all', function () {
         ->and($find(null))->toBe(['Садова', 'Садова вулиця']);
 });
 
+it('leaves out what an admin has hidden, unless it is asked for', function () {
+    place($this->odesa, 'Школьна вулиця')->hide();
+
+    expect(($this->find)('Школьна'))->toBe([])
+        ->and(app(FindPlaces::class)->find($this->odesa, 'Школьна', withHidden: true)->places)->toHaveCount(1);
+});
+
 it('shows what is found', function () {
     $this->artisan('places:find', ['name' => 'Катерининська'])
         ->expectsOutputToContain('Европейская улица, Катерининська вулиця')

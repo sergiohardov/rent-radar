@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Places\AsShape;
 use App\Places\PlaceKind;
+use App\Places\PlaceName;
 use App\Places\Shape;
 use Database\Factories\PlaceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -11,6 +12,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 /**
  * A place people name when they look for a flat: a street, a district or a complex. The names are not
@@ -20,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property bool $is_borough one of the few large districts a city is officially divided into
  * @property string|null $street of a complex, in the words of the site
  * @property Shape|null $shape only for a street: the map has no boundary for most of the rest
+ * @property Carbon|null $hidden_at the bot does not offer it for a new search any more
  * @property-read City $city
  */
 #[Fillable(['city_id', 'kind', 'name', 'is_borough', 'street', 'shape'])]
@@ -47,10 +51,51 @@ class Place extends Model
     }
 
     /**
+     * One more name to find it by. "вул. Садова" and "Садова вулиця" are one name.
+     */
+    public function addName(string $name): PlaceAlias
+    {
+        return $this->names()->firstOrCreate(['normalized' => PlaceName::of($name)->normalized()], ['name' => $name]);
+    }
+
+    /**
+     * All the names but the main one.
+     *
+     * @return Collection<int, string>
+     */
+    public function otherNames(): Collection
+    {
+        return $this->names->pluck('name')->reject($this->name)->values()->toBase();
+    }
+
+    /**
+     * Those that are not in the list are deleted.
+     *
+     * @param  array<string>  $names
+     */
+    public function setOtherNames(array $names): void
+    {
+        $kept = array_map(fn (string $name) => $this->addName(trim($name))->id, [$this->name, ...$names]);
+
+        $this->names()->whereKeyNot($kept)->delete();
+        $this->unsetRelation('names');
+    }
+
+    public function hide(): void
+    {
+        $this->forceFill(['hidden_at' => now()])->save();
+    }
+
+    public function unhide(): void
+    {
+        $this->forceFill(['hidden_at' => null])->save();
+    }
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array
     {
-        return ['kind' => PlaceKind::class, 'is_borough' => 'boolean', 'shape' => AsShape::class];
+        return ['kind' => PlaceKind::class, 'is_borough' => 'boolean', 'shape' => AsShape::class, 'hidden_at' => 'datetime'];
     }
 }

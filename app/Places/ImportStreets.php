@@ -39,7 +39,8 @@ final class ImportStreets
                 $known = $saved->get($name, new Collection);
 
                 foreach ($this->streets($sameName->all()) as $street) {
-                    $place = $known->first(fn (Place $place) => $place->shape !== null && $this->isSameStreet($place->shape, $street->shape));
+                    // One an admin has added has no line yet, the map gives it
+                    $place = $known->first(fn (Place $place) => $place->shape === null || $this->isSameStreet($place->shape, $street->shape));
 
                     if ($place === null) {
                         $place = $city->places()->create(['kind' => PlaceKind::Street, 'name' => $street->name, 'shape' => $street->shape]);

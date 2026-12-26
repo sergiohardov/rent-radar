@@ -26,9 +26,15 @@ final class FindPlaces
 
     /**
      * @param  PlaceKind|null  $kind  null: any of them
+     * @param  bool  $withHidden  also those an admin has hidden: they are not offered for a new
+     *                            search, but a listing may be there, and an old search still looks for it
      */
-    public function find(City $city, string $text, ?PlaceKind $kind = null): FoundPlaces
+    public function find(City $city, string $text, ?PlaceKind $kind = null, bool $withHidden = false): FoundPlaces
     {
+        $places = Place::whereBelongsTo($city)
+            ->when($kind !== null, fn (Builder $places) => $places->where('kind', $kind))
+            ->when(! $withHidden, fn (Builder $places) => $places->whereNull('hidden_at'));
+
         // A site adds the old name: "Толвінського(Леваневського) туп."
         preg_match('/\(([^)]+)\)/u', $text, $old);
         $names = array_filter(
@@ -38,7 +44,7 @@ final class FindPlaces
 
         foreach ([$this->whole(...), $this->part(...)] as $search) {
             foreach ($names as $name) {
-                $found = $this->ofSameKind($search($city, $name, $kind), $name);
+                $found = $this->ofSameKind($search($places, $name), $name);
                 if ($found->isNotEmpty()) {
                     return new FoundPlaces($found, $this->otherNames($found, $names), isSure: true);
                 }
@@ -46,7 +52,7 @@ final class FindPlaces
         }
 
         $alike = collect($names)
-            ->flatMap(fn (PlaceName $name) => $this->alike($city, $name, $kind))
+            ->flatMap(fn (PlaceName $name) => $this->alike($places, $name))
             ->unique('id')
             ->take(self::MAX_ALIKE)
             ->values();
@@ -55,21 +61,23 @@ final class FindPlaces
     }
 
     /**
+     * @param  Builder<Place>  $places
      * @return Collection<int, Place>
      */
-    private function whole(City $city, PlaceName $name, ?PlaceKind $kind): Collection
+    private function whole(Builder $places, PlaceName $name): Collection
     {
-        return $this->places($city, $kind, fn (Builder $names) => $names->where('normalized', $name->normalized()));
+        return $this->named($places, fn (Builder $names) => $names->where('normalized', $name->normalized()));
     }
 
     /**
      * "Сахарова" is a word of "академіка сахарова", but "сад" is not of "садова".
      *
+     * @param  Builder<Place>  $places
      * @return Collection<int, Place>
      */
-    private function part(City $city, PlaceName $name, ?PlaceKind $kind): Collection
+    private function part(Builder $places, PlaceName $name): Collection
     {
-        return $this->places($city, $kind, function (Builder $names) use ($name) {
+        return $this->named($places, function (Builder $names) use ($name) {
             foreach ($name->words as $word) {
                 $names->whereRaw("concat(' ', normalized, ' ') like ?", ["% {$word} %"]);
             }
@@ -79,12 +87,13 @@ final class FindPlaces
     /**
      * A mistake or the other language: "Дерибасовская" for "Дерибасівська". The most alike go first.
      *
+     * @param  Builder<Place>  $places
      * @return Collection<int, Place>
      */
-    private function alike(City $city, PlaceName $name, ?PlaceKind $kind): Collection
+    private function alike(Builder $places, PlaceName $name): Collection
     {
         $scores = [];
-        $aliases = PlaceAlias::whereIn('place_id', $this->ofKind($city, $kind)->select('id'));
+        $aliases = PlaceAlias::whereIn('place_id', $places->clone()->select('id'));
         foreach ($aliases->toBase()->get(['place_id', 'normalized']) as $alias) {
             $score = $this->likeness($name->words, explode(' ', $alias->normalized));
             if ($score >= self::ALIKE) {
@@ -154,20 +163,13 @@ final class FindPlaces
     }
 
     /**
+     * @param  Builder<Place>  $places
      * @param  Closure(Builder<PlaceAlias>): mixed  $condition  for one of the names
      * @return Collection<int, Place>
      */
-    private function places(City $city, ?PlaceKind $kind, Closure $condition): Collection
+    private function named(Builder $places, Closure $condition): Collection
     {
-        return $this->ofKind($city, $kind)->whereHas('names', $condition)->orderBy('name')->orderBy('id')->get()->toBase();
-    }
-
-    /**
-     * @return Builder<Place>
-     */
-    private function ofKind(City $city, ?PlaceKind $kind): Builder
-    {
-        return Place::whereBelongsTo($city)->when($kind !== null, fn (Builder $places) => $places->where('kind', $kind));
+        return $places->clone()->whereHas('names', $condition)->orderBy('name')->orderBy('id')->get()->toBase();
     }
 
     /**

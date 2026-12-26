@@ -3,9 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\City;
-use App\Models\PlaceAlias;
 use App\Places\PlaceKind;
-use App\Places\PlaceName;
 use App\Sources\DimRia\DimRiaComplexes;
 use App\Sources\UnexpectedResponse;
 use Illuminate\Console\Command;
@@ -15,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Run by hand, for a new city or when new complexes are built. Safe to run again: a complex
- * keeps its id, and those that are gone from the site stay.
+ * keeps its id and what an admin has changed, and those that are gone from the site stay.
  */
 class ImportComplexes extends Command
 {
@@ -46,18 +44,17 @@ class ImportComplexes extends Command
         $added = DB::transaction(function () use ($city, $complexes) {
             $added = 0;
             foreach ($complexes as $name => $street) {
-                $place = $city->places()->updateOrCreate(['kind' => PlaceKind::Complex, 'name' => $name], ['street' => $street]);
-                PlaceAlias::firstOrCreate(
-                    ['place_id' => $place->id, 'normalized' => PlaceName::of($name)->normalized()],
-                    ['name' => $name],
-                );
+                $place = $city->places()->firstOrCreate(['kind' => PlaceKind::Complex, 'name' => $name]);
+                // A street already saved stays: an admin may have corrected it
+                $place->update(['street' => $place->street ?? $street]);
+                $place->addName($name);
                 $added += (int) $place->wasRecentlyCreated;
             }
 
             return $added;
         });
 
-        $this->info("{$city->name}: complexes added {$added}, updated ".(count($complexes) - $added));
+        $this->info("{$city->name}: complexes added {$added}, already saved ".(count($complexes) - $added));
 
         return self::SUCCESS;
     }

@@ -3,9 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\City;
-use App\Models\PlaceAlias;
 use App\Places\PlaceKind;
-use App\Places\PlaceName;
 use Illuminate\Database\Seeder;
 
 /**
@@ -61,10 +59,7 @@ class DistrictSeeder extends Seeder
                 );
 
                 foreach ([$name, ...$others] as $one) {
-                    PlaceAlias::firstOrCreate(
-                        ['place_id' => $place->id, 'normalized' => PlaceName::of($one)->normalized()],
-                        ['name' => $one],
-                    );
+                    $place->addName($one);
                 }
             }
         }

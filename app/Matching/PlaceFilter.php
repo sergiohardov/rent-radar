@@ -113,7 +113,7 @@ final class PlaceFilter
             return null;
         }
 
-        $found = $this->found["{$city->id} {$kind->value} {$name}"] ??= $this->directory->find($city, $name, $kind);
+        $found = $this->found["{$city->id} {$kind->value} {$name}"] ??= $this->directory->find($city, $name, $kind, withHidden: true);
 
         return $found->isSure ? $found : null;
     }
