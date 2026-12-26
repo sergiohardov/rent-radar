@@ -18,13 +18,21 @@ class CompareModels extends Command
 {
     protected $signature = 'models:compare
         {--model=* : models from config/ai.php, all of them if omitted}
-        {--cases=tests/Fixtures/model-eval/cases.json : labelled listings}';
+        {--cases=* : files with labelled listings, all of them if omitted}
+        {--part=1/1 : 2/4 is the second quarter of the listings, to run the quarters at the same time}';
 
     protected $description = 'Compare language models on listings with known answers (calls the real APIs)';
 
+    /** The second one has what a site keeps apart from the text */
+    private const CASES = ['tests/Fixtures/model-eval/cases.json', 'tests/Fixtures/model-eval/cases-with-marks.json'];
+
     public function handle(AskListing $ask): int
     {
-        $data = json_decode((string) file_get_contents(base_path((string) $this->option('cases'))), true);
+        [$part, $parts] = array_map(intval(...), explode('/', (string) $this->option('part')));
+        $sets = array_map(
+            fn (?string $file) => json_decode((string) file_get_contents(base_path((string) $file)), true),
+            array_filter($this->option('cases')) ?: self::CASES,
+        );
         /** @var list<string> $models */
         $models = $this->option('model') ?: array_keys(config('ai.models'));
         $rows = [];
@@ -33,8 +41,12 @@ class CompareModels extends Command
             $this->info($model);
             $score = new ModelScore;
 
-            foreach ($data['cases'] as $case) {
-                $this->check($ask, $model, $case, $data['questions'], $score);
+            foreach ($sets as $set) {
+                foreach ($set['cases'] as $number => $case) {
+                    if ($number % $parts === $part - 1) {
+                        $this->check($ask, $model, $case, $set['questions'], $score);
+                    }
+                }
             }
 
             $rows[] = [
@@ -55,7 +67,7 @@ class CompareModels extends Command
     }
 
     /**
-     * @param  array{id: string, listing: array<string, string|null>, expected: array<string, list<string>>}  $case
+     * @param  array{id: string, listing: array<string, mixed>, expected: array<string, list<string>>}  $case
      * @param  array<string, string>  $allQuestions
      */
     private function check(AskListing $ask, string $model, array $case, array $allQuestions, ModelScore $score): void

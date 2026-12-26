@@ -7,8 +7,6 @@ use App\Questions\ModelAnswer;
 use App\Questions\Reading;
 use Tests\Fakes\FakeListingReader;
 
-const CASES = 'tests/Fixtures/model-eval/cases.json';
-
 /** @param  array<string, list<string>>  $expected */
 function labelledListing(array $expected): string
 {
@@ -30,16 +28,24 @@ it('tells a wrong answer from a vague one', function () {
         new ModelAnswer(3, Answer::Unknown, null),
     ));
 
-    $this->artisan('models:compare', ['--model' => ['gpt-6-luna'], '--cases' => labelledListing([
+    $this->artisan('models:compare', ['--model' => ['gpt-6-luna'], '--cases' => [labelledListing([
         'cat' => ['no'],
         'lift' => ['yes'],
         'owner' => ['no', 'unknown'],
         'parking' => ['unknown'],
-    ])])
+    ])]])
         ->expectsOutputToContain('olx-1 lift: unknown, expected yes')
         ->expectsOutputToContain('olx-1 owner: yes, expected no or unknown "Є ліфт"')
         ->expectsOutputToContain('gpt-6-luna | 2     | 1            | 1     | 0         | $0.00020')
         ->assertSuccessful();
+});
+
+it('reads one part of the listings', function () {
+    $this->app->instance(ListingReader::class, new FakeListingReader(new ModelAnswer(0, Answer::No, 'Без тварин')));
+
+    // there is one listing, and it is in the first half
+    $this->artisan('models:compare', ['--model' => ['gpt-6-luna'], '--part' => '2/2', '--cases' => [labelledListing(['cat' => ['no']])]])
+        ->expectsOutputToContain('gpt-6-luna | 0     | 0            | 0     | 0');
 });
 
 it('counts the listings a model gave no answer about', function () {
@@ -51,19 +57,19 @@ it('counts the listings a model gave no answer about', function () {
         }
     });
 
-    $this->artisan('models:compare', ['--model' => ['gpt-6-luna'], '--cases' => labelledListing(['cat' => ['no']])])
+    $this->artisan('models:compare', ['--model' => ['gpt-6-luna'], '--cases' => [labelledListing(['cat' => ['no']])]])
         ->expectsOutputToContain('olx-1: The model is overloaded.')
         ->expectsOutputToContain('gpt-6-luna | 0     | 0            | 0     | 1')
         ->assertSuccessful();
 });
 
-test('the labelled listings are filled in correctly', function () {
-    $data = json_decode(file_get_contents(base_path(CASES)), true);
+test('the labelled listings are filled in correctly', function (string $file, int $count) {
+    $data = json_decode(file_get_contents(base_path("tests/Fixtures/model-eval/{$file}.json")), true);
 
-    expect($data['cases'])->toHaveCount(31);
+    expect($data['cases'])->toHaveCount($count);
     foreach ($data['cases'] as $case) {
         expect($case['listing']['description'])->toBeString()
             ->and(array_diff(array_keys($case['expected']), array_keys($data['questions'])))->toBe([])
             ->and(array_diff(array_merge(...array_values($case['expected'])), array_column(Answer::cases(), 'value')))->toBe([]);
     }
-});
+})->with([['cases', 31], ['cases-with-marks', 9]]);
