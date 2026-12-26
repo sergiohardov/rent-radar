@@ -1,0 +1,796 @@
+{
+ "data": [
+  {
+   "id": 920000001,
+   "url": "https://www.olx.ua/d/uk/obyavlenie/promoted-IDaaaaa.html",
+   "title": "Стара платна",
+   "last_refresh_time": "2026-12-11T11:12:39+02:00",
+   "created_time": "2026-04-09T21:09:04+03:00",
+   "description": "Старе оголошення",
+   "business": true,
+   "status": "active",
+   "params": [
+    {
+     "key": "price",
+     "name": "Ціна",
+     "type": "price",
+     "value": {
+      "value": 8000,
+      "type": "price",
+      "arranged": false,
+      "budget": false,
+      "currency": "UAH",
+      "negotiable": false,
+      "converted_value": null,
+      "previous_value": null,
+      "converted_previous_value": null,
+      "converted_currency": null,
+      "label": "8 000 грн.",
+      "previous_label": null
+     }
+    },
+    {
+     "key": "floor",
+     "name": "Поверх",
+     "type": "input",
+     "value": {
+      "key": "4",
+      "label": "4"
+     }
+    },
+    {
+     "key": "total_floors",
+     "name": "Поверховість",
+     "type": "input",
+     "value": {
+      "key": "5",
+      "label": "5"
+     }
+    },
+    {
+     "key": "total_area",
+     "name": "Загальна площа",
+     "type": "input",
+     "value": {
+      "key": "32",
+      "label": "32 м²"
+     }
+    },
+    {
+     "key": "kitchen_area",
+     "name": "Площа кухні",
+     "type": "input",
+     "value": {
+      "key": "8",
+      "label": "8 м²"
+     }
+    },
+    {
+     "key": "pets",
+     "name": "Домашні улюбленці",
+     "type": "checkboxes",
+     "value": {
+      "key": [
+       "no"
+      ],
+      "label": "Ні 🥺"
+     }
+    },
+    {
+     "key": "number_of_rooms_string",
+     "name": "Кількість кімнат",
+     "type": "select",
+     "value": {
+      "key": "odnokomnatnye",
+      "label": "1 кімната"
+     }
+    },
+    {
+     "key": "bathroom",
+     "name": "Cанвузол",
+     "type": "select",
+     "value": {
+      "key": "2",
+      "label": "Суміжний"
+     }
+    },
+    {
+     "key": "repair",
+     "name": "Ремонт",
+     "type": "select",
+     "value": {
+      "key": "2",
+      "label": "Євроремонт"
+     }
+    },
+    {
+     "key": "furnish",
+     "name": "Меблювання",
+     "type": "select",
+     "value": {
+      "key": "yes",
+      "label": "З меблями"
+     }
+    },
+    {
+     "key": "appliances_2",
+     "name": "Побутова техніка",
+     "type": "checkboxes",
+     "value": {
+      "key": [
+       "coffeemachine",
+       "electric_kettle",
+       "fridge",
+       "hob",
+       "iron",
+       "microwave",
+       "stove",
+       "vacuum_cleaner",
+       "washer"
+      ],
+      "label": "Кавомашина, Електрочайник, Холодильник, Варильна панель, Праска, Мікрохвильова піч, Плита, Пилосос, Пральна машина"
+     }
+    },
+    {
+     "key": "multimedia_2",
+     "name": "Мультимедіа",
+     "type": "checkboxes",
+     "value": {
+      "key": [
+       "cable_digital",
+       "speed_internet",
+       "tv",
+       "wifi"
+      ],
+      "label": "Кабельне, цифрове ТБ, Швидкісний інтернет, Телевізор, Wi-Fi"
+     }
+    },
+    {
+     "key": "comfort",
+     "name": "Комфорт",
+     "type": "checkboxes",
+     "value": {
+      "key": [
+       "air_conditioning",
+       "balcony_loggia",
+       "shower"
+      ],
+      "label": "Кондиціонер, Балкон, лоджія, Душова кабіна"
+     }
+    },
+    {
+     "key": "communications",
+     "name": "Комунікації",
+     "type": "checkboxes",
+     "value": {
+      "key": [
+       "gas",
+       "water_central"
+      ],
+      "label": "Газ, Центральний водопровід"
+     }
+    },
+    {
+     "key": "infrastructure_500_m",
+     "name": "Інфраструктура (до 500 метрів)",
+     "type": "checkboxes",
+     "value": {
+      "key": [
+       "bank_ATM",
+       "cinema_theater",
+       "railway_station",
+       "restaurant_cafe",
+       "school",
+       "shop_kiosk",
+       "supermarket_mall",
+       "transport_stop",
+       "city_center",
+       "farmacy",
+       "hospital",
+       "kindergarten",
+       "market",
+       "park",
+       "post_office",
+       "pump"
+      ],
+      "label": "Відділення банку, банкомат, Кінотеатр, театр, Залізнична станція, Ресторан, кафе, Школа, Магазин, кіоск, Супермаркет, ТРЦ, Зупинка транспорту, Центр міста, Аптека, Лікарня, поліклініка, Дитячий садок, Ринок, Парк, зелена зона, Відділення пошти, Бювет"
+     }
+    },
+    {
+     "key": "ecosystem_1_km",
+     "name": "Ландшафт (до 1 км.)",
+     "type": "checkboxes",
+     "value": {
+      "key": [
+       "park",
+       "sea"
+      ],
+      "label": "Парк, Море"
+     }
+    }
+   ],
+   "location": {
+    "city": {
+     "id": 62,
+     "name": "Одеса"
+    },
+    "district": {
+     "id": 89,
+     "name": "Приморський"
+    },
+    "region": {
+     "id": 9,
+     "name": "Одеська область"
+    }
+   },
+   "photos": [
+    {
+     "link": "https://ireland.apollo.olxcdn.com:443/v1/files/do79p5qwo9qs1-UA/image;s={width}x{height}"
+    },
+    {
+     "link": "https://ireland.apollo.olxcdn.com:443/v1/files/de1v5w1f1x49-UA/image;s={width}x{height}"
+    }
+   ]
+  },
+  {
+   "id": 944852868,
+   "url": "https://www.olx.ua/d/uk/obyavlenie/sdam-kvartiru-ot-hozyaina-ID11Vwoo.html",
+   "title": "Сдам квартиру от хозяина",
+   "last_refresh_time": "2026-12-26T16:03:19+02:00",
+   "created_time": "2026-12-10T00:54:46+02:00",
+   "description": "<p>Сдам уютную квартиру.<br />\r\nУлица Канатная &amp; Базарная.</p>",
+   "business": true,
+   "status": "active",
+   "params": [
+    {
+     "key": "price",
+     "name": "Ціна",
+     "type": "price",
+     "value": {
+      "value": 550,
+      "type": "arranged",
+      "arranged": true,
+      "budget": false,
+      "currency": "USD",
+      "negotiable": true,
+      "converted_value": 24733,
+      "previous_value": null,
+      "converted_previous_value": null,
+      "converted_currency": "UAH",
+      "label": "24 732.84 грн.",
+      "previous_label": null
+     }
+    },
+    {
+     "key": "commission",
+     "name": "Без комісії",
+     "type": "checkbox",
+     "value": {
+      "key": "1",
+      "label": "Без комісії"
+     }
+    },
+    {
+     "key": "cooperate",
+     "name": "Готовий співпрацювати з ріелторами",
+     "type": "checkbox",
+     "value": {
+      "key": "1",
+      "label": "Готовий співпрацювати з ріелторами"
+     }
+    },
+    {
+     "key": "joint_lease",
+     "name": "Для спільної оренди",
+     "type": "checkbox",
+     "value": {
+      "key": "0",
+      "label": null
+     }
+    },
+    {
+     "key": "property_type_appartments_sale",
+     "name": "Тип будинку",
+     "type": "select",
+     "value": {
+      "key": "12",
+      "label": "Житловий фонд від 2021 р."
+     }
+    },
+    {
+     "key": "floor",
+     "name": "Поверх",
+     "type": "input",
+     "value": {
+      "key": "14",
+      "label": "14"
+     }
+    },
+    {
+     "key": "year_of_commissioning",
+     "name": "Рік введення в експлуатацію",
+     "type": "input",
+     "value": {
+      "key": "2025",
+      "label": "2 025"
+     }
+    },
+    {
+     "key": "total_floors",
+     "name": "Поверховість",
+     "type": "input",
+     "value": {
+      "key": "25",
+      "label": "25"
+     }
+    },
+    {
+     "key": "total_area",
+     "name": "Загальна площа",
+     "type": "input",
+     "value": {
+      "key": "42.9",
+      "label": "42.90 м²"
+     }
+    },
+    {
+     "key": "kitchen_area",
+     "name": "Площа кухні",
+     "type": "input",
+     "value": {
+      "key": "16",
+      "label": "16 м²"
+     }
+    },
+    {
+     "key": "house_type",
+     "name": "Тип стін",
+     "type": "select",
+     "value": {
+      "key": "5",
+      "label": "Газоблок"
+     }
+    },
+    {
+     "key": "pets",
+     "name": "Домашні улюбленці",
+     "type": "checkboxes",
+     "value": {
+      "key": [
+       "yes_small_dog"
+      ],
+      "label": "Так, маленький песик(до 10 кг) 🐕"
+     }
+    },
+    {
+     "key": "number_of_rooms_string",
+     "name": "Кількість кімнат",
+     "type": "select",
+     "value": {
+      "key": "odnokomnatnye",
+      "label": "1 кімната"
+     }
+    },
+    {
+     "key": "blackout_autonomy",
+     "name": "Автономність при блекауті",
+     "type": "checkboxes",
+     "value": {
+      "key": [
+       "elevator",
+       "heating",
+       "internet",
+       "water_supply"
+      ],
+      "label": "Працює ліфт, Працює опалення, Працює інтернет, Працює водопопостачання"
+     }
+    },
+    {
+     "key": "bathroom",
+     "name": "Cанвузол",
+     "type": "select",
+     "value": {
+      "key": "2",
+      "label": "Суміжний"
+     }
+    },
+    {
+     "key": "heating",
+     "name": "Опалення",
+     "type": "select",
+     "value": {
+      "key": "own_boiler-house",
+      "label": "Власна котельня"
+     }
+    },
+    {
+     "key": "repair",
+     "name": "Ремонт",
+     "type": "select",
+     "value": {
+      "key": "1",
+      "label": "Авторський проект"
+     }
+    },
+    {
+     "key": "furnish",
+     "name": "Меблювання",
+     "type": "select",
+     "value": {
+      "key": "yes",
+      "label": "З меблями"
+     }
+    },
+    {
+     "key": "appliances_2",
+     "name": "Побутова техніка",
+     "type": "checkboxes",
+     "value": {
+      "key": [
+       "dishwasher",
+       "drying_machine",
+       "fridge",
+       "hob",
+       "microwave",
+       "oven",
+       "vacuum_cleaner",
+       "washer"
+      ],
+      "label": "Посудомийна машина, Сушильна машина, Холодильник, Варильна панель, Мікрохвильова піч, Духова шафа, Пилосос, Пральна машина"
+     }
+    },
+    {
+     "key": "multimedia_2",
+     "name": "Мультимедіа",
+     "type": "checkboxes",
+     "value": {
+      "key": [
+       "speed_internet",
+       "tv",
+       "wifi"
+      ],
+      "label": "Швидкісний інтернет, Телевізор, Wi-Fi"
+     }
+    },
+    {
+     "key": "comfort",
+     "name": "Комфорт",
+     "type": "checkboxes",
+     "value": {
+      "key": [
+       "air_conditioning",
+       "heated_floors",
+       "shower"
+      ],
+      "label": "Кондиціонер, Підігрів підлоги, Душова кабіна"
+     }
+    }
+   ],
+   "location": {
+    "city": {
+     "id": 62,
+     "name": "Одеса"
+    },
+    "district": {
+     "id": 89,
+     "name": "Приморський"
+    },
+    "region": {
+     "id": 9,
+     "name": "Одеська область"
+    }
+   },
+   "photos": [
+    {
+     "link": "https://ireland.apollo.olxcdn.com:443/v1/files/yf6h1qpm6i892-UA/image;s={width}x{height}"
+    },
+    {
+     "link": "https://ireland.apollo.olxcdn.com:443/v1/files/qz8m3ld8boi4-UA/image;s={width}x{height}"
+    }
+   ]
+  },
+  {
+   "id": 944852869,
+   "url": "https://www.olx.ua/d/uk/obyavlenie/zdam-kvartiru-ID11Vwop.html",
+   "title": "Здам квартиру",
+   "last_refresh_time": "2026-12-26T16:04:10+02:00",
+   "created_time": "2026-12-26T15:59:45+02:00",
+   "description": "Поруч море",
+   "business": true,
+   "status": "active",
+   "params": [
+    {
+     "key": "price",
+     "name": "Ціна",
+     "type": "price",
+     "value": {
+      "value": 700,
+      "type": "price",
+      "arranged": false,
+      "budget": false,
+      "currency": "USD",
+      "negotiable": false,
+      "converted_value": 31478,
+      "previous_value": null,
+      "converted_previous_value": null,
+      "converted_currency": "UAH",
+      "label": "31 478.16 грн.",
+      "previous_label": null
+     }
+    },
+    {
+     "key": "commission",
+     "name": "Без комісії",
+     "type": "checkbox",
+     "value": {
+      "key": "0",
+      "label": null
+     }
+    },
+    {
+     "key": "cooperate",
+     "name": "Готовий співпрацювати з ріелторами",
+     "type": "checkbox",
+     "value": {
+      "key": "0",
+      "label": null
+     }
+    },
+    {
+     "key": "joint_lease",
+     "name": "Для спільної оренди",
+     "type": "checkbox",
+     "value": {
+      "key": "0",
+      "label": null
+     }
+    },
+    {
+     "key": "property_type_appartments_sale",
+     "name": "Тип будинку",
+     "type": "select",
+     "value": {
+      "key": "11",
+      "label": "Житловий фонд 2011-2020-і"
+     }
+    },
+    {
+     "key": "floor",
+     "name": "Поверх",
+     "type": "input",
+     "value": {
+      "key": "16",
+      "label": "16"
+     }
+    },
+    {
+     "key": "total_floors",
+     "name": "Поверховість",
+     "type": "input",
+     "value": {
+      "key": "20",
+      "label": "20"
+     }
+    },
+    {
+     "key": "total_area",
+     "name": "Загальна площа",
+     "type": "input",
+     "value": {
+      "key": "130",
+      "label": "130 м²"
+     }
+    },
+    {
+     "key": "kitchen_area",
+     "name": "Площа кухні",
+     "type": "input",
+     "value": {
+      "key": "130",
+      "label": "130 м²"
+     }
+    },
+    {
+     "key": "house_type",
+     "name": "Тип стін",
+     "type": "select",
+     "value": {
+      "key": "0",
+      "label": "Цегляний"
+     }
+    },
+    {
+     "key": "number_of_rooms_string",
+     "name": "Кількість кімнат",
+     "type": "select",
+     "value": {
+      "key": "dvuhkomnatnye",
+      "label": "2 кімнати"
+     }
+    },
+    {
+     "key": "blackout_autonomy",
+     "name": "Автономність при блекауті",
+     "type": "checkboxes",
+     "value": {
+      "key": [
+       "elevator",
+       "heating",
+       "internet",
+       "water_supply"
+      ],
+      "label": "Працює ліфт, Працює опалення, Працює інтернет, Працює водопопостачання"
+     }
+    },
+    {
+     "key": "layout",
+     "name": "Планування",
+     "type": "select",
+     "value": {
+      "key": "adjacent_through",
+      "label": "Суміжна, прохідна"
+     }
+    },
+    {
+     "key": "bathroom",
+     "name": "Cанвузол",
+     "type": "select",
+     "value": {
+      "key": "2",
+      "label": "Суміжний"
+     }
+    },
+    {
+     "key": "heating",
+     "name": "Опалення",
+     "type": "select",
+     "value": {
+      "key": "own_boiler-house",
+      "label": "Власна котельня"
+     }
+    },
+    {
+     "key": "repair",
+     "name": "Ремонт",
+     "type": "select",
+     "value": {
+      "key": "2",
+      "label": "Євроремонт"
+     }
+    },
+    {
+     "key": "furnish",
+     "name": "Меблювання",
+     "type": "select",
+     "value": {
+      "key": "yes",
+      "label": "З меблями"
+     }
+    },
+    {
+     "key": "appliances_2",
+     "name": "Побутова техніка",
+     "type": "checkboxes",
+     "value": {
+      "key": [
+       "electric_kettle",
+       "fridge",
+       "hob",
+       "iron",
+       "microwave",
+       "oven",
+       "stove",
+       "washer"
+      ],
+      "label": "Електрочайник, Холодильник, Варильна панель, Праска, Мікрохвильова піч, Духова шафа, Плита, Пральна машина"
+     }
+    },
+    {
+     "key": "multimedia_2",
+     "name": "Мультимедіа",
+     "type": "checkboxes",
+     "value": {
+      "key": [
+       "speed_internet",
+       "tv",
+       "wifi"
+      ],
+      "label": "Швидкісний інтернет, Телевізор, Wi-Fi"
+     }
+    },
+    {
+     "key": "comfort",
+     "name": "Комфорт",
+     "type": "checkboxes",
+     "value": {
+      "key": [
+       "air_conditioning",
+       "balcony_loggia",
+       "bath",
+       "concierge",
+       "elevator",
+       "ground_parking",
+       "guest_parking",
+       "kitchen_furniture",
+       "protected_area",
+       "service_lift",
+       "shower"
+      ],
+      "label": "Кондиціонер, Балкон, лоджія, Ванна, Конс'ерж, Ліфт, Підземний паркінг, Гостьовий паркінг, Меблі на кухні, Охорона території, Грузовий ліфт, Душова кабіна"
+     }
+    },
+    {
+     "key": "infrastructure_500_m",
+     "name": "Інфраструктура (до 500 метрів)",
+     "type": "checkboxes",
+     "value": {
+      "key": [
+       "bank_ATM",
+       "cinema_theater",
+       "farmacy",
+       "kindergarten",
+       "park",
+       "playground",
+       "restaurant_cafe",
+       "school",
+       "shop_kiosk",
+       "supermarket_mall",
+       "transport_stop"
+      ],
+      "label": "Відділення банку, банкомат, Кінотеатр, театр, Аптека, Дитячий садок, Парк, зелена зона, Дитячий майданчик, Ресторан, кафе, Школа, Магазин, кіоск, Супермаркет, ТРЦ, Зупинка транспорту"
+     }
+    },
+    {
+     "key": "ecosystem_1_km",
+     "name": "Ландшафт (до 1 км.)",
+     "type": "checkboxes",
+     "value": {
+      "key": [
+       "park",
+       "sea"
+      ],
+      "label": "Парк, Море"
+     }
+    }
+   ],
+   "location": {
+    "city": {
+     "id": 62,
+     "name": "Одеса"
+    },
+    "district": {
+     "id": 89,
+     "name": "Приморський"
+    },
+    "region": {
+     "id": 9,
+     "name": "Одеська область"
+    }
+   },
+   "photos": [
+    {
+     "link": "https://ireland.apollo.olxcdn.com:443/v1/files/cqhyn50fvt143-UA/image;s={width}x{height}"
+    },
+    {
+     "link": "https://ireland.apollo.olxcdn.com:443/v1/files/qck9xsc1wlac-UA/image;s={width}x{height}"
+    }
+   ]
+  }
+ ],
+ "metadata": {
+  "source": {
+   "promoted": [
+    0
+   ],
+   "organic": [
+    1,
+    2
+   ]
+  }
+ },
+ "links": {
+  "self": {
+   "href": "x"
+  }
+ }
+}

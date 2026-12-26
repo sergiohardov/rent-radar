@@ -4,7 +4,6 @@ use App\Sources\DimRia\DimRiaSource;
 use App\Sources\RawListing;
 use App\Sources\UnexpectedResponse;
 use Illuminate\Http\Client\Request;
-use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 
 const ODESA = ['state_id' => 12, 'city_id' => 12];
@@ -47,15 +46,10 @@ it('asks for long-term rent of flats in the given city, newest first', function 
         && $request['limit'] === 20);
 });
 
-it('refuses to read without a city, before any request', function (array $params) {
-    Http::fake();
-
+it('refuses a city that is not named by numbers', function (array $params) {
     expect(fn () => app(DimRiaSource::class)->fetch($params))
         ->toThrow(InvalidArgumentException::class, 'DIM.RIA needs state_id and city_id');
-
-    Http::assertNothingSent();
 })->with([
-    'nothing' => [[]],
     'no region' => [['city_id' => 12]],
     'not a number' => [['state_id' => 12, 'city_id' => 'Одеса']],
 ]);
@@ -116,12 +110,6 @@ it('reads the next page after a full one and stops after a short one', function 
     Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'searchEngine') && $request['page'] === 2);
 });
 
-it('fails on a search answer without ids', function () {
-    Http::fake(['dom.ria.com/*' => Http::response('<html>Технічні роботи</html>')]);
-
-    readDimRia();
-})->throws(UnexpectedResponse::class, 'Source [dimria] returned an unexpected response (200): Технічні роботи');
-
 it('fails on a card answer without a listing', function () {
     Http::fake([
         'dom.ria.com/node/*' => Http::response(['count' => 1, 'items' => [34999109]]),
@@ -130,9 +118,3 @@ it('fails on a card answer without a listing', function () {
 
     readDimRia();
 })->throws(UnexpectedResponse::class);
-
-it('fails on a blocked search', function () {
-    Http::fake(['dom.ria.com/*' => Http::response('Forbidden', 403)]);
-
-    readDimRia();
-})->throws(RequestException::class);

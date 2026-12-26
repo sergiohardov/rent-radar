@@ -45,6 +45,24 @@ function fakeDimRia(?array $search = null): void
 }
 
 /**
+ * ЛУН answers with the saved page of tests/Fixtures/lun, an empty page after it.
+ */
+function fakeLun(): void
+{
+    Http::fake(fn (Request $request) => $request['page'] === 1
+        ? Http::response(file_get_contents(__DIR__.'/Fixtures/lun/realties-odesa.json'))
+        : Http::response(['data' => []]));
+}
+
+/**
+ * OLX answers with the saved page of tests/Fixtures/olx: a paid listing and two others. There is no next page.
+ */
+function fakeOlx(): void
+{
+    Http::fake(['www.olx.ua/*' => Http::response(file_get_contents(__DIR__.'/Fixtures/olx/offers-odesa.json'))]);
+}
+
+/**
  * A person writes to the bot or presses a button of the menu: for Telegram it is the same.
  *
  * @param  string|array<string, mixed>  $message  a text, or a photo and the like as Telegram describes it

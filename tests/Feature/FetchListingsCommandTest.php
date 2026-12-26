@@ -32,8 +32,8 @@ it('stops reading the site at the limit', function () {
 });
 
 it('says which sites it knows', function () {
-    $this->artisan('sources:fetch olx city_id=62')
-        ->expectsOutputToContain('Unknown source [olx]. Known: dimria')
+    $this->artisan('sources:fetch sezam city_id=62')
+        ->expectsOutputToContain('Unknown source [sezam]. Known: dimria, lun, olx')
         ->assertFailed();
 });
 

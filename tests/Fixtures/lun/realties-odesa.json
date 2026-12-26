@@ -1,0 +1,196 @@
+{
+ "data": [
+  {
+   "id": 4731869313,
+   "url_raw": "https://rieltor.ua/odessa/flats-rent/view/10000001/",
+   "site": {
+    "name": "rieltor.ua"
+   },
+   "insert_time": "2026-12-25T17:44:11+00:00",
+   "price": 600.0,
+   "currency": "USD",
+   "room_count": 2,
+   "floor": 3,
+   "floor_count": 22,
+   "area_total": 68.5,
+   "area_kitchen": 16.5,
+   "is_owner": false,
+   "pets_allowed_full": "unknown",
+   "autonomy_water": true,
+   "autonomy_heat": true,
+   "autonomy_lift": true,
+   "autonomy_net": true,
+   "heating_system_name": "individual",
+   "header": "Краснова вул., 1",
+   "text": "Здається квартира в новому будинку. Є генератор на будинок.",
+   "geo_entities": [
+    {
+     "type": "house",
+     "name": "1"
+    },
+    {
+     "type": "street",
+     "name": "Французький бульвар"
+    },
+    {
+     "type": "district",
+     "name": "Приморський"
+    },
+    {
+     "type": "city",
+     "name": "Одеса"
+    },
+    {
+     "type": "region",
+     "name": "Одеська область"
+    },
+    {
+     "type": "region_district",
+     "name": "Одеський район"
+    },
+    {
+     "type": "residential_complex",
+     "name": "ЖК Дев'ятнадцята перлина"
+    },
+    {
+     "type": "microdistrict",
+     "name": "Аркадія"
+    }
+   ],
+   "images": [
+    {
+     "image_id": "offers/dd9e5ea051b9f062ae69333c763cb492"
+    },
+    {
+     "image_id": "offers/81cb2b31c89ded27607b956162c3d8cf"
+    }
+   ]
+  },
+  {
+   "id": 4731869312,
+   "url_raw": "https://www.olx.ua/d/uk/obyavlenie/sdam-kvartiru-ot-hozyaina-ID11Vwoo.html",
+   "site": {
+    "name": "olx.ua"
+   },
+   "insert_time": "2026-12-25T18:46:30+00:00",
+   "price": 5500.0,
+   "currency": "UAH",
+   "room_count": 1,
+   "floor": 1,
+   "floor_count": 4,
+   "area_total": 17.0,
+   "area_kitchen": 218.0,
+   "is_owner": true,
+   "pets_allowed_full": "some",
+   "autonomy_water": null,
+   "autonomy_heat": null,
+   "autonomy_lift": null,
+   "autonomy_net": true,
+   "heating_system_name": "individual",
+   "header": "Сдам квартиру от хозяина",
+   "text": "Сдам уютную квартиру.",
+   "geo_entities": [
+    {
+     "type": "district",
+     "name": "Приморський"
+    },
+    {
+     "type": "city",
+     "name": "Одеса"
+    },
+    {
+     "type": "region",
+     "name": "Одеська область"
+    },
+    {
+     "type": "microdistrict",
+     "name": "Молдаванка"
+    },
+    {
+     "type": "region_district",
+     "name": "Одеський район"
+    },
+    {
+     "type": "street",
+     "name": "Разумовська вулиця"
+    }
+   ],
+   "images": [
+    {
+     "image_id": "1162329143"
+    },
+    {
+     "image_id": "1162329142"
+    }
+   ]
+  },
+  {
+   "id": 4731869311,
+   "url_raw": "https://lun.ua/uk/realty/4731869311",
+   "site": {
+    "name": "lun.ua"
+   },
+   "insert_time": "2026-12-26T10:01:22+00:00",
+   "price": 10500.0,
+   "currency": "UAH",
+   "room_count": 1,
+   "floor": 10,
+   "floor_count": 25,
+   "area_total": 41.0,
+   "area_kitchen": 9.0,
+   "is_owner": true,
+   "pets_allowed_full": "some",
+   "autonomy_water": true,
+   "autonomy_heat": true,
+   "autonomy_lift": true,
+   "autonomy_net": true,
+   "heating_system_name": "individual",
+   "header": null,
+   "text": null,
+   "geo_entities": [
+    {
+     "type": "district",
+     "name": "Приморський"
+    },
+    {
+     "type": "microdistrict",
+     "name": "Аркадія"
+    },
+    {
+     "type": "city",
+     "name": "Одеса"
+    },
+    {
+     "type": "region",
+     "name": "Одеська область"
+    },
+    {
+     "type": "region_district",
+     "name": "Одеський район"
+    },
+    {
+     "type": "street",
+     "name": "Генуезька вулиця"
+    },
+    {
+     "type": "residential_complex",
+     "name": "ЖК Тридцять шоста перлина"
+    },
+    {
+     "type": "house",
+     "name": "1"
+    }
+   ],
+   "images": [
+    {
+     "image_id": "1162367977"
+    },
+    {
+     "image_id": "1162367976"
+    }
+   ]
+  }
+ ],
+ "page": 1,
+ "total_objects_count": 3
+}

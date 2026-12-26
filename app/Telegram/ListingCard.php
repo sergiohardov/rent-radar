@@ -60,7 +60,7 @@ final class ListingCard
             $this->wishes($decision, $quotes),
             $unknown->implode("\n"),
             $term !== null ? '⚠️ '.__('card.term', ['quote' => e($term)]) : null,
-            $listing->source->label(),
+            $listing->is_owner === true ? __('card.owner', ['site' => e($listing->siteName())]) : e($listing->siteName()),
         ])
             ->filter()
             ->implode("\n\n");

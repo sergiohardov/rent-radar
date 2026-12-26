@@ -3,6 +3,8 @@
 namespace App\Sources;
 
 use App\Sources\DimRia\DimRiaSource;
+use App\Sources\Lun\LunSource;
+use App\Sources\Olx\OlxSource;
 
 /**
  * A listing site we read.
@@ -10,6 +12,8 @@ use App\Sources\DimRia\DimRiaSource;
 enum SourceName: string
 {
     case DimRia = 'dimria';
+    case Lun = 'lun';
+    case Olx = 'olx';
 
     /**
      * How people know the site.
@@ -18,6 +22,8 @@ enum SourceName: string
     {
         return match ($this) {
             self::DimRia => 'DIM.RIA',
+            self::Lun => 'ЛУН',
+            self::Olx => 'OLX',
         };
     }
 
@@ -30,6 +36,8 @@ enum SourceName: string
     {
         return match ($this) {
             self::DimRia => DimRiaSource::class,
+            self::Lun => LunSource::class,
+            self::Olx => OlxSource::class,
         };
     }
 }
