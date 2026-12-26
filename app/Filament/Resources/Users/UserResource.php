@@ -27,27 +27,31 @@ class UserResource extends Resource
     {
         return $table
             ->defaultSort('created_at', 'desc')
+            ->description(__('admin.users.month'))
             ->modifyQueryUsing(fn (Builder $query): Builder => $query
                 ->withCount(['modelCalls as readings' => self::lastMonth(...)])
-                ->withSum(['modelCalls as readings_cost' => self::lastMonth(...)], 'cost'))
+                ->withSum(['sharedCalls as spent' => self::lastMonth(...)], 'model_call_shares.cost')
+                ->withCount(['decisions as cards' => fn (Builder $decisions) => $decisions->where('sent_at', '>=', now()->subDays(30))]))
             ->columns([
                 TextColumn::make('name')
                     ->label(__('admin.users.name'))
-                    ->searchable(),
-                TextColumn::make('username')
-                    ->label(__('admin.users.username'))
-                    ->prefix('@')
-                    ->placeholder('-')
-                    ->searchable(),
+                    // Its own column would push the buttons out of the table
+                    ->description(fn (User $record): ?string => $record->username !== null ? "@{$record->username}" : null)
+                    ->searchable(['name', 'username']),
                 TextColumn::make('created_at')
                     ->label(__('admin.users.created_at'))
                     ->dateTime('d.m.Y H:i')
                     ->sortable(),
                 TextColumn::make('readings')
                     ->label(__('admin.users.readings'))
-                    ->description(fn (User $record): ?string => $record->getAttribute('readings') > 0
-                        ? '$'.number_format($record->getAttribute('readings_cost') / 1_000_000, 4)
-                        : null)
+                    ->sortable(),
+                TextColumn::make('cards')
+                    ->label(__('admin.users.cards'))
+                    ->sortable(),
+                TextColumn::make('spent')
+                    ->label(__('admin.users.spent'))
+                    ->formatStateUsing(fn (int|string $state): string => '$'.number_format((int) $state / 1_000_000, 4))
+                    ->placeholder('-')
                     ->sortable(),
                 TextColumn::make('blocked_at')
                     ->label(__('admin.users.blocked_at'))
@@ -86,7 +90,7 @@ class UserResource extends Resource
      */
     private static function lastMonth(Builder $calls): void
     {
-        $calls->where('created_at', '>=', now()->subDays(30));
+        $calls->where('model_calls.created_at', '>=', now()->subDays(30));
     }
 
     public static function getPages(): array

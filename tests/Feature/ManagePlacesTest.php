@@ -119,3 +119,12 @@ it('shows the complexes whose street the bot does not know', function () {
         ->assertCanSeeTableRecords([$this->complex, $without])
         ->assertCountTableRecords(2);
 });
+
+it('adds a landmark by its coordinates', function () {
+    $add = fn (string $point) => Livewire::test(ListPlaces::class)->callAction('create', ['kind' => 'landmark', 'name' => 'Парк Сезам', 'point' => $point]);
+
+    $add('біля моря')->assertHasActionErrors(['point']);
+    $add('46.4825, 30.7233')->assertHasNoActionErrors();
+
+    expect(Place::firstWhere('name', 'Парк Сезам')->shape->lines)->toBe([[[46.4825, 30.7233]]]);
+});

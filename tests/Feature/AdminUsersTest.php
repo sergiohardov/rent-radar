@@ -83,6 +83,5 @@ it('shows how much the model has read for each person', function () {
 
     Livewire::test(ListUsers::class)
         ->assertTableColumnStateSet('readings', 2, $olena)
-        ->assertTableColumnHasDescription('readings', '$0.0006', $olena)
         ->assertTableColumnStateSet('readings', 0, $ihor);
 });

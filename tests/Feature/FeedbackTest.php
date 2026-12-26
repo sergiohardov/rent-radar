@@ -133,7 +133,7 @@ it('lets an admin decide', function (array $arguments, FeedbackStatus $status) {
         ->assertSee('Не те місце')
         ->mountAction(TestAction::make('look')->table($feedback))
         ->assertSee('Не та вулиця')
-        ->assertMountedActionModalSee('Чи можна з котом? yes «тварин»')
+        ->assertMountedActionModalSee('Чи можна з котом? Так «тварин»')
         ->callMountedAction($arguments);
 
     expect($feedback->refresh()->status)->toBe($status)

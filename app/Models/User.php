@@ -8,7 +8,9 @@ use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
@@ -42,6 +44,14 @@ class User extends Model
     }
 
     /**
+     * @return HasManyThrough<Decision, Search, $this>
+     */
+    public function decisions(): HasManyThrough
+    {
+        return $this->hasManyThrough(Decision::class, Search::class);
+    }
+
+    /**
      * What the model has read for this person.
      *
      * @return HasMany<ModelCall, $this>
@@ -49,6 +59,16 @@ class User extends Model
     public function modelCalls(): HasMany
     {
         return $this->hasMany(ModelCall::class);
+    }
+
+    /**
+     * What the model has read for this person, alone or together with others.
+     *
+     * @return BelongsToMany<ModelCall, $this>
+     */
+    public function sharedCalls(): BelongsToMany
+    {
+        return $this->belongsToMany(ModelCall::class, 'model_call_shares')->withPivot('cost');
     }
 
     /**

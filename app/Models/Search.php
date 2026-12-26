@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * What a person is looking for. An empty condition means no limit.
  *
+ * @property int $user_id
  * @property SearchStatus $status
  * @property string|null $text what the person wrote, null when the search was not created in the bot
  * @property Currency $price_currency

@@ -4,6 +4,7 @@ namespace App\Providers\Filament;
 
 use App\Filament\Login;
 use App\Filament\Settings\ManageSettings;
+use App\Filament\Widgets\TodayWidget;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -46,6 +47,7 @@ class AdminPanelProvider extends PanelProvider
                 ManageSettings::class,
             ])
             ->widgets([
+                TodayWidget::class,
                 AccountWidget::class,
             ])
             ->middleware([

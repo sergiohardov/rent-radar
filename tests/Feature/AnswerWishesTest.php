@@ -262,3 +262,20 @@ it('explains the limit in the letter', function (DailyLimit $limit, string $cons
     [DailyLimit::Listings, 'без відповідей на побажання'],
     [DailyLimit::Descriptions, 'створити чи змінити пошук не можна'],
 ]);
+
+it('divides the cost of a call among those whose questions were in it', function () {
+    Queue::fake([SendCard::class]);
+    $listing = Listing::factory()->create();
+    [$cat, $lift] = Criterion::factory(2)->create();
+    $first = decisionWithWishes($listing, $cat);
+    $second = decisionWithWishes($listing, $cat, $lift);
+    // this one has no questions
+    $third = Decision::factory()->for($listing)->create();
+    app()->instance(ListingReader::class, agreeingReader());
+
+    AnswerWishes::dispatchSync($first);
+
+    $call = ModelCall::sole();
+    expect($call->users->pluck('pivot.cost', 'id')->sum())->toBe($call->cost)
+        ->and($call->users->pluck('id')->sort()->values()->all())->toBe([$first->search->user_id, $second->search->user_id]);
+});
