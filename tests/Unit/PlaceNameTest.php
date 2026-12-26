@@ -19,6 +19,23 @@ it('writes a name in one way', function (string $name, string $normalized, ?stri
     ['вул.', '', 'street'],
     ['район Черёмушки', 'ceremuski', 'district'],
     ['р-н Аркадія', 'arkadia', 'district'],
+    ['ЖК Сорок третя перлина', '43 perlina', 'complex'],
+    ['43-я жемчужина', '43 perlina', null],
+]);
+
+it('finds the name of a complex in a text', function (string $name, string $text, bool $isThere) {
+    expect(PlaceName::isInText($name, $text))->toBe($isThere);
+})->with([
+    ['ЖК Еллада', 'Оренда студії в ЖК «Эллада»  перша здача', true],
+    ['ЖК Акварель 8', 'спальню в ЖК " Акварель -8" Ак. Вильямса', true],
+    ['ЖК Акварель 8', 'в новому будинку ЖК Акварель. Квартира', false],
+    ['ЖК Море', 'Квартира з видом на море', false],
+    ['ЖК Море', 'Житловий комплекс «Море»', true],
+    ['ЖК Море', 'ЖК Мореплавець', false],
+    // a number is enough without "ЖК"
+    ["ЖК П'ята перлина", 'Сдам в 5 Жемчужине, 5 жемчужина на Архитекторской', true],
+    ["ЖК П'ята перлина", '15 Жемчужина', false],
+    ['ЖК', 'ЖК', false],
 ]);
 
 it('does not mind close letters', function (string $one, string $other) {

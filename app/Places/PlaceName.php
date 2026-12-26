@@ -5,7 +5,7 @@ namespace App\Places;
 use Transliterator;
 
 /**
- * The name of a street or a district in a simple form, so that "вул. Ріхтера Святослава" and
+ * The name of a street, a district or a complex in a simple form, so that "вул. Ріхтера Святослава" and
  * "вулиця Святослава Ріхтера" are the same. The kind of the place is apart:
  * "вулиця Нафтовиків" and "провулок Нафтовиків" are two places.
  */
@@ -24,7 +24,11 @@ final readonly class PlaceName
         'line' => ['лінія', 'линия'],
         'alley' => ['алея', 'аллея'],
         'district' => ['район', 'р-н', 'мікрорайон', 'микрорайон', 'мкр', 'масив', 'массив', 'житломасив', 'жилмассив'],
+        'complex' => ['жк', 'жр', 'комплекс', 'житловий', 'жилой', 'апарт-комплекс'],
     ];
+
+    /** One name in two languages, and the letters do not tell it: every eighth complex of Odesa is one */
+    private const TRANSLATIONS = ['жемчужина' => 'перлина'];
 
     /**
      * @param  list<string>  $words  in Latin letters, in alphabetical order
@@ -36,12 +40,9 @@ final readonly class PlaceName
 
     public static function of(string $name): self
     {
-        // "1-ша" and "1-я" are "1"
-        $name = (string) preg_replace('/(\d+)-\p{L}{1,3}\b/u', '$1', mb_strtolower($name));
-
         $kind = null;
         $rest = [];
-        foreach (preg_split("/[^\p{L}\p{N}'’ʼ-]+/u", $name, flags: PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
+        foreach (self::split($name) as $word) {
             $wordKind = self::kind($word);
             if ($wordKind !== null) {
                 $kind ??= $wordKind;
@@ -51,7 +52,7 @@ final readonly class PlaceName
             }
         }
 
-        $words = preg_split('/[^a-z0-9]+/', self::latin(implode(' ', $rest)), flags: PREG_SPLIT_NO_EMPTY) ?: [];
+        $words = self::simple($rest);
         // People and sites put the first name before or after
         sort($words, SORT_STRING);
 
@@ -61,6 +62,45 @@ final readonly class PlaceName
     public function normalized(): string
     {
         return implode(' ', $this->words);
+    }
+
+    /**
+     * Whether a text says this name after "ЖК". Without it "море" is only the sea. A name with
+     * a number is enough by itself: "43 жемчужина".
+     */
+    public static function isInText(string $name, string $text): bool
+    {
+        $words = array_filter(self::split($name), fn (string $word) => self::kind($word) === null);
+        $name = implode(' ', self::simple(array_values($words)));
+        if ($name === '') {
+            return false;
+        }
+
+        $mark = preg_match('/\d/', $name) === 1 ? '' : '(zk|z k|kompleks[a-z]*) ';
+
+        return preg_match("/\b{$mark}{$name}\b/", implode(' ', self::simple(self::split($text)))) === 1;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function split(string $text): array
+    {
+        // "1-ша" and "1-я" are "1"
+        $text = (string) preg_replace('/(\d+)-\p{L}{1,3}\b/u', '$1', mb_strtolower($text));
+
+        return preg_split("/[^\p{L}\p{N}'’ʼ-]+/u", $text, flags: PREG_SPLIT_NO_EMPTY) ?: [];
+    }
+
+    /**
+     * @param  list<string>  $words
+     * @return list<string> in the same order
+     */
+    private static function simple(array $words): array
+    {
+        $words = array_map(fn (string $word) => self::TRANSLATIONS[$word] ?? $word, NumberWords::toDigits($words));
+
+        return preg_split('/[^a-z0-9]+/', self::latin(implode(' ', $words)), flags: PREG_SPLIT_NO_EMPTY) ?: [];
     }
 
     /**

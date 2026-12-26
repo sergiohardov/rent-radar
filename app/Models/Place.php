@@ -13,15 +13,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * A place people name when they look for a flat: a street or a district. The names are not
+ * A place people name when they look for a flat: a street, a district or a complex. The names are not
  * unique: two streets of a city may share one.
  *
  * @property PlaceKind $kind
  * @property bool $is_borough one of the few large districts a city is officially divided into
- * @property Shape|null $shape null for a district: the map has no boundary for most of them
+ * @property string|null $street of a complex, in the words of the site
+ * @property Shape|null $shape only for a street: the map has no boundary for most of the rest
  * @property-read City $city
  */
-#[Fillable(['city_id', 'kind', 'name', 'is_borough', 'shape'])]
+#[Fillable(['city_id', 'kind', 'name', 'is_borough', 'street', 'shape'])]
 class Place extends Model
 {
     /** @use HasFactory<PlaceFactory> */
