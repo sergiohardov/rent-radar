@@ -11,14 +11,18 @@ enum PlaceKind: string
     case District = 'district';
     /** A residential complex: "59 Жемчужина" */
     case Complex = 'complex';
-    /** A park, a station, the sea */
+    /** A park, a station, the sea: nobody lives there, only near */
     case Landmark = 'landmark';
+    /** Between streets that close it */
+    case Block = 'block';
+    /** Sent from the map of Telegram */
+    case Point = 'point';
 
     /**
-     * A landmark is only shown for now.
+     * The others are drawn for one search, there is no name to look for.
      */
     public function isInDirectory(): bool
     {
-        return $this !== self::Landmark;
+        return $this !== self::Block && $this !== self::Point;
     }
 }

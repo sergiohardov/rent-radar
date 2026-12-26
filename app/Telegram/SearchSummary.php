@@ -7,6 +7,7 @@ use App\Models\Search;
 use App\Models\SearchCriterion;
 use App\Models\SearchPlace;
 use App\Places\PlaceName;
+use App\Places\Whereabouts;
 use Illuminate\Support\Collection;
 
 /**
@@ -15,6 +16,10 @@ use Illuminate\Support\Collection;
  */
 final class SearchSummary
 {
+    public function __construct(
+        private readonly Whereabouts $whereabouts,
+    ) {}
+
     public function text(Search $search): string
     {
         return implode("\n\n", [
@@ -85,22 +90,29 @@ final class SearchSummary
                 default => $place->place->name,
             });
 
-            $line = $place->wanted ? $name : __('search.places.except', ['place' => $name]);
-            // Wanted landmarks have their own words below
-            $isSkipped = $place->place === null && ($place->kind->isInDirectory() || ! $place->wanted);
+            if ($place->isFound() && $place->reach() !== null) {
+                $isMeasured = $place->shape !== null || ($place->place !== null && $this->whereabouts->of($place->place) !== null);
+                $name = $isMeasured
+                    ? __('search.places.near', ['place' => $name, 'distance' => $this->distance($place->reach())])
+                    : __('search.places.not_measured', ['place' => $name]);
+            }
 
-            return '• '.($isSkipped ? __('search.places.skipped', ['place' => $line]) : $line);
+            $line = $place->wanted ? $name : __('search.places.except', ['place' => $name]);
+
+            return '• '.($place->isFound() ? $line : __('search.places.skipped', ['place' => $line]));
         });
 
-        // What the bot does not take into account, see PlaceFilter
-        $isWholeCity = $search->places->contains(fn (SearchPlace $place) => $place->wanted && ! $place->kind->isInDirectory());
+        return '<b>'.__('search.places.title')."</b>\n{$lines->implode("\n")}";
+    }
 
-        return collect([
-            '<b>'.__('search.places.title')."</b>\n{$lines->implode("\n")}",
-            $isWholeCity ? __('search.places.whole_city') : null,
-        ])
-            ->filter()
-            ->implode("\n\n");
+    /**
+     * "500 м", "1,5 км"
+     */
+    private function distance(int $metres): string
+    {
+        return $metres < 1000
+            ? __('search.places.metres', ['count' => $metres])
+            : __('search.places.kilometres', ['count' => str_replace('.', ',', (string) round($metres / 1000, 1))]);
     }
 
     /**

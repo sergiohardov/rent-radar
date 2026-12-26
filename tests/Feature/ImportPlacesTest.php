@@ -4,6 +4,7 @@ use App\Models\City;
 use App\Models\Place;
 use App\Places\PlaceKind;
 use App\Places\Shape;
+use Database\Seeders\LandmarkSeeder;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Psr7\Request as PsrRequest;
 use Illuminate\Http\Client\Factory;
@@ -32,7 +33,9 @@ function mapHas(array ...$ways): void
     // A new factory: the first fake of an address would win
     Http::swap(new Factory);
     Http::preventStrayRequests();
-    Http::fake(['overpass-api.de/*' => Http::response(['elements' => $ways])]);
+    Http::fake(['overpass-api.de/*' => fn (Request $request) => Http::response([
+        'elements' => str_contains($request['data'], 'highway') ? $ways : [],
+    ])]);
 }
 
 beforeEach(function () {
@@ -168,11 +171,11 @@ it('saves the Ukrainian, the Russian and the old names once', function () {
     $this->artisan('places:import Одеса');
 
     expect(Place::sole()->names->pluck('normalized', 'name')->all())->toBe([
+        // the Russian one is the same, only with another ending
         'Європейська вулиця' => 'evropejska',
-        'Европейская улица' => 'evropejskaa',
         'Катерининська вулиця' => 'katerininska',
         'вулиця Карла Маркса' => 'karla marksa',
-        'Екатерининская улица' => 'ekaterininskaa',
+        'Екатерининская улица' => 'ekaterininska',
     ]);
 });
 
@@ -184,10 +187,43 @@ it('needs a city with a boundary', function () {
     Http::assertNothingSent();
 });
 
+it('adds the landmarks and the sea', function () {
+    // the names people use may come first
+    $this->seed(LandmarkSeeder::class);
+    Http::swap(new Factory);
+    Http::fake(['overpass-api.de/*' => fn (Request $request) => Http::response(['elements' => match (true) {
+        str_contains($request['data'], 'highway') => [way('Дерибасівська вулиця', 46.48)],
+        str_contains($request['data'], 'coastline') => [
+            ['type' => 'way', 'id' => 5, 'tags' => ['natural' => 'coastline'], 'geometry' => [['lat' => 46.49, 'lon' => 30.75], ['lat' => 46.48, 'lon' => 30.76]]],
+            ['type' => 'way', 'id' => 6, 'tags' => ['natural' => 'coastline'], 'geometry' => [['lat' => 46.40, 'lon' => 30.75], ['lat' => 46.39, 'lon' => 30.76]]],
+        ],
+        default => [
+            ['type' => 'node', 'id' => 1, 'lat' => 46.4668, 'lon' => 30.7407, 'tags' => ['railway' => 'station', 'name' => 'Одеса-Головна']],
+            ['type' => 'relation', 'id' => 2, 'tags' => ['leisure' => 'park', 'name' => 'Парк Шевченка', 'name:ru' => 'Парк Шевченко'], 'members' => [
+                ['type' => 'way', 'role' => 'outer', 'geometry' => [['lat' => 46.48, 'lon' => 30.75], ['lat' => 46.481, 'lon' => 30.75]]],
+                ['type' => 'node', 'role' => 'label'],
+            ]],
+        ],
+    }])]);
+
+    $this->artisan('places:import Одеса')
+        ->expectsOutput('Одеса: streets added 1, updated 0, not on the map any more 0')
+        // the rest of the names of the seeder are not in this answer
+        ->expectsOutput('Одеса: landmarks added 2, updated 1, not on the map any more 4')
+        ->assertSuccessful();
+
+    $landmarks = Place::where('kind', PlaceKind::Landmark)->whereNotNull('shape')->get()->keyBy('name');
+    expect($landmarks->map(fn (Place $place) => $place->shape->lines)->all())->toEqual([
+        'Одеса-Головна' => [[[46.4668, 30.7407]]],
+        'Парк Шевченка' => [[[46.48, 30.75], [46.481, 30.75]]],
+        'Море' => [[[46.49, 30.75], [46.48, 30.76]], [[46.40, 30.75], [46.39, 30.76]]],
+    ])->and($landmarks['Одеса-Головна']->names->pluck('name')->all())->toContain('Вокзал');
+});
+
 it('measures how far places are', function () {
     $odesa = new Shape([[[46.4825, 30.7233]]]);
 
-    // a hundredth of a degree: 1.1 km to the north, but only 0.77 km to the east
+    // a hundredth of a degree: 1.1 km to the north, but only 0.77 km to the east. The second point is alone
     expect(round($odesa->distanceTo(new Shape([[[46.4925, 30.7233]]]))))->toBe(1113.0)
-        ->and(round($odesa->distanceTo(new Shape([[[46.4825, 30.7333], [40.0, 30.0]]]))))->toBe(767.0);
+        ->and(round($odesa->distanceTo(new Shape([[[46.4825, 30.7333]], [[40.0, 30.0]]]))))->toBe(767.0);
 });

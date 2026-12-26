@@ -82,7 +82,7 @@ class SearchDraft extends Model
      */
     public function unclearPlace(): ?MentionedPlace
     {
-        return array_find($this->description->places ?? [], fn (MentionedPlace $place) => $place->needsAnswer());
+        return array_find($this->description->places ?? [], fn (MentionedPlace $place) => ! $place->isSettled);
     }
 
     /**

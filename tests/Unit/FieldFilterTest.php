@@ -11,6 +11,7 @@ use App\Models\Search;
 use App\Money\Currency;
 use App\Money\ExchangeRates;
 use App\Places\FindPlaces;
+use App\Places\Whereabouts;
 use Illuminate\Database\Eloquent\Collection;
 use Tests\Fakes\FakeExchangeRates;
 
@@ -25,7 +26,7 @@ function checkFlat(array $conditions, array $fields = [], ExchangeRates $rates =
     // The places need the directory, so they have their own test
     $search = (new Search($conditions))->setRelation('places', new Collection);
 
-    return (new FieldFilter($rates, new EuroTwoRoomDetector, new PlaceFilter(new FindPlaces)))->check($search, new Listing($fields + [
+    return (new FieldFilter($rates, new EuroTwoRoomDetector, new PlaceFilter(new FindPlaces, new Whereabouts(new FindPlaces))))->check($search, new Listing($fields + [
         'price' => 12000,
         'currency' => Currency::Uah,
         'rooms' => 2,

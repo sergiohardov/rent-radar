@@ -68,6 +68,7 @@ final readonly class Description
             places: array_values($search->places->map(fn (SearchPlace $place) => new MentionedPlace(
                 // It was settled before the search was saved
                 $place->mention, $place->within, $place->wanted, $place->kind, $place->place_id, isSettled: true,
+                radius: $place->radius, shape: $place->shape,
             ))->all()),
             wishes: array_values($search->wishes->map(fn (SearchCriterion $wish) => new DescribedWish(
                 $wish->wish, $wish->criterion_id, $wish->criterion->question, $wish->expected, $wish->required,
@@ -124,6 +125,8 @@ final readonly class Description
                 'mention' => $place->mention,
                 'within' => $place->within,
                 'wanted' => $place->wanted,
+                'radius' => $place->radius,
+                'shape' => $place->shape,
             ]), $this->places)));
     }
 

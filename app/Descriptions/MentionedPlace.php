@@ -3,12 +3,16 @@
 namespace App\Descriptions;
 
 use App\Places\PlaceKind;
+use App\Places\Shape;
 
 /**
  * A place in the words of the person, and which one of the directory it is.
  */
 final readonly class MentionedPlace
 {
+    /** When the person says "near" and not how far */
+    public const NEAR_METRES = 1000;
+
     /**
      * @param  string|null  $within  a larger place named with it: one street name may be in two districts
      * @param  bool  $wanted  false: the person does not want to live there
@@ -16,6 +20,9 @@ final readonly class MentionedPlace
      * @param  bool  $isSettled  true: found for sure, chosen by the person, or they go on without it
      * @param  array<int, string>  $options  places it may be, for the person to choose from: the id => how to call it
      * @param  bool  $isAlike  the names of the options are only alike, there is no such one
+     * @param  int|null  $radius  how far from it may the flat be, in metres
+     * @param  list<string>  $streets  of a block: the streets around it
+     * @param  Shape|null  $shape  of a block or a point: they are not in the directory
      */
     public function __construct(
         public string $mention,
@@ -26,16 +33,17 @@ final readonly class MentionedPlace
         public bool $isSettled = false,
         public array $options = [],
         public bool $isAlike = false,
+        public ?int $radius = null,
+        public array $streets = [],
+        public ?Shape $shape = null,
     ) {}
 
-    public function isLookedFor(): bool
+    /**
+     * A point on the map, the person has sent it instead of a name.
+     */
+    public static function point(string $mention, Shape $shape, int $radius): self
     {
-        return $this->kind->isInDirectory();
-    }
-
-    public function needsAnswer(): bool
-    {
-        return $this->isLookedFor() && ! $this->isSettled;
+        return new self($mention, null, true, PlaceKind::Point, isSettled: true, radius: $radius, shape: $shape);
     }
 
     /**
@@ -47,11 +55,11 @@ final readonly class MentionedPlace
     }
 
     /**
-     * @param  int|null  $placeId  null: the person goes on without it
+     * @param  int|null  $placeId  null: the person goes on without it, unless it has a shape
      */
-    public function settled(?int $placeId): self
+    public function settled(?int $placeId, ?Shape $shape = null): self
     {
-        return new self($this->mention, $this->within, $this->wanted, $this->kind, $placeId, isSettled: true);
+        return $this->with(['placeId' => $placeId, 'shape' => $shape, 'isSettled' => true, 'options' => [], 'isAlike' => false]);
     }
 
     /**
@@ -59,6 +67,22 @@ final readonly class MentionedPlace
      */
     public function unclear(array $options, bool $isAlike): self
     {
-        return new self($this->mention, $this->within, $this->wanted, $this->kind, options: $options, isAlike: $isAlike);
+        return $this->with(['placeId' => null, 'isSettled' => false, 'options' => $options, 'isAlike' => $isAlike]);
+    }
+
+    /**
+     * A landmark has it even when the person says nothing of a distance, and a district needs none.
+     */
+    public function withoutUsualRadius(): self
+    {
+        return $this->radius === self::NEAR_METRES ? $this->with(['radius' => null]) : $this;
+    }
+
+    /**
+     * @param  array<string, mixed>  $changes  by the names of the properties
+     */
+    private function with(array $changes): self
+    {
+        return new self(...[...get_object_vars($this), ...$changes]);
     }
 }

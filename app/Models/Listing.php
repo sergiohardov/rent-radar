@@ -29,6 +29,7 @@ use Illuminate\Support\Carbon;
  * @property list<string> $photo_urls
  * @property array<string, mixed> $raw
  * @property Carbon|null $published_at
+ * @property-read City $city city_id is required
  */
 #[Fillable([
     'source', 'external_id', 'original_key', 'city_id', 'url', 'title', 'description', 'address', 'street', 'district', 'complex', 'text_places', 'details',

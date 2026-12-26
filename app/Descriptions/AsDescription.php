@@ -6,6 +6,7 @@ use App\Ai\ModelUsage;
 use App\Matching\EuroTwoRoomChoice;
 use App\Money\Currency;
 use App\Places\PlaceKind;
+use App\Places\Shape;
 use App\Questions\Answer;
 use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
 use Illuminate\Database\Eloquent\Model;
@@ -33,7 +34,11 @@ final class AsDescription implements CastsAttributes
             'euroTwoRoom' => EuroTwoRoomChoice::from($data['euroTwoRoom']),
             'places' => array_map(
                 // Drafts from before the kinds have none
-                fn (array $place) => new MentionedPlace(...[...$place, 'kind' => PlaceKind::from($place['kind'] ?? 'district')]),
+                fn (array $place) => new MentionedPlace(...[
+                    ...$place,
+                    'kind' => PlaceKind::from($place['kind'] ?? 'district'),
+                    'shape' => isset($place['shape']) ? new Shape($place['shape']['lines']) : null,
+                ]),
                 $data['places'],
             ),
             'wishes' => array_map(

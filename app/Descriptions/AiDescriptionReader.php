@@ -48,6 +48,12 @@ final class AiDescriptionReader implements DescriptionReader
 
     private const MAX_PHRASES = 10;
 
+    /** On foot */
+    private const METRES_IN_MINUTE = 80;
+
+    /** Nearer than this the map is not exact, further is the whole city */
+    private const RADIUS = [200, 10_000];
+
     public function __construct(
         private readonly LanguageModel $model,
     ) {}
@@ -116,7 +122,7 @@ final class AiDescriptionReader implements DescriptionReader
             "floor: {$range($current->floorMin, $current->floorMax)}".($current->notLastFloor ? ', not the last' : ''),
             "area: {$range($current->areaMin, $current->areaMax)}",
             'places: '.(implode('; ', array_map(
-                fn (MentionedPlace $place) => ($place->wanted ? '' : 'not ')."{$place->mention} ({$place->kind->value})",
+                fn (MentionedPlace $place) => ($place->wanted ? '' : 'not ')."{$place->mention} ({$place->kind->value}".($place->radius !== null ? ", within {$place->radius} metres" : '').')',
                 $current->places,
             )) ?: 'any'),
             'wishes:',
@@ -167,7 +173,7 @@ final class AiDescriptionReader implements DescriptionReader
      * The model may name the larger place twice, with the smaller one and on its own.
      * Alone it would mean the whole district.
      *
-     * @param  array<array{mention: string, kind: string, within: string|null, wanted: bool}>  $places
+     * @param  array<array{mention: string, kind: string, within: string|null, wanted: bool, near: bool, metres: int|null, minutes: int|null, streets: list<string>}>  $places
      * @return list<MentionedPlace>
      */
     private function places(array $places): array
@@ -186,10 +192,28 @@ final class AiDescriptionReader implements DescriptionReader
                 Str::limit($place['mention'], self::MAX_PHRASE),
                 $place['within'] === null ? null : Str::limit($place['within'], self::MAX_PHRASE),
                 $place['wanted'],
-                PlaceKind::from($place['kind']),
+                $kind = PlaceKind::from($place['kind']),
+                radius: $this->radius($kind, $place['near'], $place['metres'], $place['minutes']),
+                streets: $this->phrases($place['streets']),
             ),
             array_slice(array_values($separate), 0, self::MAX_PHRASES),
         );
+    }
+
+    /**
+     * @return int|null in metres, null when only the place itself will do
+     */
+    private function radius(PlaceKind $kind, bool $isNear, ?int $metres, ?int $minutes): ?int
+    {
+        $radius = $metres ?? ($minutes === null ? null : $minutes * self::METRES_IN_MINUTE);
+
+        return match (true) {
+            $kind === PlaceKind::Block => null,
+            $radius !== null && $radius > 0 => max(self::RADIUS[0], min(self::RADIUS[1], $radius)),
+            // Nobody lives in a park, so it is always about what is near
+            $isNear, $kind === PlaceKind::Landmark, $kind === PlaceKind::Point => MentionedPlace::NEAR_METRES,
+            default => null,
+        };
     }
 
     private function checkLimits(ModelReply $reply): void

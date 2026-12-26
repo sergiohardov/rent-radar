@@ -97,10 +97,6 @@ it('looks in the whole city when it does not know the place', function (Closure 
 })->with([
     'no places' => [fn () => null],
     'a street the person goes on without' => [fn () => ($this->wants)(null)],
-    'a landmark beside a street' => [function () {
-        ($this->wants)($this->sakharova);
-        ($this->wants)(null, kind: PlaceKind::Landmark);
-    }],
     'an unknown street the person does not want' => [fn () => ($this->wants)(null, wanted: false)],
 ]);
 

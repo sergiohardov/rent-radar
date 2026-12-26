@@ -7,7 +7,7 @@ it('writes a name in one way', function (string $name, string $normalized, ?stri
 })->with([
     ['вулиця Святослава Ріхтера', 'rihtera svatoslava', 'street'],
     ['вул. Ріхтера Святослава', 'rihtera svatoslava', 'street'],
-    ['ул.Садовая', 'sadovaa', 'street'],
+    ['ул.Садовая', 'sadova', 'street'],
     ['бул. Французький', 'francuzkij', 'boulevard'],
     ['пр-т Князя Ярослава Мудрого', 'aroslava knaza mudrogo', 'avenue'],
     ['Фонтанська дор.', 'fontanska', 'road'],
@@ -42,6 +42,8 @@ it('does not mind close letters', function (string $one, string $other) {
     expect(PlaceName::of($one)->words)->toBe(PlaceName::of($other)->words);
 })->with([
     ['Кузнєцова', 'Кузнецова'],
+    ['Пушкінська', 'Пушкинская'],
+    ['Канатна', 'Канатная'],
     ['Подъёмная', 'Подъемная'],
     ["В'ячеслава", 'В’ячеслава'],
     ['Ґалаґана', 'Галагана'],

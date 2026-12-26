@@ -5,6 +5,7 @@ namespace App\Telegram;
 use App\Descriptions\DraftStep;
 use App\Models\City;
 use App\Models\SearchDraft;
+use App\Places\PlaceKind;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
 
@@ -41,8 +42,8 @@ final class DraftMessage
             DraftStep::City => [...$this->cityRows($draft), [$rewrite, $cancel]],
             DraftStep::Place => [
                 ...$this->placeRows($draft),
-                // Of several places with this name the person chooses, there is nothing to add
-                ...($draft->unclearPlace()?->isKnown() ? [] : [[$this->button('ask-place', $draft, $draft->version())]]),
+                // Of several places with this name the person chooses, there is nothing to add. Nor to a block
+                ...($draft->unclearPlace()?->isKnown() || $draft->unclearPlace()?->kind->isInDirectory() === false ? [] : [[$this->button('ask-place', $draft, $draft->version())]]),
                 [$this->button('no-place', $draft, $draft->version())],
                 [$cancel],
             ],
@@ -99,6 +100,7 @@ final class DraftMessage
         assert($place !== null && $draft->city !== null);
 
         $question = match (true) {
+            $place->kind === PlaceKind::Block => 'no_block',
             $place->options === [] => 'unknown',
             $place->isAlike => 'alike',
             default => 'choose',

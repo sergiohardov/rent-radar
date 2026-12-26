@@ -9,13 +9,13 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Fills the directory of streets of a city from OpenStreetMap. Safe to run again: a street
+ * Fills the directory of a city with streets or landmarks from OpenStreetMap. Safe to run again: a place
  * keeps its id. Nothing is deleted, the places that are gone from the map are only counted.
  */
-final class ImportStreets
+final class ImportFromMap
 {
-    /** Pieces with one name further apart are two streets, nearer - one with a gap, say a park */
-    private const SAME_STREET_METRES = 2000;
+    /** Pieces with one name further apart are two places, nearer - one with a gap, say a park */
+    private const SAME_PLACE_METRES = 2000;
 
     public function __construct(
         private readonly OpenStreetMap $map,
@@ -24,26 +24,26 @@ final class ImportStreets
     /**
      * @throws MapFailed then the directory stays as it was
      */
-    public function run(City $city): ImportResult
+    public function run(City $city, PlaceKind $kind): ImportResult
     {
         // Before the transaction: the answer may take half a minute
-        $pieces = $this->map->streetPieces($city);
+        $pieces = $kind === PlaceKind::Street ? $this->map->streetPieces($city) : $this->map->landmarks($city);
 
-        return DB::transaction(function () use ($city, $pieces) {
+        return DB::transaction(function () use ($city, $pieces, $kind) {
             // "Проспект" and "проспект": different people draw the pieces of one street
             $byName = fn (Place|FoundPlace $place) => mb_strtolower($place->name);
-            $saved = $city->places()->where('kind', PlaceKind::Street)->get()->groupBy($byName);
+            $saved = $city->places()->where('kind', $kind)->get()->groupBy($byName);
             $added = $kept = 0;
 
             foreach (collect($pieces)->groupBy($byName) as $name => $sameName) {
                 $known = $saved->get($name, new Collection);
 
-                foreach ($this->streets($sameName->all()) as $street) {
+                foreach ($this->joined($sameName->all()) as $street) {
                     // One an admin has added has no line yet, the map gives it
-                    $place = $known->first(fn (Place $place) => $place->shape === null || $this->isSameStreet($place->shape, $street->shape));
+                    $place = $known->first(fn (Place $place) => $place->shape === null || $this->isSamePlace($place->shape, $street->shape));
 
                     if ($place === null) {
-                        $place = $city->places()->create(['kind' => PlaceKind::Street, 'name' => $street->name, 'shape' => $street->shape]);
+                        $place = $city->places()->create(['kind' => $kind, 'name' => $street->name, 'shape' => $street->shape]);
                         $this->saveNames($place, $street->names);
                         $added++;
 
@@ -69,13 +69,13 @@ final class ImportStreets
      * @param  array<FoundPlace>  $pieces  with one name
      * @return list<FoundPlace>
      */
-    private function streets(array $pieces): array
+    private function joined(array $pieces): array
     {
         $streets = [];
         foreach ($pieces as $piece) {
             $apart = [];
             foreach ($streets as $street) {
-                if ($this->isSameStreet($street->shape, $piece->shape)) {
+                if ($this->isSamePlace($street->shape, $piece->shape)) {
                     $piece = $street->join($piece);
                 } else {
                     $apart[] = $street;
@@ -105,8 +105,8 @@ final class ImportStreets
         PlaceAlias::fillAndInsertOrIgnore(array_values($rows));
     }
 
-    private function isSameStreet(Shape $one, Shape $other): bool
+    private function isSamePlace(Shape $one, Shape $other): bool
     {
-        return $one->distanceTo($other) <= self::SAME_STREET_METRES;
+        return $one->distanceTo($other) <= self::SAME_PLACE_METRES;
     }
 }

@@ -10,6 +10,7 @@ use App\Models\SearchDraft;
 use App\Models\User;
 use App\Places\PlaceKind;
 use App\Places\PlaceName;
+use App\Places\Shape;
 use Tests\Fakes\FakeDescriptionReader;
 
 // A person names a street or a district: the bot finds it in the directory or asks
@@ -233,9 +234,97 @@ it('offers a street when there is no such district', function () {
         ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), '• вулиця Академіка Сахарова'), 1);
 });
 
-it('only shows a landmark: it cannot look for one yet', function () {
-    ($this->describe)(named('парк Шевченка', kind: PlaceKind::Landmark), named('вокзал', wanted: false, kind: PlaceKind::Landmark))
-        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), "• парк Шевченка\n• крім: вокзал - поки що не враховую\n\nОрієнтири"), 1);
+it('finds a landmark and says how far from it', function () {
+    $park = street($this->odesa, 'Парк Перемоги', 'Парк Победы');
+    $park->update(['kind' => PlaceKind::Landmark]);
+    $near = new MentionedPlace('парк Победы', null, true, PlaceKind::Landmark, radius: 800);
+
+    ($this->describe)($near, new MentionedPlace('Сахарова', null, true, PlaceKind::Street, radius: 1500))
+        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), "• Парк Перемоги (парк Победы), до 800 м навколо\n• вулиця Академіка Сахарова, до 1,5 км навколо\n\nЯкщо все правильно"), 1);
+
+    $draft = SearchDraft::sole();
+    press("draft:confirm:{$draft->id}:{$draft->version()}");
+    expect(Search::sole()->places->pluck('radius', 'place_id')->all())->toBe([$park->id => 800, $this->sakharova->id => 1500]);
+});
+
+it('means the district when a landmark has the same name', function () {
+    $district = district($this->odesa, 'Аркадія');
+    street($this->odesa, 'Аркадія')->update(['kind' => PlaceKind::Landmark]);
+
+    // the model has taken it for the beach
+    ($this->describe)(new MentionedPlace('Аркадия', null, true, PlaceKind::Landmark, radius: 1000))
+        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), "• Аркадія\n\nЯкщо"), 1);
+
+    expect(SearchDraft::sole()->description->places[0]->placeId)->toBe($district->id);
+});
+
+it('says when it cannot measure from a place', function () {
+    // the map has no boundary for most districts
+    district($this->odesa, 'Слобідка')->update(['shape' => null]);
+
+    ($this->describe)(new MentionedPlace('Слобідка', null, true, PlaceKind::District, radius: 1000))
+        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), '• Слобідка - лише саме місце, відстань від нього порахувати не можу'), 1);
+});
+
+it('draws a block between streets', function () {
+    $line = fn (string $name, array $from, array $to) => street($this->odesa, $name)->update(['shape' => new Shape([[$from, $to]])]);
+    $line('Канатна вулиця', [46.47, 30.75], [46.49, 30.75]);
+    $line('Успенська вулиця', [46.475, 30.73], [46.475, 30.76]);
+    $line('Базарна вулиця', [46.488, 30.76], [46.47, 30.735]);
+    $block = fn (string ...$streets) => new MentionedPlace('між цими вулицями', null, true, PlaceKind::Block, streets: $streets);
+
+    ($this->describe)($block('Канатна', 'Успенська', 'Базарна'))
+        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), "• між цими вулицями\n\nЯкщо все правильно"), 1);
+    $draft = SearchDraft::sole();
+    press("draft:confirm:{$draft->id}:{$draft->version()}");
+    // three corners, and the first one again
+    expect(Search::sole()->places->sole()->shape->lines[0])->toHaveCount(4);
+});
+
+it('asks to write in other words when the streets do not close a block', function (array $streets) {
+    ($this->describe)(new MentionedPlace('між ними', null, true, PlaceKind::Block, streets: $streets))
+        ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'Не можу окреслити «між ними»')
+            // an admin has nothing to add
+            && array_keys(buttonsIn($request)) === ['Не враховувати це місце', 'Скасувати'], 1);
+})->with([
+    'one is unknown' => [['Сахарова', 'Сезам', 'Нарнія']],
+    'only two' => [['вулиця Нафтовиків', 'Сахарова']],
+]);
+
+it('takes a point from the map', function () {
+    ($this->describe)(named('Сахарова'));
+    say(['location' => ['latitude' => 46.4825, 'longitude' => 30.7233]])
+        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), "• вулиця Академіка Сахарова\n• точка на карті, до 1 км навколо"));
+
+    // the next one is in its place
+    say(['location' => ['latitude' => 46.5, 'longitude' => 30.7]]);
+    $draft = SearchDraft::sole();
+    expect($draft->description->places)->toHaveCount(2);
+
+    // the model reads the words again and keeps it by its name, the point itself is ours
+    modelUnderstands(FakeDescriptionReader::description(places: [new MentionedPlace('точка на карті', null, true, PlaceKind::Point, radius: 500)]));
+    say('лише 500 метрів від точки, Сахарова не треба');
+    $draft->refresh();
+    press("draft:confirm:{$draft->id}:{$draft->version()}");
+    expect(Search::sole()->places->sole())->radius->toBe(500)->kind->toBe(PlaceKind::Point)->shape->toEqual(Shape::point(46.5, 30.7));
+});
+
+it('takes a point in place of a name it does not know', function () {
+    ($this->describe)(named('Сезам'));
+
+    say(['location' => ['latitude' => 46.4825, 'longitude' => 30.7233]])
+        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), "<b>Де саме:</b>\n• точка на карті, до 1 км навколо"));
+});
+
+it('does not take a point the model has made up', function () {
+    ($this->describe)(new MentionedPlace('точка на карті', null, true, PlaceKind::Point, radius: 1000));
+
+    expect(SearchDraft::sole()->description->places)->toBe([]);
+});
+
+it('waits for the description before a point', function () {
+    say(['location' => ['latitude' => 46.4825, 'longitude' => 30.7233]])
+        ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'Спочатку опишіть квартиру словами'));
 });
 
 it('finds a place the person does not want, or asks about it', function () {

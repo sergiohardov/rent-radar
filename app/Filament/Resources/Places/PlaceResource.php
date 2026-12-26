@@ -7,6 +7,7 @@ use App\Models\Place;
 use App\Places\FindPlaces;
 use App\Places\PlaceKind;
 use App\Places\PlaceName;
+use App\Places\Shape;
 use BackedEnum;
 use Closure;
 use Filament\Actions\Action;
@@ -83,6 +84,13 @@ class PlaceResource extends Resource
                         }
                     },
                 ]),
+            TextInput::make('point')
+                ->label(__('admin.places.point'))
+                ->helperText(__('admin.places.point_hint'))
+                ->placeholder('46.4825, 30.7233')
+                ->required()
+                ->regex('/^\s*-?\d{1,2}\.\d+\s*,\s*-?\d{1,3}\.\d+\s*$/')
+                ->visible(fn (Get $get): bool => $get('kind') === PlaceKind::Landmark->value),
             ...self::fields(),
         ];
     }
@@ -93,11 +101,21 @@ class PlaceResource extends Resource
     public static function add(array $data): Place
     {
         return DB::transaction(function () use ($data): Place {
-            $place = Place::create(Arr::except($data, 'names'));
+            $place = Place::create([...Arr::except($data, ['names', 'point']), 'shape' => self::shape($data['point'] ?? null)]);
             $place->setOtherNames($data['names'] ?? []);
 
             return $place;
         });
+    }
+
+    /**
+     * @param  string|null  $point  "46.4825, 30.7233", as any map copies it
+     */
+    private static function shape(?string $point): ?Shape
+    {
+        [$lat, $lng] = [...array_map(floatval(...), explode(',', (string) $point)), 0.0];
+
+        return blank($point) ? null : Shape::point($lat, $lng);
     }
 
     /**
@@ -268,6 +286,7 @@ class PlaceResource extends Resource
             PlaceKind::Street->value => __('admin.places.kinds.street'),
             PlaceKind::District->value => __('admin.places.kinds.district'),
             PlaceKind::Complex->value => __('admin.places.kinds.complex'),
+            PlaceKind::Landmark->value => __('admin.places.kinds.landmark'),
         ];
     }
 }

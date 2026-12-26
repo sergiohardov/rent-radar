@@ -50,7 +50,7 @@ final class DescriptionAgent implements Agent, HasProviderOptions, HasStructured
             not_last_floor: true when the last floor does not suit.
             area_min, area_max: square metres of the whole flat.
 
-            places: districts, streets, residential complexes and landmarks, but not the city. mention: the words of the person in the nominative case, never translated: people search for the name as they know it. within: a larger place named together with it, otherwise null. "район Сахарова посёлок Котовского" is one place, "район Сахарова" within "посёлок Котовского". kind: street for a street, a lane, an avenue, a boulevard, a square or a road, also when only its name is given: "на Сахарова", "Канатная". complex for a residential complex: "59 жемчужина", "ЖК Акрополь". landmark for a park, a station, a market, a university, the sea. district for the rest, also for the area around a street: "район Сахарова". wanted: false when they do not want to live there.
+            places: districts, streets, residential complexes and landmarks, but not the city. mention: the words of the person in the nominative case, never translated: people search for the name as they know it. within: a larger place named together with it, otherwise null. "район Сахарова посёлок Котовского" is one place, "район Сахарова" within "посёлок Котовского". Leave out how far it is: "10 минут пешком от парка Победы" is "парк Победы". kind: street for a street, a lane, an avenue, a boulevard, a square or a road, also when only its name is given: "на Сахарова", "Канатная". complex for a residential complex: "59 жемчужина", "ЖК Акрополь". landmark for a park, a station, a market, a university, a mall, a beach, the sea. block for the area closed by three or more streets: "между Канатной, Пантелеймоновской и Ришельевской", then streets are their names in the nominative case and in the language of the message, "Екатерининской" is "Екатерининская", otherwise streets is empty. point only for "точка на карті", which the person has sent from a map. district for the rest, also for the area around a street: "район Сахарова". wanted: false when they do not want to live there. near: true when they want to be close to it, not only in it: "рядом с", "возле", "недалеко от", "пешком до". metres and minutes: how far, when they say it: "в километре от" is metres 1000, "10 минут пешком" is minutes 10, otherwise null. A part of one street, "Канатная от Базарной до Успенской", is that street, and the rest goes to unclear.
 
             wishes: everything else that the text of a listing can confirm or deny: animals, furniture, appliances, heating, a commission, who may live there. A long-term rent is not a wish, the search is always for it. One wish for each separate thing. Replace a general word with the things listings name: "коммуникации работают без света" is two wishes, water and heating during power cuts.
             - wish: what the person wants about this one thing, two to five words in Ukrainian, starting with a capital letter: "Можна з котом", "Без комісії", "Є вода без світла".
@@ -98,6 +98,10 @@ final class DescriptionAgent implements Agent, HasProviderOptions, HasStructured
             'places' => $schema->array()->items($schema->object([
                 'mention' => $schema->string()->required(),
                 'kind' => $schema->string()->enum(array_column(PlaceKind::cases(), 'value'))->required(),
+                'near' => $schema->boolean()->required(),
+                'metres' => $number(),
+                'minutes' => $number(),
+                'streets' => $schema->array()->items($schema->string())->required(),
                 'within' => $schema->string()->nullable()->required(),
                 'wanted' => $schema->boolean()->required(),
             ])->withoutAdditionalProperties())->required(),

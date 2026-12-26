@@ -23,6 +23,21 @@ final class OpenStreetMap
     /** Named paths, stops and service roads are not what people call a street */
     private const ROADS = 'residential|living_street|unclassified|tertiary|secondary|primary|trunk|pedestrian';
 
+    /** What people name when they say where they want to live */
+    private const LANDMARKS = [
+        '"leisure"="park"',
+        '"railway"="station"',
+        '"amenity"~"^(bus_station|marketplace|university)$"',
+        '"shop"="mall"',
+        '"natural"="beach"',
+    ];
+
+    /** The coast has no name on the map */
+    private const SEA = ['Море', 'Берег моря', 'Морской берег', 'Узбережжя', 'Побережье', 'Пляж', 'Чорне море', 'Черное море'];
+
+    /** A coast this near to the boundary of a city is its own */
+    private const COAST_METRES = 1000;
+
     /** Where the map keeps the names of a place, each with a language or a time after a colon */
     private const NAME_TAGS = ['name', 'official_name', 'short_name', 'loc_name', 'alt_name', 'old_name'];
 
@@ -45,16 +60,56 @@ final class OpenStreetMap
         $area = self::AREA + $city->osm_id;
         $roads = self::ROADS;
 
-        $pieces = $this->ask("area({$area})->.city; way[\"highway\"~\"^({$roads})$\"][\"name\"](area.city); out tags geom;");
+        $pieces = $this->ask("area({$area})->.city; way[\"highway\"~\"^({$roads})$\"][\"name\"](area.city); out tags geom;")
+            ?: throw new MapFailed('OpenStreetMap has found nothing.');
 
-        return array_map(fn (array $way) => new FoundPlace(
-            trim($way['tags']['name']),
-            $this->names($way['tags']),
-            new Shape([array_map(
-                fn (array $point) => [round($point['lat'], self::DECIMALS), round($point['lon'], self::DECIMALS)],
-                array_values($way['geometry']),
-            )]),
-        ), $pieces);
+        return array_map(fn (array $way) => new FoundPlace(trim($way['tags']['name']), $this->names($way['tags']), $this->shape($way)), $pieces);
+    }
+
+    /**
+     * Parks, stations, markets, universities, malls, beaches and the sea.
+     *
+     * @return list<FoundPlace>
+     *
+     * @throws MapFailed
+     */
+    public function landmarks(City $city): array
+    {
+        $area = self::AREA + $city->osm_id;
+        $kinds = implode(' ', array_map(fn (string $tag) => "nwr[{$tag}][\"name\"](area.city);", self::LANDMARKS));
+
+        $landmarks = array_map(
+            fn (array $found) => new FoundPlace(trim($found['tags']['name']), $this->names($found['tags']), $this->shape($found)),
+            $this->ask("area({$area})->.city; ({$kinds}); out geom;"),
+        );
+
+        $metres = self::COAST_METRES;
+        $coast = $this->ask("rel({$city->osm_id})->.city; way(around.city:{$metres})[\"natural\"=\"coastline\"]; out geom;");
+        if ($coast !== []) {
+            $lines = array_merge(...array_map(fn (array $way) => $this->shape($way)->lines, $coast));
+            $landmarks[] = new FoundPlace(self::SEA[0], self::SEA, new Shape($lines));
+        }
+
+        return $landmarks;
+    }
+
+    /**
+     * A way has a line, a node is a point, and a relation is made of ways.
+     *
+     * @param  array<string, mixed>  $found
+     */
+    private function shape(array $found): Shape
+    {
+        $line = fn (array $points) => array_map(
+            fn (array $point) => [round($point['lat'], self::DECIMALS), round($point['lon'], self::DECIMALS)],
+            array_values($points),
+        );
+
+        return new Shape(match (true) {
+            isset($found['geometry']) => [$line($found['geometry'])],
+            isset($found['members']) => array_values(array_map($line, array_filter(array_column($found['members'], 'geometry')))),
+            default => [$line([$found])],
+        });
     }
 
     /**
@@ -80,7 +135,7 @@ final class OpenStreetMap
     }
 
     /**
-     * @return non-empty-list<array<string, mixed>>
+     * @return list<array<string, mixed>>
      *
      * @throws MapFailed
      */
@@ -109,6 +164,6 @@ final class OpenStreetMap
             throw new MapFailed("OpenStreetMap has not finished: {$remark}");
         }
 
-        return $response->json('elements') ?: throw new MapFailed('OpenStreetMap has found nothing.');
+        return $response->json('elements') ?? throw new MapFailed('OpenStreetMap gives an unexpected answer.');
     }
 }
