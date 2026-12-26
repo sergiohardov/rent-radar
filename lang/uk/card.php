@@ -21,6 +21,7 @@ return [
         // The model did not answer several times in a row
         'unchecked' => ':wish: не вдалося перевірити',
     ],
+    'owner' => ':site · власник',
     'term' => 'Зверніть увагу на строк: «:quote»',
     'open' => 'Відкрити на :site',
     'more_photos' => 'Більше фото',

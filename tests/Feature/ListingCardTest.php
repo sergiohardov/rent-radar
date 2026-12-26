@@ -9,6 +9,7 @@ use App\Models\SearchCriterion;
 use App\Money\Currency;
 use App\Money\ExchangeRates;
 use App\Questions\Answer;
+use App\Sources\SourceName;
 use App\Telegram\ListingCard;
 use Tests\Fakes\FakeExchangeRates;
 
@@ -36,6 +37,16 @@ it('says what decides at a glance', function () {
         DIM.RIA
         TEXT);
 });
+
+it('names the site the link leads to and an owner', function (array $listing, string $site) {
+    expect(cardText($listing))->toEndWith("\n\n{$site}");
+})->with([
+    'an owner' => [['source' => SourceName::Olx, 'is_owner' => true], 'OLX · власник'],
+    'a realtor' => [['source' => SourceName::Olx, 'is_owner' => false], 'OLX'],
+    'ЛУН took it from OLX' => [['source' => SourceName::Lun, 'url' => 'https://www.olx.ua/x-ID1.html'], 'OLX'],
+    'ЛУН took it from a site the bot does not read' => [['source' => SourceName::Lun, 'url' => 'https://rieltor.ua/1/'], 'rieltor.ua'],
+    'only on ЛУН' => [['source' => SourceName::Lun, 'url' => 'https://lun.ua/uk/realty/1'], 'ЛУН'],
+]);
 
 it('adds hryvnias to a price in another currency', function () {
     expect(cardText(['price' => 350, 'currency' => Currency::Usd]))->toContain('💵 <b>350 $</b> (≈ 15 800 грн)');

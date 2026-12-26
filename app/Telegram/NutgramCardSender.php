@@ -122,7 +122,7 @@ final class NutgramCardSender implements CardSender
     {
         $listing = $decision->listing;
 
-        $buttons = [new InlineKeyboardButton(__('card.open', ['site' => $listing->source->label()]), url: $listing->url)];
+        $buttons = [new InlineKeyboardButton(__('card.open', ['site' => $listing->siteName()]), url: $listing->url)];
         // An album cannot have buttons, so the card has one photo and the rest come on demand
         if (count($listing->photo_urls) > 1) {
             $buttons[] = new InlineKeyboardButton(__('card.more_photos'), callback_data: "photos:{$decision->id}");

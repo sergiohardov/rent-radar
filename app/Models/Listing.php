@@ -18,6 +18,8 @@ use Illuminate\Support\Carbon;
  * @property SourceName $source
  * @property Currency|null $currency
  * @property float|null $area
+ * @property bool|null $is_owner null when the site does not say, false: a realtor
+ * @property string|null $original_key the same for its copies on other sites, see OriginalKey
  * @property string|null $street without the house, in the words of the site
  * @property string|null $district in the words of the site, a large or a small one
  * @property string|null $complex the residential complex, in the words of the site
@@ -27,8 +29,8 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $published_at
  */
 #[Fillable([
-    'source', 'external_id', 'city_id', 'url', 'title', 'description', 'address', 'street', 'district', 'complex', 'details',
-    'price', 'currency', 'rooms', 'floor', 'floors_total', 'area', 'photo_urls', 'raw', 'published_at',
+    'source', 'external_id', 'original_key', 'city_id', 'url', 'title', 'description', 'address', 'street', 'district', 'complex', 'details',
+    'price', 'currency', 'rooms', 'floor', 'floors_total', 'area', 'is_owner', 'photo_urls', 'raw', 'published_at',
 ])]
 class Listing extends Model
 {
@@ -59,6 +61,25 @@ class Listing extends Model
     }
 
     /**
+     * Where the link leads: ЛУН sends people to the site it took the listing from.
+     */
+    public function siteName(): string
+    {
+        if ($this->source !== SourceName::Lun) {
+            return $this->source->label();
+        }
+
+        $host = preg_replace('/^www\./', '', (string) parse_url($this->url, PHP_URL_HOST));
+
+        return match ($host) {
+            'olx.ua' => SourceName::Olx->label(),
+            'dom.ria.com' => SourceName::DimRia->label(),
+            'lun.ua', '', null => SourceName::Lun->label(),
+            default => $host,
+        };
+    }
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array
@@ -67,6 +88,7 @@ class Listing extends Model
             'source' => SourceName::class,
             'currency' => Currency::class,
             'area' => 'float',
+            'is_owner' => 'boolean',
             'details' => 'array',
             'photo_urls' => 'array',
             'raw' => 'array',

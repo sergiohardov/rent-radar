@@ -5,6 +5,7 @@ namespace App\Listings;
 use App\Jobs\MatchListing;
 use App\Models\City;
 use App\Models\Listing;
+use App\Sources\OriginalKey;
 use App\Sources\RawListing;
 use App\Sources\SourceName;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +32,7 @@ final class StoreListing
             // The unique source + external_id pair stops a second row, even if two runs race here
             $listing = Listing::createOrFirst(['source' => $raw->source, 'external_id' => $raw->externalId], [
                 'city_id' => $city->id,
+                'original_key' => $raw->originalKey ?? OriginalKey::of($raw->source, $raw->externalId),
                 'url' => $raw->url,
                 'title' => $raw->title,
                 'description' => $raw->description,
@@ -45,6 +47,7 @@ final class StoreListing
                 'floor' => $raw->floor,
                 'floors_total' => $raw->floorsTotal,
                 'area' => $raw->area,
+                'is_owner' => $raw->isOwner,
                 'photo_urls' => $raw->photoUrls,
                 'raw' => $raw->raw,
                 // Laravel writes a date as it is, without changing its zone, and the base keeps UTC

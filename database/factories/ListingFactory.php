@@ -25,6 +25,7 @@ class ListingFactory extends Factory
         return [
             'source' => SourceName::DimRia,
             'external_id' => $id,
+            'original_key' => "dimria:{$id}",
             'city_id' => City::factory(),
             'url' => "https://dom.ria.com/uk/realty-{$id}.html",
             'address' => 'вул. Генуезька, 1 · Аркадія',

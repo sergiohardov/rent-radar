@@ -47,7 +47,7 @@ class MorePhotosHandler
 
             report($e);
             $bot->sendMessage(
-                __('card.photos_failed', ['site' => $decision->listing->source->label()]),
+                __('card.photos_failed', ['site' => $decision->listing->siteName()]),
                 reply_parameters: $card,
             );
         }

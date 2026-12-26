@@ -3,7 +3,11 @@
 use App\Sources\DimRia\DimRiaSource;
 use App\Sources\FoundListing;
 use App\Sources\ListingSource;
+use App\Sources\Lun\LunSource;
+use App\Sources\Olx\OlxSource;
 use App\Sources\RawListing;
+use App\Sources\UnexpectedResponse;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 
 /*
@@ -12,6 +16,8 @@ use Illuminate\Support\Facades\Http;
  */
 dataset('sources', [
     'DIM.RIA' => [DimRiaSource::class, ['state_id' => 12, 'city_id' => 12], 'fakeDimRia'],
+    'ЛУН' => [LunSource::class, ['geo_id' => 10016589], 'fakeLun'],
+    'OLX' => [OlxSource::class, ['region_id' => 9, 'city_id' => 62], 'fakeOlx'],
 ]);
 
 it('sends nothing until the listings are read', function (string $class, array $params, string $fake) {
@@ -23,6 +29,26 @@ it('sends nothing until the listings are read', function (string $class, array $
     $source->fetch($params);
 
     Http::assertNothingSent();
+})->with('sources');
+
+it('refuses to read without a city, before any request', function (string $class) {
+    Http::fake();
+
+    expect(fn () => app($class)->fetch([]))->toThrow(InvalidArgumentException::class);
+    Http::assertNothingSent();
+})->with([DimRiaSource::class, LunSource::class, OlxSource::class]);
+
+it('fails on an answer that is not a list of listings', function (string $class, array $params) {
+    // a bot check must not look like a city without flats
+    Http::fake(['*' => Http::response('<html>Just a moment...</html>')]);
+
+    expect(fn () => [...app($class)->fetch($params)])->toThrow(UnexpectedResponse::class, 'Just a moment');
+})->with('sources');
+
+it('fails when the site refuses', function (string $class, array $params) {
+    Http::fake(['*' => Http::response('Forbidden', 403)]);
+
+    expect(fn () => [...app($class)->fetch($params)])->toThrow(RequestException::class);
 })->with('sources');
 
 it('returns listings with an id, a link and the site payload', function (string $class, array $params, string $fake) {

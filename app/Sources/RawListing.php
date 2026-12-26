@@ -18,6 +18,8 @@ final readonly class RawListing
      * @param  string|null  $complex  the residential complex, in the words of the site
      * @param  list<string>  $details  what the site keeps apart from the text, in words: "Без тварин"
      * @param  list<string>  $photoUrls  the main photo first
+     * @param  bool|null  $isOwner  false: a realtor
+     * @param  string|null  $originalKey  see OriginalKey, null when it is no copy of a listing from another site
      */
     public function __construct(
         public SourceName $source,
@@ -39,5 +41,7 @@ final readonly class RawListing
         public ?string $street = null,
         public ?string $district = null,
         public ?string $complex = null,
+        public ?bool $isOwner = null,
+        public ?string $originalKey = null,
     ) {}
 }
