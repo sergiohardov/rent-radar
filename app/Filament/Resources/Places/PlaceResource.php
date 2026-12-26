@@ -15,6 +15,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\Width;
@@ -24,6 +25,9 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -39,24 +43,33 @@ class PlaceResource extends Resource
 
     protected static ?int $navigationSort = 70;
 
+    /**
+     * Of a place already saved. Its name does not change: the imports know it by that.
+     */
     public static function form(Schema $schema): Schema
     {
-        return $schema->columns(1)->components([
+        return $schema->columns(1)->components(self::fields());
+    }
+
+    /**
+     * @return array<Component>
+     */
+    public static function newPlaceFields(): array
+    {
+        return [
             Select::make('city_id')
                 ->label(__('admin.places.city'))
                 ->options(fn (): array => City::orderBy('name')->pluck('name', 'id')->all())
                 ->default(fn (): ?int => City::orderBy('id')->value('id'))
                 ->selectablePlaceholder(false)
-                ->required()
-                ->visibleOn('create'),
+                ->required(),
             Select::make('kind')
                 ->label(__('admin.places.kind'))
                 ->options(self::kinds())
                 ->default(PlaceKind::Street->value)
                 ->selectablePlaceholder(false)
                 ->required()
-                ->live()
-                ->visibleOn('create'),
+                ->live(),
             TextInput::make('name')
                 ->label(__('admin.places.name'))
                 ->helperText(__('admin.places.name_hint'))
@@ -69,8 +82,30 @@ class PlaceResource extends Resource
                             $fail(__('admin.places.exists'));
                         }
                     },
-                ])
-                ->visibleOn('create'),
+                ]),
+            ...self::fields(),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data  from newPlaceFields()
+     */
+    public static function add(array $data): Place
+    {
+        return DB::transaction(function () use ($data): Place {
+            $place = Place::create(Arr::except($data, 'names'));
+            $place->setOtherNames($data['names'] ?? []);
+
+            return $place;
+        });
+    }
+
+    /**
+     * @return array<Component>
+     */
+    private static function fields(): array
+    {
+        return [
             TagsInput::make('names')
                 ->label(__('admin.places.other_names'))
                 ->placeholder(__('admin.places.other_names_add'))
@@ -80,19 +115,21 @@ class PlaceResource extends Resource
                 ->label(__('admin.places.street'))
                 ->helperText(__('admin.places.street_hint'))
                 ->maxLength(255)
-                ->rule(fn (Get $get, ?Place $record): Closure => function (string $attribute, string $value, Closure $fail) use ($get, $record): void {
+                ->rule(fn (Get $get, ?Model $record): Closure => function (string $attribute, string $value, Closure $fail) use ($get, $record): void {
+                    $place = $record instanceof Place ? $record : null;
+
                     // The imported one may be unknown, and the admin has come only to add a name
-                    if ($value === $record?->street) {
+                    if ($value === $place?->street) {
                         return;
                     }
 
-                    $city = $record->city ?? City::whereKey($get('city_id'))->first();
+                    $city = $place->city ?? City::whereKey($get('city_id'))->first();
                     if ($city !== null && ! app(FindPlaces::class)->find($city, $value, PlaceKind::Street, withHidden: true)->isSure) {
                         $fail(__('admin.places.unknown_street'));
                     }
                 })
-                ->visible(fn (Get $get, ?Place $record): bool => ($record->kind->value ?? $get('kind')) === PlaceKind::Complex->value),
-        ]);
+                ->visible(fn (Get $get, ?Model $record): bool => ($record instanceof Place ? $record->kind->value : $get('kind')) === PlaceKind::Complex->value),
+        ];
     }
 
     public static function table(Table $table): Table
@@ -110,7 +147,10 @@ class PlaceResource extends Resource
                     ->label(__('admin.places.name'))
                     ->description(fn (Place $record): string => Str::limit($record->otherNames()->implode(', '), 120))
                     ->wrap()
-                    ->searchable(query: self::search(...))
+                    ->searchable(query: function (Builder $query, string $search): void {
+                        /** @var Builder<Place> $query */
+                        $query->named($search);
+                    })
                     ->sortable(),
                 TextColumn::make('kind')
                     ->label(__('admin.places.kind'))
@@ -134,6 +174,9 @@ class PlaceResource extends Resource
                 Filter::make('hidden')
                     ->label(__('admin.places.only_hidden'))
                     ->query(fn (Builder $query): Builder => $query->whereNotNull('hidden_at')),
+                Filter::make('unknown_street')
+                    ->label(__('admin.places.only_unknown_street'))
+                    ->query(fn (Builder $query): Builder => $query->whereKey(self::complexesWithUnknownStreet())),
             ])
             ->recordActions([
                 EditAction::make()
@@ -185,21 +228,23 @@ class PlaceResource extends Resource
     }
 
     /**
-     * By any name of the place in any of the languages, also by a part of a word.
+     * Whose street is not in the directory, usually in a suburb. Then every flat without the
+     * name of its complex comes with a mark, see PlaceFilter.
      *
-     * @param  Builder<Place>  $query
+     * @return list<int>
      */
-    private static function search(Builder $query, string $search): void
+    private static function complexesWithUnknownStreet(): array
     {
-        $words = PlaceName::of($search)->words;
+        $directory = app(FindPlaces::class);
 
-        $words === []
-            ? $query->whereLike('name', "%{$search}%")
-            : $query->whereHas('names', function (Builder $names) use ($words): void {
-                foreach ($words as $word) {
-                    $names->whereLike('normalized', "%{$word}%");
-                }
-            });
+        return array_values(Place::where('kind', PlaceKind::Complex)->with('city')->get()
+            ->groupBy(fn (Place $place): string => "{$place->city_id} {$place->street}")
+            ->reject(fn (Collection $places): bool => $directory
+                ->find($places[0]->city, (string) $places[0]->street, PlaceKind::Street, withHidden: true)
+                ->isSure)
+            ->flatten()
+            ->pluck('id')
+            ->all());
     }
 
     /**
@@ -217,7 +262,7 @@ class PlaceResource extends Resource
     /**
      * @return array<string, string>
      */
-    private static function kinds(): array
+    public static function kinds(): array
     {
         return [
             PlaceKind::Street->value => __('admin.places.kinds.street'),

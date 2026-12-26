@@ -8,6 +8,8 @@ use App\Places\PlaceName;
 use App\Places\Shape;
 use Database\Factories\PlaceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -79,6 +81,25 @@ class Place extends Model
 
         $this->names()->whereKeyNot($kept)->delete();
         $this->unsetRelation('names');
+    }
+
+    /**
+     * By any name in any of the languages, also by a part of a word.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function named(Builder $query, string $search): void
+    {
+        $words = PlaceName::of($search)->words;
+
+        $words === []
+            ? $query->whereLike('name', "%{$search}%")
+            : $query->whereHas('names', function (Builder $names) use ($words): void {
+                foreach ($words as $word) {
+                    $names->whereLike('normalized', "%{$word}%");
+                }
+            });
     }
 
     public function hide(): void

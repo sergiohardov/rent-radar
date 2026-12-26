@@ -41,6 +41,7 @@ $bot->group(function (Nutgram $bot) {
     $bot->onCallbackQueryData('draft:retry:{id}', [DraftHandler::class, 'retry']);
     $bot->onCallbackQueryData('draft:city:{id}:{cityId}', [DraftHandler::class, 'chooseCity']);
     $bot->onCallbackQueryData('draft:place:{id}:{placeId}', [DraftHandler::class, 'choosePlace']);
+    $bot->onCallbackQueryData('draft:ask-place:{id}:{version}', [DraftHandler::class, 'askForPlace']);
     $bot->onCallbackQueryData('draft:no-place:{id}:{version}', [DraftHandler::class, 'skipPlace']);
     $bot->onCallbackQueryData('draft:confirm:{id}:{version}', [DraftHandler::class, 'confirm']);
     $bot->onCallbackQueryData('draft:rewrite:{id}', [DraftHandler::class, 'rewrite']);

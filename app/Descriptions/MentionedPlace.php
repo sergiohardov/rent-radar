@@ -39,6 +39,14 @@ final readonly class MentionedPlace
     }
 
     /**
+     * Whether the directory has places with exactly this name.
+     */
+    public function isKnown(): bool
+    {
+        return $this->options !== [] && ! $this->isAlike;
+    }
+
+    /**
      * @param  int|null  $placeId  null: the person goes on without it
      */
     public function settled(?int $placeId): self
