@@ -41,7 +41,7 @@ it('shows how it has understood the description', function () {
     ($this->draft)();
     $reader = modelUnderstands(FakeDescriptionReader::description(
         priceMax: 15000, roomsMin: 2, roomsMax: 2, euroTwoRoom: EuroTwoRoomChoice::Reject, floorMax: 10,
-        places: [new MentionedPlace('ЖК Акрополь', 'посёлок <Котовского>', wanted: true, kind: PlaceKind::Complex), new MentionedPlace('Черёмушки', null, wanted: false)],
+        places: [new MentionedPlace('парк', 'посёлок <Котовского>', wanted: true, kind: PlaceKind::Landmark), new MentionedPlace('Черёмушки', null, wanted: false)],
         wishes: [
             new DescribedWish('Можна з котом', $cat->id, 'Чи можна жити з котом?', Answer::Yes, required: true),
             new DescribedWish('Без комісії', null, 'Чи треба платити комісію?', Answer::No, required: false),
@@ -67,10 +67,10 @@ it('shows how it has understood the description', function () {
             • Без комісії
 
             <b>Де саме:</b>
-            • ЖК Акрополь (посёлок &lt;Котовского&gt;)
+            • парк (посёлок &lt;Котовского&gt;)
             • крім: Черёмушки
 
-            ЖК та орієнтири враховувати я ще вчуся: поки що шукатиму по всьому місту.
+            Орієнтири враховувати я ще вчуся: поки що шукатиму по всьому місту.
 
             Відсіювати «крім» я ще вчуся: такі квартири поки що можуть приходити.
 
@@ -90,7 +90,7 @@ it('shows how it has understood the description', function () {
 it('keeps what the model understood and does not pay again', function () {
     ($this->draft)();
     $description = FakeDescriptionReader::description(
-        priceMax: 400, places: [new MentionedPlace('ЖК Акрополь', null, wanted: true, kind: PlaceKind::Complex)],
+        priceMax: 400, places: [new MentionedPlace('парк', null, wanted: true, kind: PlaceKind::Landmark)],
         wishes: [new DescribedWish('Є ліфт', null, 'Чи є ліфт?', Answer::Yes, required: true)],
     );
     $reader = modelUnderstands($description);

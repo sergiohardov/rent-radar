@@ -34,7 +34,7 @@ class MatchListing implements ShouldQueue
     {
         $suits = [];
 
-        foreach (Search::active()->with('places.place.city')->where('city_id', $this->listing->city_id)->lazyById() as $search) {
+        foreach (Search::active()->with('places.place.city', 'places.place.names')->where('city_id', $this->listing->city_id)->lazyById() as $search) {
             $result = $filter->check($search, $this->listing);
             if (! $result->passes()) {
                 continue;

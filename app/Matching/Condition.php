@@ -14,6 +14,6 @@ enum Condition: string
     case Floor = 'floor';
     case NotLastFloor = 'not last floor';
     case Area = 'area';
-    /** The street or the district */
+    /** The street, the district or the complex */
     case Place = 'place';
 }

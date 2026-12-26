@@ -159,6 +159,16 @@ it('finds a district', function () {
     expect(SearchDraft::sole()->description->places[0]->placeId)->toBe($slobidka->id);
 });
 
+it('finds a complex whatever way its number is written', function () {
+    $complex = street($this->odesa, 'ЖК Сорок третя перлина');
+    $complex->update(['kind' => PlaceKind::Complex]);
+
+    ($this->describe)(named('43 жемчужина', kind: PlaceKind::Complex))
+        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), "• ЖК Сорок третя перлина\n\nЯкщо все правильно"), 1);
+
+    expect(SearchDraft::sole()->description->places[0]->placeId)->toBe($complex->id);
+});
+
 it('tells a district from a street with the same name', function () {
     $street = street($this->odesa, 'вулиця Шкільний');
     $district = district($this->odesa, 'Шкільний');
@@ -179,8 +189,8 @@ it('offers a street when there is no such district', function () {
 });
 
 it('only shows what it cannot look for yet', function () {
-    ($this->describe)(named('ЖК Акрополь', kind: PlaceKind::Complex), named('Сезам', wanted: false))
-        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), "• ЖК Акрополь\n• крім: Сезам"), 1);
+    ($this->describe)(named('парк Шевченка', kind: PlaceKind::Landmark), named('Сезам', wanted: false))
+        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), "• парк Шевченка\n• крім: Сезам"), 1);
 });
 
 it('looks for the street in the city the person has chosen', function () {
