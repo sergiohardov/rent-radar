@@ -4,9 +4,11 @@ namespace App\Filament\Resources\Feedback;
 
 use App\Feedback\FeedbackStatus;
 use App\Models\Feedback;
+use App\Questions\Answer;
 use BackedEnum;
 use Closure;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Select;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
@@ -73,14 +75,23 @@ class FeedbackResource extends Resource
                     ->modalHeading(fn (Feedback $record): string => __("feedback.reasons.{$record->reason->value}"))
                     ->modalDescription(fn (Feedback $record): ?string => $record->comment)
                     ->modalWidth(Width::FourExtraLarge)
-                    ->schema(self::details())
+                    ->schema([
+                        ...self::details(),
+                        // Only a mistake of the model can be checked again later
+                        Select::make('right_answer')
+                            ->label(fn (Feedback $record): string => __('admin.feedback.right_answer', ['question' => $record->criterion?->question]))
+                            ->helperText(__('admin.feedback.right_answer_hint'))
+                            ->options(array_map(fn (Answer $answer): string => __("admin.feedback.is.{$answer->value}"), array_column(Answer::cases(), null, 'value')))
+                            ->visible(fn (Feedback $record): bool => $record->criterion !== null),
+                    ])
                     ->modalSubmitActionLabel(__('admin.feedback.confirm'))
                     ->color('primary')
                     ->extraModalFooterActions(fn (Action $action): array => [
                         $action->makeModalSubmitAction('reject', arguments: ['reject' => true])->label(__('admin.feedback.reject'))->color('gray'),
                     ])
-                    ->action(fn (Feedback $record, array $arguments) => $record->update([
+                    ->action(fn (Feedback $record, array $arguments, array $data) => $record->update([
                         'status' => ($arguments['reject'] ?? false) ? FeedbackStatus::Rejected : FeedbackStatus::Confirmed,
+                        'right_answer' => $data['right_answer'] ?? null,
                     ]))
                     ->modalCancelActionLabel(__('admin.feedback.close')),
             ]);

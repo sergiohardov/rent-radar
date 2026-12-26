@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Feedback\FeedbackReason;
 use App\Feedback\FeedbackStatus;
+use App\Questions\Answer;
 use App\Telegram\ListingCard;
 use App\Telegram\SearchSummary;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -16,13 +17,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @property FeedbackReason $reason
  * @property FeedbackStatus $status
+ * @property int|null $criterion_id
+ * @property Answer|null $right_answer what the model had to say about the wish
  * @property string|null $comment
  * @property array{card: string, search: string, listing: array<string, mixed>, answers: list<array{question: string, answer: string, quote: string|null}>} $snapshot
  * @property-read User $user
  * @property-read Listing|null $listing
  * @property-read Criterion|null $criterion
  */
-#[Fillable(['user_id', 'decision_id', 'listing_id', 'reason', 'criterion_id', 'comment', 'snapshot', 'status'])]
+#[Fillable(['user_id', 'decision_id', 'listing_id', 'reason', 'criterion_id', 'right_answer', 'comment', 'snapshot', 'status'])]
 class Feedback extends Model
 {
     protected $table = 'feedback';
@@ -101,6 +104,6 @@ class Feedback extends Model
      */
     protected function casts(): array
     {
-        return ['reason' => FeedbackReason::class, 'status' => FeedbackStatus::class, 'snapshot' => 'array'];
+        return ['reason' => FeedbackReason::class, 'status' => FeedbackStatus::class, 'right_answer' => Answer::class, 'snapshot' => 'array'];
     }
 }

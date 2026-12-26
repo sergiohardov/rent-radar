@@ -2,6 +2,7 @@
 
 use App\Feedback\FeedbackReason;
 use App\Feedback\FeedbackStatus;
+use App\Feedback\ModelMistakes;
 use App\Filament\Resources\Feedback\FeedbackResource;
 use App\Filament\Resources\Feedback\ListFeedback;
 use App\Models\Admin;
@@ -142,3 +143,19 @@ it('lets an admin decide', function (array $arguments, FeedbackStatus $status) {
     'the bot was wrong' => [[], FeedbackStatus::Confirmed],
     'it was not' => [['reject' => true], FeedbackStatus::Rejected],
 ]);
+
+it('turns a mistake of the model into a labelled listing', function () {
+    ($this->pressed)("wish:{$this->decision->id}:{$this->cat->id}");
+    $feedback = Feedback::sole();
+    $this->actingAs(Admin::factory()->create());
+
+    $page = Livewire::test(ListFeedback::class)
+        ->assertActionHidden('export')
+        ->callAction(TestAction::make('look')->table($feedback), ['right_answer' => 'no']);
+
+    $page->assertActionVisible('export')->callAction('export')->assertFileDownloaded('cases-from-feedback.json');
+    $cases = app(ModelMistakes::class)->all();
+    expect($cases['questions'])->toBe(["q{$this->cat->id}" => 'Чи можна з котом?'])
+        ->and($cases['cases'][0]['listing']['description'])->toBe('Без тварин')
+        ->and($cases['cases'][0]['expected'])->toBe(["q{$this->cat->id}" => ['no']]);
+});

@@ -207,6 +207,9 @@ return [
         // The keys are the values of App\Questions\Answer
         'is' => ['yes' => 'Так', 'no' => 'Ні', 'conditional' => 'На умовах', 'unknown' => 'Не сказано'],
         'open_listing' => 'Відкрити оголошення',
+        'right_answer' => 'Правильна відповідь: «:question»',
+        'right_answer_hint' => 'Якщо помилилася модель: на цьому оголошенні перевірятимемо її після змін.',
+        'export' => 'Помилки моделі для перевірки',
     ],
     'admins' => [
         'one' => 'адміністратор',
