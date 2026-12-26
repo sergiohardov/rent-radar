@@ -12,6 +12,8 @@ use App\Descriptions\SettlePlaces;
 use App\Models\City;
 use App\Models\PlaceRequest;
 use App\Models\SearchDraft;
+use App\Places\PlaceKind;
+use App\Places\Shape;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Properties\ChatAction;
 use SergiX44\Nutgram\Telegram\Properties\ParseMode;
@@ -70,6 +72,13 @@ class DraftHandler
      */
     public function answer(Nutgram $bot, SearchDraft $draft): void
     {
+        $point = $bot->message()?->location;
+        if ($point !== null) {
+            $this->takePoint($bot, $draft, Shape::point($point->latitude, $point->longitude));
+
+            return;
+        }
+
         $message = trim((string) $bot->message()?->text);
         $length = mb_strlen($message);
 
@@ -86,6 +95,31 @@ class DraftHandler
         $problem === null
             ? $this->read($bot, $draft, $message)
             : $this->send($bot, $draft, __("draft.{$problem}", ['length' => $length, 'max' => SearchDraft::MAX_LENGTH]));
+    }
+
+    /**
+     * A point from the map of Telegram, without the model: the bot looks around it. It takes the
+     * place the bot asks about, or goes to the rest of them.
+     */
+    private function takePoint(Nutgram $bot, SearchDraft $draft, Shape $shape): void
+    {
+        $description = $draft->current();
+        if ($description === null || ! ($draft->canBeEdited() || $draft->step() === DraftStep::Place)) {
+            $this->send($bot, $draft, __('draft.place.point_early'));
+
+            return;
+        }
+
+        $asked = $draft->unclearPlace();
+        // There is one point: a new one is in place of the old
+        $rest = array_filter($description->places, fn (MentionedPlace $place) => $place !== $asked && $place->kind !== PlaceKind::Point);
+        $point = MentionedPlace::point(__('draft.place.point'), $shape, MentionedPlace::NEAR_METRES);
+
+        $draft->update([
+            'text' => $draft->textWith(__('draft.place.point')),
+            'description' => $description->withPlaces([...array_values($rest), $point]),
+        ]);
+        $this->send($bot, $draft, $this->message->text($draft));
     }
 
     public function retry(Nutgram $bot, string $id): void
@@ -212,7 +246,7 @@ class DraftHandler
 
         $draft->update(['description' => $draft->description->withPlaces(array_map(
             // The same name said twice is the same place
-            fn (MentionedPlace $place) => $place->needsAnswer() && $place->mention === $asked->mention ? $place->settled($placeId) : $place,
+            fn (MentionedPlace $place) => ! $place->isSettled && $place->mention === $asked->mention ? $place->settled($placeId) : $place,
             $draft->description->places,
         ))]);
     }

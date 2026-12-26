@@ -5,6 +5,9 @@ namespace App\Descriptions;
 use App\Models\City;
 use App\Models\Place;
 use App\Places\FindPlaces;
+use App\Places\PlaceKind;
+use App\Places\PlaceName;
+use App\Places\Shape;
 use Illuminate\Support\Str;
 
 /**
@@ -24,20 +27,47 @@ final class SettlePlaces
     {
         $answered = [];
         foreach ($before->places ?? [] as $place) {
-            if ($place->isLookedFor() && $place->isSettled) {
-                $answered[Str::lower($place->mention)] = $place->placeId;
+            if ($place->isSettled) {
+                $answered[Str::lower($place->mention)] = $place;
             }
         }
 
-        return $description->withPlaces(array_map(function (MentionedPlace $place) use ($city, $answered) {
-            $mention = Str::lower($place->mention);
+        $places = [];
+        foreach ($description->places as $place) {
+            $known = $answered[Str::lower($place->mention)] ?? null;
 
-            return match (true) {
-                ! $place->isLookedFor() => $place,
-                isset($answered[$mention]) => $place->settled($answered[$mention]),
-                default => $this->find($place, $city, mayAsk: ! array_key_exists($mention, $answered)),
+            $places[] = match (true) {
+                $known !== null && ($known->placeId !== null || $known->shape !== null) => $place->settled($known->placeId, $known->shape),
+                // The model may only keep a point the person has sent, not draw one
+                $place->kind === PlaceKind::Point => null,
+                $place->kind === PlaceKind::Block => $this->block($place, $city, mayAsk: $known === null),
+                default => $this->find($place, $city, mayAsk: $known === null),
             };
-        }, $description->places));
+        }
+
+        return $description->withPlaces(array_values(array_filter($places)));
+    }
+
+    /**
+     * Every street must be known for sure: a block with a wrong side is another part of the city.
+     */
+    private function block(MentionedPlace $place, City $city, bool $mayAsk): MentionedPlace
+    {
+        $shapes = [];
+        foreach ($place->streets as $street) {
+            $found = $this->directory->find($city, $street, PlaceKind::Street);
+            // "Європейська" is a street and a square. Of two streets with one name it cannot be told which
+            $streets = $found->places->count() === 1
+                ? $found->places
+                : $found->places->filter(fn (Place $one) => PlaceName::of($one->name)->kind === 'street')->values();
+            if ($found->isSure && $streets->count() === 1 && $streets[0]->shape !== null) {
+                $shapes[] = $streets[0]->shape;
+            }
+        }
+
+        $block = count($shapes) === count($place->streets) ? Shape::between($shapes) : null;
+
+        return $block !== null || ! $mayAsk ? $place->settled(null, $block) : $place->unclear([], isAlike: false);
     }
 
     /**
@@ -46,6 +76,12 @@ final class SettlePlaces
      */
     private function find(MentionedPlace $place, City $city, bool $mayAsk): MentionedPlace
     {
+        // "Аркадія" is a beach too, but people mean the district
+        $district = $place->kind === PlaceKind::Landmark ? $this->directory->find($city, $place->mention, PlaceKind::District) : null;
+        if ($district !== null && $district->isSure && $district->places->count() === 1) {
+            return $place->settled($district->places[0]->id)->withoutUsualRadius();
+        }
+
         $found = $this->directory->find($city, $place->mention, $place->kind);
         // "Район Сахарова" is not a district, but there is such a street: the person may choose it
         $isOtherKind = $found->places->isEmpty();

@@ -8,6 +8,7 @@ use App\Descriptions\MentionedPlace;
 use App\Matching\EuroTwoRoomChoice;
 use App\Models\City;
 use App\Models\Criterion;
+use App\Models\Place;
 use App\Models\Search;
 use App\Models\SearchDraft;
 use App\Models\User;
@@ -23,6 +24,9 @@ const DESCRIPTION = 'Двокімнатна в Одесі, до 15 тисяч г
 beforeEach(function () {
     $this->user = User::factory()->create(['telegram_id' => 1]);
     $this->odesa = cityWithFeed('Одеса');
+    foreach (['Садова вулиця', 'Нова вулиця'] as $street) {
+        Place::factory()->for($this->odesa)->create(['name' => $street])->addName($street);
+    }
     $this->draft = fn (array $columns = []) => SearchDraft::factory()->create(['user_id' => $this->user->id, ...$columns]);
 });
 
@@ -41,7 +45,7 @@ it('shows how it has understood the description', function () {
     ($this->draft)();
     $reader = modelUnderstands(FakeDescriptionReader::description(
         priceMax: 15000, roomsMin: 2, roomsMax: 2, euroTwoRoom: EuroTwoRoomChoice::Reject, floorMax: 10,
-        places: [new MentionedPlace('парк', 'посёлок <Котовского>', wanted: true, kind: PlaceKind::Landmark), new MentionedPlace('вокзал', null, wanted: false, kind: PlaceKind::Landmark)],
+        places: [new MentionedPlace('Садова', 'посёлок <Котовского>', wanted: true, kind: PlaceKind::Street), new MentionedPlace('Нова', null, wanted: false, kind: PlaceKind::Street)],
         wishes: [
             new DescribedWish('Можна з котом', $cat->id, 'Чи можна жити з котом?', Answer::Yes, required: true),
             new DescribedWish('Без комісії', null, 'Чи треба платити комісію?', Answer::No, required: false),
@@ -67,10 +71,8 @@ it('shows how it has understood the description', function () {
             • Без комісії
 
             <b>Де саме:</b>
-            • парк (посёлок &lt;Котовского&gt;)
-            • крім: вокзал - поки що не враховую
-
-            Орієнтири враховувати я ще вчуся: поки що шукатиму по всьому місту.
+            • Садова вулиця
+            • крім: Нова вулиця
 
             В оголошеннях цього не перевірити: тихий двор; уютная.
 
@@ -88,7 +90,7 @@ it('shows how it has understood the description', function () {
 it('keeps what the model understood and does not pay again', function () {
     ($this->draft)();
     $description = FakeDescriptionReader::description(
-        priceMax: 400, places: [new MentionedPlace('парк', null, wanted: true, kind: PlaceKind::Landmark)],
+        priceMax: 400, places: [new MentionedPlace('Садова', null, wanted: true, kind: PlaceKind::Street)],
         wishes: [new DescribedWish('Є ліфт', null, 'Чи є ліфт?', Answer::Yes, required: true)],
     );
     $reader = modelUnderstands($description);
@@ -97,7 +99,8 @@ it('keeps what the model understood and does not pay again', function () {
     say('Створити пошук')->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), '<b>Зрозумів так</b>'));
 
     expect($reader->texts)->toHaveCount(1)
-        ->and(SearchDraft::sole()->description)->toEqual($description);
+        ->and(SearchDraft::sole()->description->withPlaces([]))->toEqual($description->withPlaces([]))
+        ->and(SearchDraft::sole()->description->places[0]->mention)->toBe('Садова');
 });
 
 it('refuses what it cannot read and waits for another try', function (string|array $message, string $answer) {

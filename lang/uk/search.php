@@ -53,10 +53,13 @@ return [
     'places' => [
         'title' => 'Де саме:',
         'except' => 'крім: :place',
-        // Not in the directory, or a landmark the person does not want
+        'near' => ':place, до :distance навколо',
+        'metres' => ':count м',
+        'kilometres' => ':count км',
+        // The map has no boundary for most districts
+        'not_measured' => ':place - лише саме місце, відстань від нього порахувати не можу',
+        // Not in the directory
         'skipped' => ':place - поки що не враховую',
-        // Some of the wanted places are not in the directory
-        'whole_city' => 'Орієнтири враховувати я ще вчуся: поки що шукатиму по всьому місту.',
     ],
     'required' => "Обов'язково:",
     'optional' => 'Бажано:',

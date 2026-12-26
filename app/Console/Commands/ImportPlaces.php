@@ -3,7 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\City;
-use App\Places\ImportStreets;
+use App\Places\ImportFromMap;
 use App\Places\MapFailed;
 use App\Places\PlaceKind;
 use Illuminate\Console\Command;
@@ -15,9 +15,9 @@ class ImportPlaces extends Command
 {
     protected $signature = 'places:import {city : the name of the city, e.g. Одеса}';
 
-    protected $description = 'Fill the directory of streets of a city from OpenStreetMap';
+    protected $description = 'Fill the directory of streets and landmarks of a city from OpenStreetMap';
 
-    public function handle(ImportStreets $import): int
+    public function handle(ImportFromMap $import): int
     {
         $city = City::firstWhere('name', $this->argument('city'));
         if ($city?->osm_id === null) {
@@ -28,15 +28,17 @@ class ImportPlaces extends Command
             return self::FAILURE;
         }
 
-        try {
-            $result = $import->run($city);
-        } catch (MapFailed $e) {
-            $this->error("{$e->getMessage()} The directory stays as it was.");
+        foreach ([PlaceKind::Street, PlaceKind::Landmark] as $kind) {
+            try {
+                $result = $import->run($city, $kind);
+            } catch (MapFailed $e) {
+                $this->error("{$e->getMessage()} The {$kind->value}s in the directory stay as they were.");
 
-            return self::FAILURE;
+                return self::FAILURE;
+            }
+
+            $this->info("{$city->name}: {$kind->value}s added {$result->added}, updated {$result->kept}, not on the map any more {$result->missing}");
         }
-
-        $this->info("{$city->name}: streets added {$result->added}, updated {$result->kept}, not on the map any more {$result->missing}");
 
         $twins = $city->places()->where('kind', PlaceKind::Street)->select('name')->groupBy('name')->havingRaw('count(*) > 1')->pluck('name');
         if ($twins->isNotEmpty()) {

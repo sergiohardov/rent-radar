@@ -12,10 +12,12 @@ use App\Places\FindPlaces;
 use App\Places\FoundPlaces;
 use App\Places\PlaceKind;
 use App\Places\PlaceName;
+use App\Places\Shape;
+use App\Places\Whereabouts;
 use Illuminate\Support\Collection;
 
 /**
- * Checks whether a listing is in one of the places of a search and in none of those the person does
+ * Checks whether a listing is in or near one of the places of a search and in none of those the person does
  * not want: on the street, in the district or in the complex. They come from the words of the site, not from its point on the map: some sites give none, some
  * only about where it is.
  */
@@ -26,6 +28,7 @@ final class PlaceFilter
 
     public function __construct(
         private readonly FindPlaces $directory,
+        private readonly Whereabouts $whereabouts,
     ) {}
 
     /**
@@ -53,18 +56,12 @@ final class PlaceFilter
      */
     private function isInOneOf(Collection $wanted, Listing $listing): ?bool
     {
-        // "Сахарова or near the station": the bot does not know where a landmark is yet, so any flat may suit
-        if ($wanted->contains(fn (SearchPlace $place) => ! $place->kind->isInDirectory())) {
-            return true;
-        }
-
-        // A place the person goes on without is empty
-        $places = $wanted->map(fn (SearchPlace $place) => $place->place)->filter();
+        $places = $wanted->filter(fn (SearchPlace $place) => $place->isFound());
         if ($places->isEmpty()) {
             return true;
         }
 
-        $answers = $places->flatMap(fn (Place $place) => $this->isIn($place, $listing));
+        $answers = $places->flatMap(fn (SearchPlace $place) => $this->isThere($place, $listing));
 
         return match (true) {
             $answers->contains(true) => true,
@@ -76,16 +73,16 @@ final class PlaceFilter
     private function isOutside(SearchPlace $excluded, Listing $listing): ?bool
     {
         // The bot does not know this place, the person has been told so
-        if ($excluded->place === null) {
+        if (! $excluded->isFound()) {
             return true;
         }
 
-        $answers = $this->isIn($excluded->place, $listing);
+        $answers = $this->isThere($excluded, $listing);
 
         return match (true) {
             $this->areAll(false, $answers) => true,
             // The text may name the complex next door, and a good flat would be lost
-            $excluded->place->kind === PlaceKind::Complex && $listing->complex === null => null,
+            $excluded->place?->kind === PlaceKind::Complex && $listing->complex === null => null,
             $this->areAll(true, $answers) => false,
             // On the unwanted street with one side only, or not known
             default => null,
@@ -93,16 +90,85 @@ final class PlaceFilter
     }
 
     /**
-     * Not by the kind the person has named: for "район Сахарова" they may have chosen the street.
-     *
      * @return non-empty-list<bool|null> an answer for every name in the listing: a house at a corner
      *                                   is on two streets. null when the bot cannot tell
+     */
+    private function isThere(SearchPlace $searched, Listing $listing): array
+    {
+        $place = $searched->place;
+        $reach = $searched->reach();
+        $shape = $searched->shape ?? ($place === null || $reach === null ? null : $this->whereabouts->of($place));
+
+        if ($shape === null) {
+            return $place === null ? [null] : $this->isIn($place, $listing);
+        }
+
+        $answers = array_map(
+            fn (Shape $street) => $reach === null ? $street->isInside($shape) : $street->isWithin($reach, $shape),
+            $this->shapesOf($listing),
+        );
+        // The street may be unknown, but the place itself is named: "ЖК Акрополь"
+        $isIn = $place === null ? [] : array_filter($this->isIn($place, $listing));
+
+        return $isIn !== [] ? [true] : ($answers ?: [null]);
+    }
+
+    /**
+     * Where the flat is by the names in the listing. The point the site gives is not used: some
+     * sites give none, some only about where it is.
+     *
+     * @return list<Shape>
+     */
+    private function shapesOf(Listing $listing): array
+    {
+        return $this->streetsOf($listing) ?: $this->complexesOf($listing);
+    }
+
+    /**
+     * @return list<Shape>
+     */
+    private function streetsOf(Listing $listing): array
+    {
+        $city = $listing->city;
+        $shapes = [];
+        foreach ($listing->street !== null ? [$listing->street] : $listing->namedInText(PlaceKind::Street) as $name) {
+            foreach ($this->find($city, PlaceKind::Street, $name)->places ?? [] as $street) {
+                $shapes[] = $street->shape;
+            }
+        }
+
+        return array_values(array_filter($shapes));
+    }
+
+    /**
+     * @return list<Shape>
+     */
+    private function complexesOf(Listing $listing): array
+    {
+        $city = $listing->city;
+        $shapes = [];
+        foreach ($listing->complex !== null ? [$listing->complex] : $listing->namedInText(PlaceKind::Complex) as $name) {
+            $found = $this->find($city, PlaceKind::Complex, $name)->places ?? null;
+            // "Жемчужина" is forty complexes all over the city
+            if ($found?->count() === 1) {
+                $shapes[] = $this->whereabouts->of($found[0]);
+            }
+        }
+
+        return array_values(array_filter($shapes));
+    }
+
+    /**
+     * Not by the kind the person has named: for "район Сахарова" they may have chosen the street.
+     *
+     * @return non-empty-list<bool|null>
      */
     private function isIn(Place $place, Listing $listing): array
     {
         return match ($place->kind) {
             PlaceKind::Street => $this->isNamed($place, $listing->street, $listing),
             PlaceKind::Complex => $this->isInComplex($place, $listing),
+            PlaceKind::Landmark => [null],
             default => $this->isNamed($place, $listing->district, $listing),
         };
     }
