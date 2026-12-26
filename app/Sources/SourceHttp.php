@@ -2,8 +2,10 @@
 
 namespace App\Sources;
 
+use GuzzleHttp\Psr7\Uri;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\PendingRequest;
+use Psr\Http\Message\RequestInterface;
 
 /**
  * The HTTP client every source adapter gets: what is common to all sites
@@ -23,5 +25,24 @@ final class SourceHttp
     public function request(): PendingRequest
     {
         return $this->http->timeout(self::TIMEOUT_SECONDS)->acceptJson();
+    }
+
+    /**
+     * For a site that refuses addresses of other countries: through our relay in Ukraine, when there
+     * is one. The adapter asks for the address of the site all the same.
+     */
+    public function requestFromUkraine(): PendingRequest
+    {
+        $relay = config('sources.relay.url');
+        if (blank($relay)) {
+            return $this->request();
+        }
+
+        return $this->request()
+            // Not in the address: addresses get into logs and into the texts of errors
+            ->withHeader('X-Relay-Key', (string) config('sources.relay.key'))
+            ->withRequestMiddleware(fn (RequestInterface $request) => $request->withUri(
+                new Uri($relay.'?url='.rawurlencode((string) $request->getUri())),
+            ));
     }
 }
