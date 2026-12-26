@@ -21,6 +21,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $next_poll_at
  * @property Carbon|null $last_success_at
  * @property int $failures
+ * @property string|null $last_error
  * @property-read City $city a feed always has a city: city_id is required
  */
 #[Fillable(['source', 'params', 'enabled', 'interval_minutes'])]
@@ -35,16 +36,26 @@ class Feed extends Model
     }
 
     /**
-     * Enabled feeds whose time has come, the most overdue first. A feed never polled is due at once.
      * A city nobody searches in now is not read: its listings would suit no one.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function inUse(Builder $query): void
+    {
+        $query->where('enabled', true)
+            ->whereHas('city', fn (Builder $city) => $city->whereHas('searches', fn (Builder $search) => $search->active()));
+    }
+
+    /**
+     * Those whose time has come, the most overdue first. A feed never polled is due at once.
      *
      * @param  Builder<self>  $query
      */
     #[Scope]
     protected function due(Builder $query): void
     {
-        $query->where('enabled', true)
-            ->whereHas('city', fn (Builder $city) => $city->whereHas('searches', fn (Builder $search) => $search->active()))
+        $query->inUse()
             ->where(fn (Builder $query) => $query->whereNull('next_poll_at')->orWhere('next_poll_at', '<=', now()))
             // MariaDB puts empty values first, so never polled feeds go before overdue ones
             ->orderBy('next_poll_at')

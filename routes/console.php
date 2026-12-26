@@ -15,3 +15,9 @@ Schedule::command('queue:work --stop-when-empty --max-time=25')->everyMinute()->
 
 // The bank sets a rate once a day; asking more often picks it up soon after a failure
 Schedule::command('rates:refresh')->hourly();
+
+// After the poll and the queue, so that it sees what they have come to
+Schedule::command('health:check')->everyTenMinutes()->withoutOverlapping(5);
+
+// They are kept to be looked at, but not for good
+Schedule::command('queue:prune-failed --hours=336')->daily();
