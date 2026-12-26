@@ -9,6 +9,7 @@ use App\Models\Listing;
 use App\Models\SearchCriterion;
 use App\Money\Currency;
 use App\Money\ExchangeRates;
+use App\Places\PlaceKind;
 use App\Questions\Answer;
 use Illuminate\Support\Str;
 
@@ -22,6 +23,9 @@ final class ListingCard
     private const MAX_LENGTH = 1000;
 
     private const MAX_QUOTE_LENGTH = 120;
+
+    /** From the text, besides the address */
+    private const MAX_PLACES = 3;
 
     public function __construct(
         private readonly ExchangeRates $rates,
@@ -46,7 +50,7 @@ final class ListingCard
         $main = array_filter([
             '💵 '.$this->price($listing),
             $this->line('🏠', $this->flat($decision)),
-            $this->line('📍', e($listing->address)),
+            $this->line('📍', e($this->place($listing))),
         ]);
         $unknown = $decision->unknown
             // A missing price is already in the first line
@@ -64,6 +68,20 @@ final class ListingCard
         ])
             ->filter()
             ->implode("\n\n");
+    }
+
+    /**
+     * "Канатная · Приморський район": OLX gives only the district, the rest is from the text.
+     */
+    private function place(Listing $listing): string
+    {
+        $address = (string) $listing->address;
+        $named = array_filter(
+            [...$listing->namedInText(PlaceKind::Complex), ...$listing->namedInText(PlaceKind::Street), ...$listing->namedInText(PlaceKind::District)],
+            fn (string $name) => mb_stripos($address, $name) === false,
+        );
+
+        return implode(' · ', array_filter([...array_slice($named, 0, self::MAX_PLACES), $address]));
     }
 
     /**

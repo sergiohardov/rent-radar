@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Matching\Condition;
 use App\Matching\FieldFilter;
 use App\Matching\FilterResult;
 use App\Models\Decision;
@@ -33,6 +34,7 @@ class MatchListing implements ShouldQueue
     public function handle(FieldFilter $filter): void
     {
         $suits = [];
+        $asksForPlace = false;
 
         foreach (Search::active()->with('places.place.city', 'places.place.names')->where('city_id', $this->listing->city_id)->lazyById() as $search) {
             $result = $filter->check($search, $this->listing);
@@ -40,8 +42,19 @@ class MatchListing implements ShouldQueue
                 continue;
             }
 
+            // It waits for the place, the others do not
+            if (in_array(Condition::Place, $result->unknown, true) && $this->listing->shouldReadPlaces()) {
+                $asksForPlace = true;
+
+                continue;
+            }
+
             $this->keep($search, $result);
             $suits[] = $search->id;
+        }
+
+        if ($asksForPlace) {
+            ReadListingPlaces::dispatch($this->listing);
         }
 
         if ($suits !== []) {
