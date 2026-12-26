@@ -55,7 +55,7 @@ class PlaceRequestResource extends Resource
                         $record->closed_at !== null => (string) __('admin.place_requests.declined'),
                         default => null,
                     })
-                    ->badge()
+                    // Not a badge: a long name would not wrap and push the buttons out
                     ->color(fn (PlaceRequest $record): string => $record->place !== null ? 'success' : 'gray')
                     ->placeholder('-')
                     ->wrap(),
