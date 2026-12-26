@@ -1,0 +1,115 @@
+<?php
+
+namespace App\Filament\Resources\Feeds;
+
+use App\Models\Feed;
+use App\Sources\SourceName;
+use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Actions\EditAction;
+use Filament\Forms\Components\TextInput;
+use Filament\Resources\Resource;
+use Filament\Support\Enums\Width;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Columns\ToggleColumn;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+
+/**
+ * The sites the bot reads, each in each city: whether it works, how often, and turning it off.
+ * New ones come from CitySeeder: an admin would not know how a site names a city.
+ */
+class FeedResource extends Resource
+{
+    protected static ?string $model = Feed::class;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedGlobeAlt;
+
+    protected static ?int $navigationSort = 80;
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('city')->orderBy('city_id')->orderBy('id'))
+            ->paginated(false)
+            ->columns([
+                TextColumn::make('source')
+                    ->label(__('admin.feeds.source'))
+                    ->formatStateUsing(fn (SourceName $state): string => $state->label())
+                    ->description(fn (Feed $record): string => $record->city->name),
+                ToggleColumn::make('enabled')
+                    ->label(__('admin.feeds.enabled')),
+                TextColumn::make('interval_minutes')
+                    ->label(__('admin.feeds.interval')),
+                TextColumn::make('last_success_at')
+                    ->label(__('admin.feeds.last_success'))
+                    ->dateTime('d.m H:i')
+                    ->placeholder(__('admin.feeds.never')),
+                TextColumn::make('failures')
+                    ->label(__('admin.feeds.failures'))
+                    ->badge()
+                    ->color(fn (int $state): string => $state > 0 ? 'danger' : 'gray')
+                    // Kept after the site works again, but then it is of no interest
+                    ->tooltip(fn (Feed $record): ?string => $record->failures > 0 ? $record->last_error : null),
+                TextColumn::make('last_error')
+                    ->label(__('admin.feeds.error'))
+                    ->state(fn (Feed $record): ?string => $record->failures > 0 ? $record->last_error : null)
+                    ->limit(80)
+                    ->placeholder('-')
+                    ->wrap(),
+            ])
+            ->recordActions([
+                Action::make('poll')
+                    ->label(__('admin.feeds.poll'))
+                    ->icon(Heroicon::ArrowPath)
+                    ->tooltip(__('admin.feeds.poll_hint'))
+                    ->visible(fn (Feed $record): bool => $record->enabled)
+                    ->action(fn (Feed $record) => $record->forceFill(['next_poll_at' => null])->save())
+                    ->successNotificationTitle(__('admin.feeds.poll_done')),
+                EditAction::make()
+                    ->label(__('admin.feeds.edit'))
+                    ->icon(Heroicon::Clock)
+                    ->modalHeading(fn (Feed $record): string => "{$record->source->label()}, {$record->city->name}")
+                    ->modalSubmitActionLabel(__('admin.feeds.save'))
+                    ->modalWidth(Width::Medium)
+                    ->schema([
+                        TextInput::make('interval_minutes')
+                            ->label(__('admin.feeds.interval'))
+                            ->helperText(__('admin.feeds.interval_hint'))
+                            ->integer()
+                            ->required()
+                            ->minValue(1)
+                            ->maxValue(1440),
+                    ]),
+            ]);
+    }
+
+    /**
+     * How many sites do not answer.
+     */
+    public static function getNavigationBadge(): ?string
+    {
+        return (string) Feed::where('enabled', true)->where('failures', '>', 0)->count() ?: null;
+    }
+
+    public static function getNavigationBadgeColor(): string
+    {
+        return 'danger';
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => ListFeeds::route('/')];
+    }
+
+    public static function getModelLabel(): string
+    {
+        return __('admin.feeds.one');
+    }
+
+    public static function getPluralModelLabel(): string
+    {
+        return __('admin.feeds.many');
+    }
+}

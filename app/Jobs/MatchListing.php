@@ -34,7 +34,7 @@ class MatchListing implements ShouldQueue
     public function handle(FieldFilter $filter): void
     {
         $suits = [];
-        $asksForPlace = false;
+        $askForPlace = [];
 
         foreach (Search::active()->with('places.place.city', 'places.place.names')->where('city_id', $this->listing->city_id)->lazyById() as $search) {
             $result = $filter->check($search, $this->listing);
@@ -44,7 +44,7 @@ class MatchListing implements ShouldQueue
 
             // It waits for the place, the others do not
             if (in_array(Condition::Place, $result->unknown, true) && $this->listing->shouldReadPlaces()) {
-                $asksForPlace = true;
+                $askForPlace[] = $search->user_id;
 
                 continue;
             }
@@ -53,8 +53,8 @@ class MatchListing implements ShouldQueue
             $suits[] = $search->id;
         }
 
-        if ($asksForPlace) {
-            ReadListingPlaces::dispatch($this->listing);
+        if ($askForPlace !== []) {
+            ReadListingPlaces::dispatch($this->listing, array_values(array_unique($askForPlace)));
         }
 
         if ($suits !== []) {

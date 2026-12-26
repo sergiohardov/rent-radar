@@ -21,8 +21,12 @@ class ReadListingPlaces implements ShouldQueue
     /** Seconds before another try after a failure */
     public int $backoff = 60;
 
+    /**
+     * @param  list<int>  $forUsers  ids of those whose searches ask for the place
+     */
     public function __construct(
         public readonly Listing $listing,
+        public readonly array $forUsers = [],
     ) {}
 
     public function handle(ReadPlaces $reader): void
@@ -39,7 +43,7 @@ class ReadListingPlaces implements ShouldQueue
             return;
         }
 
-        $this->keep($reader->read($this->listing));
+        $this->keep($reader->read($this->listing, $this->forUsers));
     }
 
     /**

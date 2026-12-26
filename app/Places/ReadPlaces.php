@@ -25,11 +25,12 @@ final class ReadPlaces
     ) {}
 
     /**
+     * @param  list<int>  $forUsers  ids of those whose searches ask for the place
      * @return list<array{kind: string, name: string}> only where the flat is, not what is near
      *
      * @throws ModelFailed
      */
-    public function read(Listing $listing): array
+    public function read(Listing $listing, array $forUsers = []): array
     {
         $text = trim("{$listing->title}\n\n{$listing->description}");
         $startedAt = hrtime(true);
@@ -37,12 +38,12 @@ final class ReadPlaces
         try {
             $reply = $this->model->ask(new PlacesAgent, UntrustedText::wrap('listing', $text));
         } catch (ModelFailed $e) {
-            ModelCall::record($e->paid ?? new ModelUsage(config('ai.model'), 0, 0), $startedAt, failed: true, listing: $listing);
+            ModelCall::record($e->paid ?? new ModelUsage(config('ai.model'), 0, 0), $startedAt, failed: true, listing: $listing, forUsers: $forUsers);
 
             throw $e;
         }
 
-        ModelCall::record($reply->usage, $startedAt, failed: false, listing: $listing);
+        ModelCall::record($reply->usage, $startedAt, failed: false, listing: $listing, forUsers: $forUsers);
 
         $places = [];
         foreach ($reply->data['places'] ?? [] as $place) {

@@ -21,10 +21,11 @@ final class AskListing
 
     /**
      * @param  non-empty-array<int, string>  $questions
+     * @param  list<int>  $forUsers  ids of those whose questions they are
      *
      * @throws ModelFailed
      */
-    public function ask(Listing $listing, array $questions, ?string $model = null): Reading
+    public function ask(Listing $listing, array $questions, ?string $model = null, array $forUsers = []): Reading
     {
         $text = $this->text($listing);
         $startedAt = hrtime(true);
@@ -32,12 +33,12 @@ final class AskListing
         try {
             $reading = $this->reader->ask($text, $questions, $model);
         } catch (ModelFailed $e) {
-            ModelCall::record($e->paid ?? new ModelUsage($model ?? config('ai.model'), 0, 0), $startedAt, failed: true, listing: $listing);
+            ModelCall::record($e->paid ?? new ModelUsage($model ?? config('ai.model'), 0, 0), $startedAt, failed: true, listing: $listing, forUsers: $forUsers);
 
             throw $e;
         }
 
-        ModelCall::record($reading->usage, $startedAt, failed: false, listing: $listing);
+        ModelCall::record($reading->usage, $startedAt, failed: false, listing: $listing, forUsers: $forUsers);
 
         return new Reading(array_map(
             fn (ModelAnswer $answer) => $this->isProven($answer, $text)

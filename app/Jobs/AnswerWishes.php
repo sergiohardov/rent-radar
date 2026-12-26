@@ -7,6 +7,7 @@ use App\Matching\WishFilter;
 use App\Models\Criterion;
 use App\Models\Decision;
 use App\Models\ListingAnswer;
+use App\Models\Search;
 use App\Models\SearchCriterion;
 use App\Questions\AskListing;
 use App\Questions\DailyLimit;
@@ -61,7 +62,7 @@ class AnswerWishes implements ShouldQueue
             $asked = $questions->all();
 
             // Saved after every call: a failure of the next one must not make us pay again
-            foreach ($ask->ask($listing, $asked)->answers as $answer) {
+            foreach ($ask->ask($listing, $asked, forUsers: $this->usersOf(array_keys($asked)))->answers as $answer) {
                 ListingAnswer::createOrFirst(
                     ['listing_id' => $listing->id, 'criterion_id' => $answer->question],
                     ['answer' => $answer->answer, 'quote' => $answer->quote],
@@ -92,6 +93,22 @@ class AnswerWishes implements ShouldQueue
         }
 
         $this->decision->update(['status' => DecisionStatus::Rejected, 'reason' => implode("\n", $reasons)]);
+    }
+
+    /**
+     * Whose questions they are: these people share the cost of the call.
+     *
+     * @param  list<int>  $criteria
+     * @return list<int>
+     */
+    private function usersOf(array $criteria): array
+    {
+        return array_values(Search::active()
+            ->whereHas('decisions', fn (Builder $decisions) => $decisions->where('listing_id', $this->decision->listing_id))
+            ->whereHas('wishes', fn (Builder $wishes) => $wishes->whereIn('criterion_id', $criteria))
+            ->distinct()
+            ->pluck('user_id')
+            ->all());
     }
 
     /**

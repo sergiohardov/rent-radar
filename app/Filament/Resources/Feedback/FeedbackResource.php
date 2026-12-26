@@ -17,6 +17,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
 
 /**
  * What people have said about wrong cards. An admin sees all the bot decided by and says
@@ -98,7 +99,7 @@ class FeedbackResource extends Resource
             Section::make(__('admin.feedback.answers'))->compact()
                 ->visible(fn (Feedback $record): bool => $record->snapshot['answers'] !== [])
                 ->schema([self::text('answers', fn (Feedback $record): string => implode("\n", array_map(
-                    fn (array $answer): string => "{$answer['question']} {$answer['answer']}".($answer['quote'] !== null ? " «{$answer['quote']}»" : ''),
+                    fn (array $answer): string => "{$answer['question']} ".__("admin.feedback.is.{$answer['answer']}").($answer['quote'] !== null ? " «{$answer['quote']}»" : ''),
                     $record->snapshot['answers'],
                 )))]),
             Section::make(__('admin.feedback.listing'))->compact()->collapsed()->schema([
@@ -123,8 +124,9 @@ class FeedbackResource extends Resource
     {
         return TextEntry::make($name)
             ->hiddenLabel()
-            ->state($text)
-            ->extraAttributes(['style' => 'white-space: pre-line; overflow-wrap: anywhere']);
+            ->state(fn (Feedback $record): HtmlString => new HtmlString(nl2br(e(trim($text($record))))))
+            ->html()
+            ->extraAttributes(['style' => 'overflow-wrap: anywhere']);
     }
 
     /**
