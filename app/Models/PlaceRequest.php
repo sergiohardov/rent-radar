@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Jobs\TellPlaceAdded;
 use App\Places\PlaceKind;
 use App\Places\PlaceName;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -43,13 +44,18 @@ class PlaceRequest extends Model
     }
 
     /**
-     * From now on the bot finds the place by the words of the person too.
+     * From now on the bot finds the place by the words of the person too, and tells that to all
+     * who have asked. The queue is in the same database, so nobody is told about what is not saved.
      */
     public function closeWith(Place $place): void
     {
         DB::transaction(function () use ($place) {
             $place->addName($this->mention);
             $this->update(['place_id' => $place->id, 'closed_at' => now()]);
+
+            foreach ($this->users as $user) {
+                TellPlaceAdded::dispatch($this, $user);
+            }
         });
     }
 

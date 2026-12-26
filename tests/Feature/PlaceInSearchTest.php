@@ -117,7 +117,7 @@ it('passes the request to an admin and goes on without the place', function () {
     $draft = SearchDraft::sole();
 
     press("draft:ask-place:{$draft->id}:{$draft->version()}")
-        ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), "Передав адміністратору прохання додати «ЖК Сезам &lt;b&gt;». Поки що шукаймо без цього місця.\n\n<b>Зрозумів так</b>"), 1);
+        ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), "Передав адміністратору прохання додати «ЖК Сезам &lt;b&gt;». Напишу вам, коли місце додадуть. Поки що шукаймо без нього.\n\n<b>Зрозумів так</b>"), 1);
 
     $request = PlaceRequest::sole();
     expect($request->only('city_id', 'kind', 'mention', 'closed_at'))
