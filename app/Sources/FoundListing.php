@@ -13,10 +13,12 @@ final readonly class FoundListing
 {
     /**
      * @param  Closure(): ?RawListing  $read
+     * @param  bool  $isWhole  the list has all of it, so reading asks the site for nothing
      */
     public function __construct(
         public string $externalId,
         private Closure $read,
+        public bool $isWhole = false,
     ) {}
 
     /**

@@ -61,7 +61,7 @@ final class LunSource implements ListingSource
             }
 
             foreach ($items as $item) {
-                yield new FoundListing((string) $item['id'], fn () => $this->mapper->map($item));
+                yield new FoundListing((string) $item['id'], fn () => $this->mapper->map($item), isWhole: true);
             }
 
             if ($items === []) {

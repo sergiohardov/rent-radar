@@ -63,6 +63,14 @@ class Listing extends Model
     }
 
     /**
+     * @return HasMany<Decision, $this>
+     */
+    public function decisions(): HasMany
+    {
+        return $this->hasMany(Decision::class);
+    }
+
+    /**
      * @return list<string>
      */
     public function namedInText(PlaceKind $kind): array
