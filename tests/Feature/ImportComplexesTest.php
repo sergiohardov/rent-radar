@@ -1,8 +1,10 @@
 <?php
 
 use App\Models\City;
+use App\Models\Listing;
 use App\Models\Place;
 use App\Places\PlaceKind;
+use App\Sources\SourceName;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
@@ -70,6 +72,22 @@ it('keeps what an admin has changed', function () {
     expect($rhodes->refresh())->street->toBe('вул. Генуезька')->hidden_at->not->toBeNull()
         // there was none
         ->and($islands->refresh()->street)->toBe('вул. Канатна');
+});
+
+it('adds the complexes named in saved listings, with the street most owners name', function () {
+    catalogueHas(['ЖК Родос' => 'Одеса<!-- -->, вул. Канатна']);
+    $listed = fn (array $fields) => Listing::factory()->for($this->odesa)->create($fields);
+    foreach (['вул. Нова', 'вул. Садова', 'вул. Садова'] as $street) {
+        $listed(['source' => SourceName::Lun, 'complex' => 'ЖК Сезам', 'street' => $street]);
+    }
+    $listed(['complex' => 'ЖК Родос']);
+    // not a name
+    $listed(['complex' => 'ЖК']);
+    Listing::factory()->create(['complex' => 'ЖК В іншому місті']);
+
+    $this->artisan('places:import-complexes Одеса odessa')->expectsOutput('From the saved listings: 1');
+
+    expect(Place::orderBy('id')->pluck('street', 'name')->all())->toBe(['ЖК Родос' => 'вул. Канатна', 'ЖК Сезам' => 'вул. Садова']);
 });
 
 it('leaves the directory as it was when the site fails', function (string $body, int $status) {

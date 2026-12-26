@@ -11,7 +11,7 @@ use Database\Seeders\DistrictSeeder;
 beforeEach(fn () => $this->seed([CitySeeder::class, DistrictSeeder::class]));
 
 it('knows a district by the names people and sites use', function (string $text, string $name) {
-    $found = app(FindPlaces::class)->find(City::sole(), $text, PlaceKind::District);
+    $found = app(FindPlaces::class)->find(City::firstWhere('name', 'Одеса'), $text, PlaceKind::District);
 
     expect($found->isSure)->toBeTrue()
         ->and($found->places->pluck('name')->all())->toBe([$name]);
@@ -27,13 +27,23 @@ it('knows a district by the names people and sites use', function (string $text,
     ['Отрада', 'Отрада'],
 ]);
 
+it('tells a borough of Kyiv from the part of the city with a like name', function (string $text, string $name) {
+    expect(app(FindPlaces::class)->find(City::firstWhere('name', 'Київ'), $text, PlaceKind::District)->places->pluck('name')->all())->toBe([$name]);
+})->with([
+    ['Оболонь', 'Оболонь'],
+    ['Оболонский район', 'Оболонський'],
+    ['Подол', 'Поділ'],
+    ['Троещина', 'Троєщина'],
+    ['Харьковский массив', 'Харківський'],
+]);
+
 it('does not choose for the person when a name is shared', function () {
-    expect(app(FindPlaces::class)->find(City::sole(), 'Фонтан', PlaceKind::District)->places->pluck('name')->all())
+    expect(app(FindPlaces::class)->find(City::firstWhere('name', 'Одеса'), 'Фонтан', PlaceKind::District)->places->pluck('name')->all())
         ->toBe(['Великий Фонтан', 'Малий Фонтан', 'Середній Фонтан']);
 });
 
 it('marks only the official districts as boroughs', function () {
-    expect(Place::where('is_borough', true)->orderBy('name')->pluck('name')->all())
+    expect(City::firstWhere('name', 'Одеса')->places()->where('is_borough', true)->orderBy('name')->pluck('name')->all())
         ->toBe(['Київський', 'Пересипський', 'Приморський', 'Хаджибейський']);
 });
 

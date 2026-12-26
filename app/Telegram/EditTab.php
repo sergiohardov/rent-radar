@@ -9,4 +9,5 @@ enum EditTab
 {
     case RoomsAndPrice;
     case FloorAndArea;
+    case City;
 }

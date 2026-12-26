@@ -76,8 +76,8 @@ final class SettlePlaces
      */
     private function find(MentionedPlace $place, City $city, bool $mayAsk): MentionedPlace
     {
-        // "Аркадія" is a beach too, but people mean the district
-        $district = $place->kind === PlaceKind::Landmark ? $this->directory->find($city, $place->mention, PlaceKind::District) : null;
+        // "Аркадія" is a beach too, but people mean the district. "Метро Оболонь" is the station
+        $district = $place->kind === PlaceKind::Landmark && PlaceName::of($place->mention)->kind === null ? $this->directory->find($city, $place->mention, PlaceKind::District) : null;
         if ($district !== null && $district->isSure && $district->places->count() === 1) {
             return $place->settled($district->places[0]->id)->withoutUsualRadius();
         }

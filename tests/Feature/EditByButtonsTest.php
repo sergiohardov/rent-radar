@@ -1,10 +1,12 @@
 <?php
 
+use App\Models\City;
 use App\Models\Search;
 use App\Models\SearchCriterion;
 use App\Models\SearchDraft;
 use App\Models\User;
 use App\Money\Currency;
+use App\Places\PlaceKind;
 use App\Questions\Answer;
 use Tests\Fakes\FakeDescriptionReader;
 
@@ -283,4 +285,35 @@ it('keeps cards waiting while the person presses the buttons', function () {
     $this->travel(4)->minutes();
 
     expect($this->user->isBusyWithSearch())->toBeTrue();
+});
+
+it('changes the city and leaves its places behind', function () {
+    $kyiv = cityWithFeed('Київ');
+    // the bot does not search there yet
+    City::factory()->create(['name' => 'Львів']);
+    $this->search->places()->create(['kind' => PlaceKind::District, 'mention' => 'Аркадія', 'wanted' => true]);
+    $draft = ($this->startChange)();
+
+    press("draft:edit-city:{$draft->id}")
+        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), 'місця з пошуку зникнуть')
+            && array_slice(array_keys(buttonsIn($request)), 2, 3) === ['✓ Місто', 'Київ', '✓ Одеса'], 1);
+    press("draft:to-city:{$draft->id}:{$kyiv->id}")
+        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), 'Місто: Київ') && ! str_contains($request->getRaw('text'), 'Аркадія'), 1);
+    $draft->refresh();
+    expect($draft->text)->toBe(WORDS."\nВиправлення: Місто: Київ")
+        ->and($this->search->refresh()->city_id)->toBe($this->odesa->id);
+
+    press("draft:confirm:{$draft->id}:{$draft->version()}");
+    expect($this->search->refresh()->city_id)->toBe($kyiv->id)
+        ->and($this->search->price_max)->toBe(15000)
+        ->and($this->search->places)->toHaveCount(0);
+});
+
+it('does not offer to choose when there is one city', function () {
+    $draft = ($this->startChange)();
+
+    press("draft:edit:{$draft->id}")->assertRaw(fn ($request) => ! in_array('Місто', array_keys(buttonsIn($request)), true), 1);
+    // made up
+    press("draft:to-city:{$draft->id}:999");
+    expect($draft->refresh()->city_id)->toBe($this->odesa->id);
 });

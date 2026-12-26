@@ -3,6 +3,7 @@
 namespace App\Telegram;
 
 use App\Descriptions\Description;
+use App\Models\City;
 use App\Models\SearchDraft;
 use Closure;
 use Illuminate\Support\Facades\DB;
@@ -54,6 +55,27 @@ class EditDraftHandler
         $this->change($bot, $id, EditTab::FloorAndArea, fn (Description $current) => $this->panel->withArea($current, $area));
     }
 
+    public function city(Nutgram $bot, string $id): void
+    {
+        $this->show($bot, $this->drafts->pressed($bot, $id), EditTab::City);
+    }
+
+    public function toCity(Nutgram $bot, string $id, string $cityId): void
+    {
+        $draft = $this->drafts->pressed($bot, $id);
+        $city = City::searchable()->find($cityId);
+        $was = $draft->current();
+
+        if ($city !== null && $was !== null && $draft->canBeEdited() && $city->id !== $draft->city_id) {
+            $now = $was->inCity($city);
+            $before = $this->words($draft, $was);
+            $draft->city()->associate($city);
+            $draft->edit($now, $before, $this->words($draft, $now));
+        }
+
+        $this->show($bot, $draft, EditTab::City);
+    }
+
     /**
      * @param  Closure(Description): Description  $change  gives the same conditions when there is nothing to change
      */
@@ -95,7 +117,7 @@ class EditDraftHandler
 
         // Cards wait while the person is busy with the search, see User::isBusyWithSearch()
         $draft->touch();
-        PressedMessage::edit($bot, $this->panel->text($draft), $this->panel->buttons($draft, $tab));
+        PressedMessage::edit($bot, $this->panel->text($draft, $tab), $this->panel->buttons($draft, $tab));
     }
 
     /**
