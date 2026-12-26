@@ -44,7 +44,8 @@ it('drops the jobs of a deleted search without a failure', function (string $job
     $job::dispatch($decision)->onConnection('database');
     $decision->search->delete();
 
-    $this->artisan('queue:work', ['connection' => 'database', '--stop-when-empty' => true])->assertSuccessful();
+    // The worker stops at 128 MB by itself, and all the tests before it are in the same process
+    $this->artisan('queue:work', ['connection' => 'database', '--stop-when-empty' => true, '--memory' => 512])->assertSuccessful();
 
     expect(DB::table('jobs')->count())->toBe(0)
         ->and(DB::table('failed_jobs')->count())->toBe(0)
