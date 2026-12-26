@@ -11,28 +11,7 @@ use App\Telegram\TooManyMessages;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Sleep;
-use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Exceptions\TelegramException;
-use SergiX44\Nutgram\Testing\FakeNutgram;
-
-/**
- * Telegram gives these answers in turn, then agrees to everything.
- */
-function telegramAnswers(Response ...$responses): FakeNutgram
-{
-    $bot = Nutgram::fake(responses: $responses);
-    app()->instance(Nutgram::class, $bot);
-
-    return $bot;
-}
-
-/**
- * @param  array<string, int>  $parameters
- */
-function refusal(int $code, string $description, array $parameters = []): Response
-{
-    return new Response($code, body: json_encode(['ok' => false, 'error_code' => $code, 'description' => $description, 'parameters' => $parameters]));
-}
 
 /**
  * @param  array<string, mixed>  $listing

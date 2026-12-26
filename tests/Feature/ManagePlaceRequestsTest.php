@@ -2,6 +2,7 @@
 
 use App\Filament\Resources\PlaceRequests\ListPlaceRequests;
 use App\Filament\Resources\PlaceRequests\PlaceRequestResource;
+use App\Jobs\TellPlaceAdded;
 use App\Models\Admin;
 use App\Models\City;
 use App\Models\Place;
@@ -10,9 +11,11 @@ use App\Models\User;
 use App\Places\FindPlaces;
 use App\Places\PlaceKind;
 use Filament\Actions\Testing\TestAction;
+use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 
 beforeEach(function () {
+    Queue::fake();
     $this->actingAs(Admin::factory()->create());
     // Another city goes first, so a wrong default would be seen
     City::factory()->create(['name' => 'Київ']);
@@ -64,6 +67,20 @@ it('gives one more name to a place that is there', function () {
 
     expect(($this->found)()->places->sole()->id)->toBe($place->id)
         ->and($this->request->refresh()->place_id)->toBe($place->id);
+});
+
+it('tells everyone who has asked, but not about a declined request', function () {
+    ($this->ask)('Кадор Сити', $second = User::factory()->create());
+    $place = Place::factory()->for($this->odesa)->create(['kind' => PlaceKind::Complex]);
+
+    ($this->act)('link', ['place_id' => $place->id]);
+
+    Queue::assertPushed(TellPlaceAdded::class, 2);
+    Queue::assertPushed(fn (TellPlaceAdded $job) => $job->user->is($second));
+
+    ($this->ask)('Сезам');
+    PlaceRequest::firstWhere('mention', 'Сезам')->decline();
+    Queue::assertPushed(TellPlaceAdded::class, 2);
 });
 
 it('declines a request, and it stays declined', function () {

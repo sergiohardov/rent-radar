@@ -117,7 +117,7 @@ it('passes the request to an admin and goes on without the place', function () {
     $draft = SearchDraft::sole();
 
     press("draft:ask-place:{$draft->id}:{$draft->version()}")
-        ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), "Передав адміністратору прохання додати «ЖК Сезам &lt;b&gt;». Поки що шукаймо без цього місця.\n\n<b>Зрозумів так</b>"), 1);
+        ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), "Передав адміністратору прохання додати «ЖК Сезам &lt;b&gt;». Напишу вам, коли місце додадуть. Поки що шукаймо без нього.\n\n<b>Зрозумів так</b>"), 1);
 
     $request = PlaceRequest::sole();
     expect($request->only('city_id', 'kind', 'mention', 'closed_at'))
@@ -143,10 +143,28 @@ it('goes on without the street when the person says so', function () {
     $draft = SearchDraft::sole();
 
     press("draft:no-place:{$draft->id}:{$draft->version()}")
-        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), "• Сезам - такого місця не знаю\n• вулиця Академіка Сахарова"), 1);
+        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), "• Сезам - шукаю без цього місця\n• вулиця Академіка Сахарова"), 1);
     press("draft:confirm:{$draft->id}:{$draft->refresh()->version()}");
 
     expect(Search::sole()->places->pluck('place_id')->all())->toBe([null, $this->sakharova->id]);
+});
+
+it('finds a place the person went on without, once it is in the directory', function () {
+    ($this->describe)(named('ЖК Сезам', kind: PlaceKind::Complex), named('Нарнія'));
+    $draft = SearchDraft::sole();
+    press("draft:no-place:{$draft->id}:{$draft->version()}");
+    press("draft:no-place:{$draft->id}:{$draft->refresh()->version()}");
+    press("draft:confirm:{$draft->id}:{$draft->refresh()->version()}");
+    $search = Search::sole();
+
+    $complex = street($this->odesa, 'ЖК Сезам');
+    $complex->update(['kind' => PlaceKind::Complex]);
+    press("search:change:{$search->id}");
+    modelUnderstands(FakeDescriptionReader::description(places: [named('ЖК Сезам', kind: PlaceKind::Complex), named('Нарнія')]));
+
+    // the other one is still unknown, and the bot does not ask about it again
+    say('ЖК Сезам')->assertRaw(fn ($request) => str_contains($request->getRaw('text'), "• ЖК Сезам\n• Нарнія - шукаю без цього місця\n\nЯкщо все правильно"), 1);
+    expect(array_column(SearchDraft::sole()->description->places, 'placeId'))->toBe([$complex->id, null]);
 });
 
 it('asks about one street at a time and never twice', function () {

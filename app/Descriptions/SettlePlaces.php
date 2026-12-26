@@ -34,13 +34,17 @@ final class SettlePlaces
 
             return match (true) {
                 ! $place->isLookedFor() => $place,
-                array_key_exists($mention, $answered) => $place->settled($answered[$mention]),
-                default => $this->find($place, $city),
+                isset($answered[$mention]) => $place->settled($answered[$mention]),
+                default => $this->find($place, $city, mayAsk: ! array_key_exists($mention, $answered)),
             };
         }, $description->places));
     }
 
-    private function find(MentionedPlace $place, City $city): MentionedPlace
+    /**
+     * @param  bool  $mayAsk  false: the person goes on without this place. An admin may have added
+     *                        it since then, but if it is still unclear, they are not asked again
+     */
+    private function find(MentionedPlace $place, City $city, bool $mayAsk): MentionedPlace
     {
         $found = $this->directory->find($city, $place->mention, $place->kind);
         // "Район Сахарова" is not a district, but there is such a street: the person may choose it
@@ -53,13 +57,17 @@ final class SettlePlaces
         // Two streets with one name are one here: the text of a listing does not tell them apart either
         $different = $found->places->unique(fn (Place $place) => Str::lower($place->name))->values();
 
-        return $isSure && $different->count() === 1
-            ? $place->settled($different[0]->id)
-            : $place->unclear(
+        if ($isSure && $different->count() === 1) {
+            return $place->settled($different[0]->id);
+        }
+
+        return $mayAsk
+            ? $place->unclear(
                 $different->take(FindPlaces::MAX_ALIKE)->mapWithKeys(fn (Place $place) => [
                     $place->id => $place->name.(isset($found->otherNames[$place->id]) ? " ({$found->otherNames[$place->id]})" : ''),
                 ])->all(),
                 isAlike: ! $isSure,
-            );
+            )
+            : $place->settled(null);
     }
 }
