@@ -6,7 +6,8 @@ use Illuminate\Support\Facades\Http;
 
 it('runs on its own MariaDB database', function () {
     expect(DB::connection()->getDriverName())->toBe('mariadb')
-        ->and(DB::scalar('select database()'))->toBe('rent_radar_test');
+        // a parallel run adds the number of its process
+        ->and(DB::scalar('select database()'))->toStartWith('rent_radar_test');
 });
 
 it('blocks real network requests', function () {
