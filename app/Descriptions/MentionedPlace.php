@@ -30,7 +30,7 @@ final readonly class MentionedPlace
 
     public function isLookedFor(): bool
     {
-        return $this->wanted && $this->kind->isInDirectory();
+        return $this->kind->isInDirectory();
     }
 
     public function needsAnswer(): bool

@@ -12,10 +12,11 @@ use App\Places\FindPlaces;
 use App\Places\FoundPlaces;
 use App\Places\PlaceKind;
 use App\Places\PlaceName;
+use Illuminate\Support\Collection;
 
 /**
- * Checks whether a listing is in one of the places of a search: on the street, in the district or
- * in the complex. They come from the words of the site, not from its point on the map: some sites give none, some
+ * Checks whether a listing is in one of the places of a search and in none of those the person does
+ * not want: on the street, in the district or in the complex. They come from the words of the site, not from its point on the map: some sites give none, some
  * only about where it is.
  */
 final class PlaceFilter
@@ -32,8 +33,26 @@ final class PlaceFilter
      */
     public function suits(Search $search, Listing $listing): ?bool
     {
-        $wanted = $search->places->filter(fn (SearchPlace $place) => $place->wanted);
+        [$wanted, $excluded] = $search->places->partition(fn (SearchPlace $place) => $place->wanted);
 
+        $answers = [
+            $this->isInOneOf($wanted, $listing),
+            // What is not wanted is stronger: "Аркадія, but not Генуезька"
+            ...$excluded->map(fn (SearchPlace $place) => $this->isOutside($place, $listing)),
+        ];
+
+        return match (true) {
+            in_array(false, $answers, true) => false,
+            in_array(null, $answers, true) => null,
+            default => true,
+        };
+    }
+
+    /**
+     * @param  Collection<int, SearchPlace>  $wanted
+     */
+    private function isInOneOf(Collection $wanted, Listing $listing): ?bool
+    {
         // "Сахарова or near the station": the bot does not know where a landmark is yet, so any flat may suit
         if ($wanted->contains(fn (SearchPlace $place) => ! $place->kind->isInDirectory())) {
             return true;
@@ -45,17 +64,39 @@ final class PlaceFilter
             return true;
         }
 
-        // Not by the kind the person has named: for "район Сахарова" they may have chosen the street
-        $answers = $places->map(fn (Place $place) => match ($place->kind) {
-            PlaceKind::Street => $this->isOnStreet($place, $listing),
-            PlaceKind::Complex => $this->isInComplex($place, $listing),
-            default => $this->isInDistrict($place, $listing),
-        });
+        $answers = $places->map(fn (Place $place) => $this->isIn($place, $listing));
 
         return match (true) {
             $answers->contains(true) => true,
             $answers->containsStrict(null) => null,
             default => false,
+        };
+    }
+
+    private function isOutside(SearchPlace $excluded, Listing $listing): ?bool
+    {
+        // The bot does not know this place, the person has been told so
+        if ($excluded->place === null) {
+            return true;
+        }
+
+        return match ($this->isIn($excluded->place, $listing)) {
+            // The text may name the complex next door, and a good flat would be lost
+            true => $excluded->place->kind === PlaceKind::Complex && $listing->complex === null ? null : false,
+            false => true,
+            null => null,
+        };
+    }
+
+    /**
+     * Not by the kind the person has named: for "район Сахарова" they may have chosen the street.
+     */
+    private function isIn(Place $place, Listing $listing): ?bool
+    {
+        return match ($place->kind) {
+            PlaceKind::Street => $this->isOnStreet($place, $listing),
+            PlaceKind::Complex => $this->isInComplex($place, $listing),
+            default => $this->isInDistrict($place, $listing),
         };
     }
 

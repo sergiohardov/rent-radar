@@ -85,11 +85,11 @@ final class SearchSummary
                 default => $place->place->name,
             });
 
-            return '• '.match (true) {
-                ! $place->wanted => __('search.places.except', ['place' => $name]),
-                $place->kind->isInDirectory() && $place->place === null => __('search.places.unknown', ['place' => $name]),
-                default => $name,
-            };
+            $line = $place->wanted ? $name : __('search.places.except', ['place' => $name]);
+            // Wanted landmarks have their own words below
+            $isSkipped = $place->place === null && ($place->kind->isInDirectory() || ! $place->wanted);
+
+            return '• '.($isSkipped ? __('search.places.skipped', ['place' => $line]) : $line);
         });
 
         // What the bot does not take into account, see PlaceFilter
@@ -98,7 +98,6 @@ final class SearchSummary
         return collect([
             '<b>'.__('search.places.title')."</b>\n{$lines->implode("\n")}",
             $isWholeCity ? __('search.places.whole_city') : null,
-            $search->places->contains(fn (SearchPlace $place) => ! $place->wanted) ? __('search.places.except_not_yet') : null,
         ])
             ->filter()
             ->implode("\n\n");

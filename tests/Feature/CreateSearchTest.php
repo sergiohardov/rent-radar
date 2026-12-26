@@ -41,7 +41,7 @@ it('shows how it has understood the description', function () {
     ($this->draft)();
     $reader = modelUnderstands(FakeDescriptionReader::description(
         priceMax: 15000, roomsMin: 2, roomsMax: 2, euroTwoRoom: EuroTwoRoomChoice::Reject, floorMax: 10,
-        places: [new MentionedPlace('парк', 'посёлок <Котовского>', wanted: true, kind: PlaceKind::Landmark), new MentionedPlace('Черёмушки', null, wanted: false)],
+        places: [new MentionedPlace('парк', 'посёлок <Котовского>', wanted: true, kind: PlaceKind::Landmark), new MentionedPlace('вокзал', null, wanted: false, kind: PlaceKind::Landmark)],
         wishes: [
             new DescribedWish('Можна з котом', $cat->id, 'Чи можна жити з котом?', Answer::Yes, required: true),
             new DescribedWish('Без комісії', null, 'Чи треба платити комісію?', Answer::No, required: false),
@@ -68,11 +68,9 @@ it('shows how it has understood the description', function () {
 
             <b>Де саме:</b>
             • парк (посёлок &lt;Котовского&gt;)
-            • крім: Черёмушки
+            • крім: вокзал - поки що не враховую
 
             Орієнтири враховувати я ще вчуся: поки що шукатиму по всьому місту.
-
-            Відсіювати «крім» я ще вчуся: такі квартири поки що можуть приходити.
 
             В оголошеннях цього не перевірити: тихий двор; уютная.
 
