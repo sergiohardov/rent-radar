@@ -112,8 +112,9 @@ final readonly class PlaceName
         $latin = Transliterator::create('Any-Latin; Latin-ASCII; Lower()')?->transliterate($text);
         assert(is_string($latin));
 
-        // The soft sign and the apostrophe
-        return str_replace("'", '', $latin);
+        // The soft sign and the apostrophe. "Пушкинская" is "Пушкінська": the map has the old names of a street
+        // in Ukrainian only, and people write them in Russian
+        return (string) preg_replace('/aa\b/', 'a', str_replace("'", '', $latin));
     }
 
     private static function kind(string $word): ?string

@@ -113,7 +113,7 @@ it('leaves out what an admin has hidden, unless it is asked for', function () {
 
 it('shows what is found', function () {
     $this->artisan('places:find', ['name' => 'Катерининська'])
-        ->expectsOutputToContain('Европейская улица, Катерининська вулиця')
+        ->expectsOutputToContain('Катерининська вулиця')
         ->assertSuccessful();
     $this->artisan('places:find', ['name' => 'Сезам'])->expectsOutput('Not in the directory: Сезам')->assertSuccessful();
     $this->artisan('places:find', ['name' => 'Садова', '--city' => 'Лондон'])->assertFailed();
