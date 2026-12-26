@@ -108,3 +108,14 @@ it('hides a place and brings it back', function () {
     Livewire::test(ListPlaces::class)->filterTable('hidden')->assertCountTableRecords(1)->callAction($unhide);
     expect($this->street->refresh()->hidden_at)->toBeNull();
 });
+
+it('shows the complexes whose street the bot does not know', function () {
+    $known = directoryPlace($this->odesa, PlaceKind::Complex, 'ЖК Родос');
+    $known->update(['street' => 'вул. Європейська']);
+    $without = directoryPlace($this->odesa, PlaceKind::Complex, 'ЖК Острови');
+
+    Livewire::test(ListPlaces::class)
+        ->filterTable('unknown_street')
+        ->assertCanSeeTableRecords([$this->complex, $without])
+        ->assertCountTableRecords(2);
+});
