@@ -2,9 +2,9 @@
 
 namespace App\Filament\Resources\Feeds;
 
-use App\Enums\SourceName;
 use App\Filament\Resources\Feeds\Pages\ListFeeds;
 use App\Models\Feed;
+use App\Models\Listing;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
@@ -14,6 +14,7 @@ use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
+use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -34,11 +35,17 @@ class FeedResource extends Resource
         return $table
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('city')->orderBy('city_id')->orderBy('id'))
             ->paginated(false)
+            ->defaultGroup(Group::make('source')->label(__('admin.feeds.source'))->collapsible()
+                ->getTitleFromRecordUsing(fn (Feed $record): string => $record->source->label()))
+            ->groupingSettingsHidden()
             ->columns([
-                TextColumn::make('source')
-                    ->label(__('admin.feeds.source'))
-                    ->formatStateUsing(fn (SourceName $state): string => $state->label())
-                    ->description(fn (Feed $record): string => $record->city->name),
+                TextColumn::make('city.name')->label(__('admin.feeds.city')),
+                TextColumn::make('active_count')->label(__('admin.feeds.active'))
+                    ->state(fn (Feed $record): int => Listing::where('source', $record->source)->where('city_id', $record->city_id)->where('status', 'active')->count()),
+                TextColumn::make('oldest')->label(__('admin.feeds.oldest'))
+                    ->state(fn (Feed $record) => Listing::where('source', $record->source)->where('city_id', $record->city_id)->where('status', 'active')->min('last_checked_at'))
+                    ->dateTime('d.m H:i')->placeholder('—'),
+                TextColumn::make('paused_until')->label(__('admin.feeds.pause'))->dateTime('d.m H:i')->placeholder('—'),
                 ToggleColumn::make('enabled')
                     ->label(__('admin.feeds.enabled')),
                 TextColumn::make('interval_minutes')
