@@ -1,28 +1,10 @@
-# Dependencies and build output
-/node_modules
-/vendor
-/public/build
-/public/css/filament
-/public/fonts-manifest.dev.json
-/public/fonts/filament
-/public/hot
-/public/js/filament
-/public/storage
-
-# Laravel and test caches
-/storage/*.key
-/.phpunit.cache
-.phpunit.result.cache
-*.log
-
 # Environment and secrets
 .env
 .env.*
 !.env.example
-/auth.json
 /deploy/config
 
 # OS / IDE
 .DS_Store
-/.idea
-/.vscode
+.idea/
+.vscode/

@@ -12,7 +12,9 @@ x-app: &app
   image: rent-radar-app:dev
   build: docker/php
   volumes:
-    - .:/var/www/html
+    - ./laravel:/var/www/html
+    # Only for the tests: they run the real update.sh and relay.php
+    - ./deploy:/var/www/deploy:ro
   depends_on:
     mariadb:
       condition: service_healthy
@@ -31,7 +33,7 @@ services:
 
   mariadb:
     image: mariadb:11.4
-    # The same as DB_* in .env.example. The image reads them once, when the volume is created
+    # The same as DB_* in laravel/.env.example. The image reads them once, when the volume is created
     environment:
       MARIADB_DATABASE: rent_radar
       MARIADB_USER: rent_radar
@@ -52,7 +54,7 @@ services:
     image: node:26-alpine
     working_dir: /app
     volumes:
-      - .:/app
+      - ./laravel:/app
     profiles: [tools]
 
   # Quick tunnel, no Cloudflare account needed. The address changes on every start;

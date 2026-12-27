@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Packs what production needs. Run after `composer install --no-dev`.
+# Packs what production needs from laravel/. Run after `composer install --no-dev`.
 # The list names what goes in, so a new development file does not get there by accident.
 #
 #   deploy/build.sh rent-radar.tar.gz
@@ -8,7 +8,7 @@
 set -euo pipefail
 
 target=$(realpath "$1")
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
+cd "$(dirname "${BASH_SOURCE[0]}")/../laravel"
 
 # The caches of this machine and its logs stay here
 tar -czf "$target" \
@@ -18,4 +18,4 @@ tar -czf "$target" \
     --exclude='public/storage' \
     --exclude='public/hot' \
     app artisan bootstrap composer.json composer.lock config database lang \
-    LICENSE public resources routes storage vendor
+    public resources routes storage vendor

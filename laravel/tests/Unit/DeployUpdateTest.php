@@ -33,7 +33,7 @@ beforeEach(function () {
     $this->github->start();
     $this->github->waitUntil(fn (string $type, string $output) => str_contains($output, 'started'));
 
-    copy(__DIR__.'/../../deploy/update.sh', "{$this->root}/deploy/update.sh");
+    copy(__DIR__.'/../../../deploy/update.sh', "{$this->root}/deploy/update.sh");
     file_put_contents("{$this->root}/deploy/config", implode("\n", [
         "APP_DIR={$this->root}/app",
         'PHP='.PHP_BINARY,

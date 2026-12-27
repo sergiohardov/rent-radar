@@ -10,8 +10,16 @@ Telegram-бот, который следит за новыми объявлен�
 
 Нужен только Docker.
 
+| Папка | Что в ней |
+|---|---|
+| `laravel/` | само приложение |
+| `docker/`, `compose.yaml` | где оно работает при разработке |
+| `deploy/` | как оно попадает на хостинг |
+
+Команды запускаются из корня репозитория:
+
 ```bash
-cp .env.example .env
+cp laravel/.env.example laravel/.env
 docker compose up -d --wait php mariadb
 docker compose exec php composer install
 docker compose exec php php artisan key:generate
@@ -48,7 +56,7 @@ docker compose up -d
 docker compose exec php php artisan tinker --execute 'App\Models\Admin::create(["name" => "Имя", "email" => "you@example.com"]);'
 ```
 
-В разработке письма никуда не уходят, код виден в `storage/logs/laravel.log`.
+В разработке письма никуда не уходят, код виден в `laravel/storage/logs/laravel.log`.
 
 В админке видно людей, которые писали боту, и можно закрыть им доступ. Следующих админов добавляют там же, как и приглашения - ссылки для новых людей.
 
@@ -210,7 +218,7 @@ cron на хостинге, раз в минуту: deploy/update.sh → нов�
 
 Подготовка хостинга, один раз. Папка скрипта лежит рядом с папкой приложения, а не внутри:
 
-1. Поддомен с корнем в `public/` папки приложения, база MariaDB и `.env` в папке приложения по образцу [.env.example](.env.example).
+1. Поддомен с корнем в `public/` папки приложения, база MariaDB и `.env` в папке приложения по образцу [.env.example](laravel/.env.example).
 2. `~/deploy/update.sh` из [deploy/update.sh](deploy/update.sh) и `~/deploy/config` по образцу [deploy/config.example](deploy/config.example).
 3. Cron, обе строки раз в минуту. Общий замок не даёт заменить код, пока работает планировщик:
 
