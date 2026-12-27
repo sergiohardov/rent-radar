@@ -2,9 +2,9 @@
 
 namespace App\Console\Commands;
 
+use App\Ai\AskListing;
 use App\Exceptions\ModelFailed;
 use App\Models\Listing;
-use App\Services\Questions\AskListing;
 use Illuminate\Console\Command;
 
 /**

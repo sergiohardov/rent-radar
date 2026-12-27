@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Services\Auth;
+namespace App\Filament;
 
 use App\Mail\LoginCodeMail;
 use App\Models\Admin;

@@ -1,6 +1,8 @@
 <?php
 
+use App\Ai\ModelAnswer;
 use App\Ai\ModelUsage;
+use App\Ai\Reading;
 use App\Contracts\ListingReader;
 use App\Enums\Answer;
 use App\Enums\DailyLimit;
@@ -22,8 +24,6 @@ use App\Models\Search;
 use App\Models\SearchCriterion;
 use App\Models\Settings;
 use App\Models\User;
-use App\Services\Questions\ModelAnswer;
-use App\Services\Questions\Reading;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 

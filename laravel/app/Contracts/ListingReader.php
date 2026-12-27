@@ -2,8 +2,8 @@
 
 namespace App\Contracts;
 
+use App\Ai\Reading;
 use App\Exceptions\ModelFailed;
-use App\Services\Questions\Reading;
 
 /**
  * A language model that answers questions about the text of a listing.

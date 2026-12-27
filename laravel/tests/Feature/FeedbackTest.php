@@ -1,5 +1,6 @@
 <?php
 
+use App\Ai\ModelMistakes;
 use App\Enums\Answer;
 use App\Enums\FeedbackReason;
 use App\Enums\FeedbackStatus;
@@ -14,7 +15,6 @@ use App\Models\ListingAnswer;
 use App\Models\Search;
 use App\Models\SearchDraft;
 use App\Models\User;
-use App\Services\Feedback\ModelMistakes;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Support\Carbon;
 use Livewire\Livewire;

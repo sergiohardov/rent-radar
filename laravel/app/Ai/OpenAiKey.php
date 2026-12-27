@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Services\Questions;
+namespace App\Ai;
 
 use App\Models\Settings;
 use Illuminate\Http\Client\HttpClientException;

@@ -2,10 +2,10 @@
 
 namespace Tests\Fakes;
 
+use App\Ai\ModelAnswer;
 use App\Ai\ModelUsage;
+use App\Ai\Reading;
 use App\Contracts\ListingReader;
-use App\Services\Questions\ModelAnswer;
-use App\Services\Questions\Reading;
 
 /**
  * Gives the answers it was made with and remembers the text it was shown.

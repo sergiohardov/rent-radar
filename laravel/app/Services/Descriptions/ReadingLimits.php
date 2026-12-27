@@ -2,10 +2,10 @@
 
 namespace App\Services\Descriptions;
 
+use App\Ai\ModelSpending;
 use App\Enums\DailyLimit;
 use App\Enums\DraftOutcome;
 use App\Models\User;
-use App\Services\Questions\ModelSpending;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\RateLimiter;
 

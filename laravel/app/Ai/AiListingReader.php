@@ -1,11 +1,8 @@
 <?php
 
-namespace App\Services\Questions;
+namespace App\Ai;
 
 use App\Ai\Agents\QuestionsAgent;
-use App\Ai\LanguageModel;
-use App\Ai\ModelUsage;
-use App\Ai\UntrustedText;
 use App\Contracts\ListingReader;
 use App\Enums\Answer;
 use App\Exceptions\ModelFailed;

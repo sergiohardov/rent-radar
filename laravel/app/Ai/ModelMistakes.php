@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Services\Feedback;
+namespace App\Ai;
 
 use App\Enums\FeedbackStatus;
 use App\Models\Feedback;

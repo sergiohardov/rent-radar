@@ -1,5 +1,6 @@
 <?php
 
+use App\Ai\AiDescriptionReader;
 use App\Enums\Answer;
 use App\Enums\Currency;
 use App\Enums\EuroTwoRoomChoice;
@@ -12,7 +13,6 @@ use App\Models\ModelCall;
 use App\Models\SearchCriterion;
 use App\Models\Settings;
 use App\Models\User;
-use App\Services\Descriptions\AiDescriptionReader;
 use App\Services\Descriptions\DescribedWish;
 use App\Services\Descriptions\Description;
 use App\Services\Descriptions\MentionedPlace;

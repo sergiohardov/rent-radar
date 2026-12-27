@@ -2,12 +2,12 @@
 
 namespace App\Filament\Pages;
 
+use App\Ai\ModelSpending;
+use App\Ai\OpenAiKey;
 use App\Enums\DailyLimit;
 use App\Filament\Actions\EditBot;
 use App\Filament\Actions\EditOpenAiKey;
 use App\Models\Settings;
-use App\Services\Questions\ModelSpending;
-use App\Services\Questions\OpenAiKey;
 use App\Telegram\BotAccount;
 use BackedEnum;
 use Closure;

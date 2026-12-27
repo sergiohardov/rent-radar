@@ -2,12 +2,12 @@
 
 namespace App\Ai\Agents;
 
+use App\Ai\Correction;
 use App\Enums\Answer;
 use App\Enums\Currency;
 use App\Enums\EuroTwoRoomChoice;
 use App\Enums\Housing;
 use App\Enums\PlaceKind;
-use App\Services\Descriptions\Correction;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Ai\Attributes\MaxTokens;
 use Laravel\Ai\Attributes\Strict;

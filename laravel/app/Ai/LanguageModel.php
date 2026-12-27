@@ -3,7 +3,6 @@
 namespace App\Ai;
 
 use App\Exceptions\ModelFailed;
-use App\Services\Questions\OpenAiKey;
 use Illuminate\Http\Client\RequestException;
 use InvalidArgumentException;
 use Laravel\Ai\Contracts\Agent;

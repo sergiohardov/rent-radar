@@ -2,8 +2,8 @@
 
 namespace App\Filament\Resources\Feedback\Pages;
 
+use App\Ai\ModelMistakes;
 use App\Filament\Resources\Feedback\FeedbackResource;
-use App\Services\Feedback\ModelMistakes;
 use Filament\Actions\Action;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Support\Icons\Heroicon;

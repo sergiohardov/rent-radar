@@ -1,15 +1,12 @@
 <?php
 
-namespace App\Services\Places;
+namespace App\Ai;
 
 use App\Ai\Agents\PlacesAgent;
-use App\Ai\LanguageModel;
-use App\Ai\ModelUsage;
-use App\Ai\Quote;
-use App\Ai\UntrustedText;
 use App\Exceptions\ModelFailed;
 use App\Models\Listing;
 use App\Models\ModelCall;
+use App\Services\Places\PlaceName;
 
 /**
  * Asks a model where the flat is by the words of its owner: OLX names only a large district,

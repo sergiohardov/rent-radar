@@ -1,8 +1,6 @@
 <?php
 
-namespace App\Services\Questions;
-
-use App\Ai\ModelUsage;
+namespace App\Ai;
 
 /**
  * What a model has answered about one listing and what it took.

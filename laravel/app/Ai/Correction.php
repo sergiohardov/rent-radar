@@ -1,7 +1,9 @@
 <?php
 
-namespace App\Services\Descriptions;
+namespace App\Ai;
 
+use App\Services\Descriptions\DescribedWish;
+use App\Services\Descriptions\Description;
 use Illuminate\Support\Str;
 
 /**

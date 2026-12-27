@@ -1,9 +1,7 @@
 <?php
 
-namespace App\Services\Questions;
+namespace App\Ai;
 
-use App\Ai\ModelUsage;
-use App\Ai\Quote;
 use App\Contracts\ListingReader;
 use App\Enums\Answer;
 use App\Exceptions\ModelFailed;

@@ -1,12 +1,8 @@
 <?php
 
-namespace App\Services\Descriptions;
+namespace App\Ai;
 
 use App\Ai\Agents\DescriptionAgent;
-use App\Ai\LanguageModel;
-use App\Ai\ModelReply;
-use App\Ai\ModelUsage;
-use App\Ai\UntrustedText;
 use App\Contracts\DescriptionReader;
 use App\Enums\Answer;
 use App\Enums\Currency;
@@ -18,6 +14,9 @@ use App\Models\Criterion;
 use App\Models\ModelCall;
 use App\Models\SearchCriterion;
 use App\Models\User;
+use App\Services\Descriptions\DescribedWish;
+use App\Services\Descriptions\Description;
+use App\Services\Descriptions\MentionedPlace;
 use Illuminate\Support\Str;
 
 /**

@@ -45,7 +45,7 @@ return [
 
         'openai' => [
             'driver' => 'openai',
-            // Set in the admin panel, see App\Services\Questions\OpenAiKey
+            // Set in the admin panel, see App\Ai\OpenAiKey
             'key' => null,
             'url' => env('OPENAI_URL', 'https://api.openai.com/v1'),
             // OpenAI keeps the texts otherwise

@@ -2,9 +2,9 @@
 
 namespace App\Jobs;
 
+use App\Ai\ReadPlaces;
 use App\Enums\DailyLimit;
 use App\Models\Listing;
-use App\Services\Places\ReadPlaces;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 

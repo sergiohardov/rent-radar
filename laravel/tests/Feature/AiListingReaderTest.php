@@ -1,10 +1,10 @@
 <?php
 
+use App\Ai\AiListingReader;
+use App\Ai\ModelAnswer;
 use App\Enums\Answer;
 use App\Exceptions\ModelFailed;
 use App\Models\Settings;
-use App\Services\Questions\AiListingReader;
-use App\Services\Questions\ModelAnswer;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
