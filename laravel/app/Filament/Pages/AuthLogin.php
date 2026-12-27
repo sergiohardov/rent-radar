@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament\Pages\Auth;
+namespace App\Filament\Pages;
 
 use App\Auth\LoginCodes;
 use DanHarrin\LivewireRateLimiting\Exceptions\TooManyRequestsException;
@@ -25,7 +25,7 @@ use Livewire\Attributes\Locked;
  *
  * @property-read Schema $form
  */
-class Login extends SimplePage
+class AuthLogin extends SimplePage
 {
     use WithRateLimiting;
 

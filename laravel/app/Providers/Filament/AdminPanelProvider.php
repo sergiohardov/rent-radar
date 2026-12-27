@@ -2,7 +2,7 @@
 
 namespace App\Providers\Filament;
 
-use App\Filament\Pages\Auth\Login;
+use App\Filament\Pages\AuthLogin;
 use App\Filament\Pages\ManageSettings;
 use App\Filament\Widgets\TodayWidget;
 use Filament\Http\Middleware\Authenticate;
@@ -37,7 +37,7 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->breadcrumbs(false)
-            ->login(Login::class)
+            ->login(AuthLogin::class)
             ->colors([
                 'primary' => Color::Amber,
             ])
