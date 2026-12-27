@@ -99,7 +99,7 @@ class AuthLogin extends SimplePage
                 ->required()
                 ->maxLength(255)
                 ->autofocus()
-                ->visible(fn (): bool => $this->email === null),
+                ->hidden($this->codeSent(...)),
             OneTimeCodeInput::make('code')
                 ->label(__('admin.login.code'))
                 ->required()
@@ -111,26 +111,24 @@ class AuthLogin extends SimplePage
                     ->label(__('admin.login.back'))
                     ->link()
                     ->action('back'))
-                ->visible(fn (): bool => $this->email !== null),
+                ->visible($this->codeSent(...)),
             Checkbox::make('remember')
                 ->label(__('admin.login.remember'))
-                ->visible(fn (): bool => $this->email !== null),
+                ->visible($this->codeSent(...)),
         ]);
     }
 
     public function content(Schema $schema): Schema
     {
         // Closures, because Filament builds this once per request, before the step changes
-        $isFirstStep = fn (): bool => $this->email === null;
-
         return $schema->components([
             Form::make([EmbeddedSchema::make('form')])
                 ->id('form')
-                ->livewireSubmitHandler(fn (): string => $isFirstStep() ? 'sendCode' : 'logIn')
+                ->livewireSubmitHandler(fn (): string => $this->codeSent() ? 'logIn' : 'sendCode')
                 ->footer([
                     Actions::make([
                         Action::make('submit')
-                            ->label(fn (): string => $isFirstStep() ? __('admin.login.send_code') : __('admin.login.log_in'))
+                            ->label(fn (): string => $this->codeSent() ? __('admin.login.log_in') : __('admin.login.send_code'))
                             ->submit('form'),
                     ])->fullWidth(),
                 ]),
@@ -153,6 +151,12 @@ class AuthLogin extends SimplePage
             'email' => $this->email,
             'minutes' => LoginCodes::LIFETIME_MINUTES,
         ]);
+    }
+
+    /** The second step: the code is asked for, not the email */
+    private function codeSent(): bool
+    {
+        return $this->email !== null;
     }
 
     private function limitByIp(string $field, string $method, int $perMinute): void
