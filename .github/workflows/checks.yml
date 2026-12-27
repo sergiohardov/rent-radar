@@ -37,6 +37,10 @@ jobs:
     env:
       DB_HOST: 127.0.0.1
 
+    defaults:
+      run:
+        working-directory: laravel
+
     steps:
       - uses: actions/checkout@v7
 
@@ -55,7 +59,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ${{ steps.composer.outputs.dir }}
-          key: composer-${{ hashFiles('composer.lock') }}
+          key: composer-${{ hashFiles('laravel/composer.lock') }}
           restore-keys: composer-
 
       - name: Install dependencies

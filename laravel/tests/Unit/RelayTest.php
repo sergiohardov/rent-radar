@@ -2,7 +2,7 @@
 
 defined('RELAY_IN_TESTS') || define('RELAY_IN_TESTS', true);
 
-require_once __DIR__.'/../../deploy/relay/relay.php';
+require_once __DIR__.'/../../../deploy/relay/relay.php';
 
 const RELAY_SECRET = '0123456789abcdef0123456789abcdef';
 
