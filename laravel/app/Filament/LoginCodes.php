@@ -76,16 +76,16 @@ class LoginCodes
     }
 
     /**
-     * One code a minute protects the mailbox. The daily limit stops slow guessing:
+     * One code a minute per address. The daily budget is shared by requests from the same IP:
      * without it five attempts a minute would add up to thousands a day.
      */
     private function secondsToWait(string $address): int
     {
-        $address = Str::lower($address);
+        $address = hash('sha256', Str::lower($address));
 
-        // Seconds and how many codes they allow
+        // The daily quota belongs to the requester, not everyone who knows the email.
         foreach ([60 => 1, 86400 => self::CODES_PER_DAY] as $seconds => $limit) {
-            $key = "admin-login:{$seconds}:{$address}";
+            $key = "admin-login:{$seconds}:{$address}".($seconds === 60 ? '' : ':'.request()->ip());
 
             if (RateLimiter::hit($key, $seconds) > $limit) {
                 return max(1, RateLimiter::availableIn($key));

@@ -30,9 +30,9 @@ class PlaceRequest extends Model
     /**
      * A declined one stays declined: the admin has already looked at it.
      */
-    public static function ask(User $user, City $city, PlaceKind $kind, string $mention): void
+    public static function ask(User $user, City $city, PlaceKind $kind, string $mention): bool
     {
-        DB::transaction(function () use ($user, $city, $kind, $mention) {
+        return DB::transaction(function () use ($user, $city, $kind, $mention) {
             $request = self::createOrFirst([
                 'city_id' => $city->id,
                 'kind' => $kind,
@@ -40,6 +40,8 @@ class PlaceRequest extends Model
             ], ['mention' => $mention]);
 
             $request->users()->syncWithoutDetaching([$user->id]);
+
+            return $request->closed_at === null;
         });
     }
 

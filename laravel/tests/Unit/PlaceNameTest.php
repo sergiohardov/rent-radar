@@ -26,6 +26,8 @@ it('writes a name in one way', function (string $name, string $normalized, ?stri
 it('finds the name of a complex in a text', function (string $name, string $text, bool $isThere) {
     expect(PlaceName::isInText($name, $text))->toBe($isThere);
 })->with([
+    ['ЖК Родос', 'Гарна квартира поруч ЖК Родос', false],
+    ['ЖК Родос', 'Рядом с ЖК «Родос»', false],
     ['ЖК Еллада', 'Оренда студії в ЖК «Эллада»  перша здача', true],
     ['ЖК Акварель 8', 'спальню в ЖК " Акварель -8" Ак. Вильямса', true],
     ['ЖК Акварель 8', 'в новому будинку ЖК Акварель. Квартира', false],

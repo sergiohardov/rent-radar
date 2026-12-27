@@ -190,3 +190,8 @@ it('gives every reason at once, and what is unknown too', function () {
         ->and($result->failed)->toBe([Condition::Price, Condition::Rooms, Condition::Floor])
         ->and($result->unknown)->toBe([Condition::Area]);
 });
+
+it('honours an explicit euro two-room exclusion for any or one room', function (array $range) {
+    $result = checkFlat($range + ['euro_two_room' => EuroTwoRoomChoice::Reject], ['rooms' => 1, 'description' => 'Здам євродвушку']);
+    expect($result->failed)->toContain(Condition::EuroTwoRoom);
+})->with([[[]], [['rooms_min' => 1, 'rooms_max' => 1]]]);

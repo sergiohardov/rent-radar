@@ -12,6 +12,9 @@ class RejectBlockedUsers
 {
     public function __invoke(Nutgram $bot, callable $next): void
     {
+        if (! $bot->chat()?->isPrivate()) {
+            return;
+        }
         $user = User::firstWhere('telegram_id', $bot->userId());
 
         if ($user?->isBlocked()) {

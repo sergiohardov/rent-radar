@@ -159,3 +159,17 @@ it('turns a mistake of the model into a labelled listing', function () {
         ->and($cases['cases'][0]['listing']['description'])->toBe('Без тварин')
         ->and($cases['cases'][0]['expected'])->toBe(["q{$this->cat->id}" => ['no']]);
 });
+
+it('keeps an edit made after opening the search out of the previous complaint', function () {
+    ($this->pressed)("reason:{$this->decision->id}:place");
+    press("search:change:{$this->search->id}");
+    say('Привіт!');
+    expect(Feedback::sole()->comment)->toBeNull();
+});
+
+it('does not reopen a dismissed complaint on another press', function () {
+    ($this->pressed)("reason:{$this->decision->id}:place");
+    Feedback::sole()->update(['status' => FeedbackStatus::Rejected]);
+    ($this->pressed)("reason:{$this->decision->id}:fields");
+    expect(Feedback::sole()->status)->toBe(FeedbackStatus::Rejected);
+});

@@ -186,6 +186,9 @@ final class PlaceFilter
             if ($complex->names->contains(fn (PlaceAlias $alias) => PlaceName::isInText($alias->name, $text))) {
                 return [true];
             }
+            if ($complex->names->contains(fn (PlaceAlias $alias) => PlaceName::isInText($alias->name, $text, includeNearby: true))) {
+                return [null];
+            }
         }
 
         $answers = $this->isNamed($complex, $listing->complex, $listing);

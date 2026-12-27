@@ -190,6 +190,11 @@ it('takes the rest of the city when the person says only where not to live', fun
         ->and(($this->comes)('вул. Канатна')?->unknown->all())->toBe([]);
 });
 
+it('flags a nearby complex as unconfirmed for a wanted place', function () {
+    ($this->wants)(($this->complex)('ЖК Родос', 'вул. Академіка Сахарова'), kind: PlaceKind::Complex);
+    expect(($this->listed)(['street' => 'вул. Канатна', 'description' => 'Поруч ЖК Родос'])?->unknown->all())->toBe([Condition::Place]);
+});
+
 it('leaves out an unwanted complex only by the word of the site', function (array $listing, ?array $unknown) {
     ($this->wants)(($this->complex)('ЖК Родос', 'вул. Академіка Сахарова'), wanted: false, kind: PlaceKind::Complex);
     ($this->complex)('ЖК Альтаїр', 'вул. Академіка Сахарова');

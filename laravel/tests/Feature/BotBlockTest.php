@@ -58,7 +58,7 @@ it('ignores a stranger', function () {
 it('takes a message as a sign that the bot is not blocked', function () {
     $this->user->markBotBlocked();
 
-    app(Nutgram::class)->hearMessage(['text' => '/start', 'from' => ['id' => 1, 'first_name' => 'Олена']])->reply();
+    app(Nutgram::class)->hearMessage(['chat' => ['id' => 1, 'type' => 'private'], 'text' => '/start', 'from' => ['id' => 1, 'first_name' => 'Олена']])->reply();
 
     expect($this->user->refresh()->isReachable())->toBeTrue();
 });
