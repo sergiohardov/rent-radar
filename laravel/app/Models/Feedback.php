@@ -42,7 +42,7 @@ class Feedback extends Model
     public static function give(Decision $decision, FeedbackReason $reason, ?int $criterionId = null): self
     {
         $feedback = self::firstOrNew(['decision_id' => $decision->id]);
-        if ($feedback->exists && $feedback->status === FeedbackStatus::Confirmed) {
+        if ($feedback->exists && $feedback->status !== FeedbackStatus::New && $feedback->reason->isAboutBot()) {
             return $feedback;
         }
 

@@ -14,7 +14,7 @@ use Tests\Fakes\FakeExchangeRates;
 function start(int $telegramId, ?string $code = null, int $messages = 1): FakeNutgram
 {
     return app(Nutgram::class)
-        ->hearMessage([
+        ->hearMessage(['chat' => ['id' => 1, 'type' => 'private'],
             'text' => trim("/start {$code}"),
             'from' => ['id' => $telegramId, 'first_name' => 'Олена'],
         ])

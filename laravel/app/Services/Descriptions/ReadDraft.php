@@ -96,12 +96,16 @@ final class ReadDraft
             return DraftOutcome::Understood;
         }
 
+        if ($description->cities === [] && ! $step->isFirst() && ($chosen = $draft->city ?? $draft->search?->city)) {
+            $description = $description->inCity($chosen)->withPlaces($description->places);
+        }
         $city = $this->city($description);
         if ($city !== null) {
             $description = $this->places->settle($description, $city, $city->id === $draft->city_id ? $draft->current() : null);
         }
 
         $draft->update(['text' => $text, 'description' => $description, 'city_id' => $city?->id]);
+        $draft->setRelation('city', $city);
 
         return DraftOutcome::Understood;
     }

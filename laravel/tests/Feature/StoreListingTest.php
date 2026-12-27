@@ -31,7 +31,7 @@ it('saves a new listing with everything the site said', function () {
         ->and($listing->url)->toEndWith('-34998875.html')
         ->and($listing->title)->toBeNull()
         ->and($listing->description)->toStartWith('Довгострокова оренда без виселення на літо')
-        ->and($listing->address)->toBe('вул. Генуезька, 1Ж корпус 1 · Аркадія')
+        ->and($listing->address)->toBe('вул. Генуезька, 999Т · Аркадія')
         ->and($listing->street)->toBe('вул. Генуезька')
         ->and($listing->district)->toBe('Аркадія')
         ->and($listing->details)->toBe(['Оперативний показ', 'Гарний краєвид', 'Престижний район'])

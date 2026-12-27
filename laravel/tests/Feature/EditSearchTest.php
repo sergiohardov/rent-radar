@@ -156,7 +156,7 @@ it('checks the flats that waited for the end of the change by the new conditions
 
     Queue::assertPushed(MatchListing::class, 1);
     Queue::assertPushed(MatchListing::class, fn (MatchListing $job) => $job->listing->is($waiting->listing));
-    expect(Decision::pluck('id')->all())->toBe([$sent->id, $rejected->id, $fromPause->id]);
+    expect(Decision::orderBy('id')->pluck('id')->all())->toBe([$sent->id, $rejected->id, $fromPause->id]);
 });
 
 it('keeps cards waiting while the person goes on, and lets them go after', function () {

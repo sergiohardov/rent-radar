@@ -21,6 +21,12 @@ final class FieldFilter
         private readonly PlaceFilter $place,
     ) {}
 
+    /** One pass compares many listings or searches at the same exchange rates. */
+    public function forPass(): self
+    {
+        return new self($this->rates->snapshot(), $this->euroTwoRoom, $this->place);
+    }
+
     public function check(Search $search, Listing $listing): FilterResult
     {
         $euro = $this->euroTwoRoomSign($search, $listing);
@@ -60,13 +66,14 @@ final class FieldFilter
     }
 
     /**
-     * Matters only to those who look for two rooms, and in a flat listed as one or two:
+     * Check an explicit exclusion even when no room count was requested. For other searches:
      * three rooms with a kitchen-living room are another flat.
      */
     private function euroTwoRoomSign(Search $search, Listing $listing): ?EuroTwoRoomSign
     {
         $asksForRooms = $search->rooms_min !== null || $search->rooms_max !== null;
-        if (! $asksForRooms || $this->inRange(2, $search->rooms_min, $search->rooms_max) !== true || $listing->rooms > 2) {
+        if ($listing->rooms > 2 || ($search->euro_two_room !== EuroTwoRoomChoice::Reject
+            && (! $asksForRooms || $this->inRange(2, $search->rooms_min, $search->rooms_max) !== true))) {
             return null;
         }
 

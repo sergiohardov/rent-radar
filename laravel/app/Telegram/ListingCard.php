@@ -61,6 +61,7 @@ final class ListingCard
 
         return collect([
             implode("\n", $main),
+            $listing->published_at?->lt(now()->subDays(30)) ? __('card.old') : null,
             $this->wishes($decision, $quotes),
             $unknown->implode("\n"),
             $term !== null ? '⚠️ '.__('card.term', ['quote' => e($term)]) : null,

@@ -11,6 +11,11 @@ use App\Models\Listing;
 use App\Models\ListingAnswer;
 use App\Models\Search;
 use App\Models\SearchCriterion;
+use App\Services\Money\NbuExchangeRates;
+use Illuminate\Http\Client\Factory as HttpFactory;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Tests\Fakes\FakeExchangeRates;
 
 /**
@@ -70,6 +75,40 @@ it('compares a price in dollars once there is a rate', function () {
         ->expectsOutputToContain('Suits: 0 of 1')
         ->expectsOutputToContain('Rejected: 1 of 1')
         ->assertSuccessful();
+});
+
+it('reads rates once for an entire preview and again for the next one', function () {
+    config(['cache.stores.database.connection' => config('database.default')]);
+    $rates = new NbuExchangeRates(app(HttpFactory::class), Cache::store('database'));
+    app()->instance(ExchangeRates::class, $rates);
+    Http::fakeSequence('bank.gov.ua/*')
+        ->push([['cc' => 'USD', 'rate' => 45], ['cc' => 'EUR', 'rate' => 48]])
+        ->push([['cc' => 'USD', 'rate' => 35], ['cc' => 'EUR', 'rate' => 55]]);
+    $rates->refresh();
+    savedFlat($this->city, 'in-dollars-1', ['price' => 400, 'currency' => Currency::Usd]);
+    savedFlat($this->city, 'in-dollars-2', ['price' => 400, 'currency' => Currency::Usd]);
+    savedFlat($this->city, 'in-euros', ['price' => 300, 'currency' => Currency::Eur]);
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+    $this->artisan('searches:preview', ['search' => $this->search->id])
+        ->expectsOutputToContain('Suits: 1 of 3')
+        ->expectsOutputToContain('Rejected: 2 of 3')
+        ->assertSuccessful();
+    $reads = collect(DB::getQueryLog())->filter(fn (array $query) => str_contains($query['query'], 'from `cache`'));
+    DB::disableQueryLog();
+    expect($reads)->toHaveCount(1);
+
+    $rates->refresh();
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+    $this->artisan('searches:preview', ['search' => $this->search->id])
+        ->expectsOutputToContain('Suits: 2 of 3')
+        ->expectsOutputToContain('Rejected: 1 of 3')
+        ->assertSuccessful();
+    $reads = collect(DB::getQueryLog())->filter(fn (array $query) => str_contains($query['query'], 'from `cache`'));
+    DB::disableQueryLog();
+    expect($reads)->toHaveCount(1);
 });
 
 it('checks the required wishes by the saved answers', function () {

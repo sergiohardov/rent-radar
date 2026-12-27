@@ -14,7 +14,7 @@ function sendStart(array $from): FakeNutgram
     $code = Invite::factory()->create()->code;
 
     return app(Nutgram::class)
-        ->hearMessage(['text' => "/start {$code}", 'from' => $from])
+        ->hearMessage(['chat' => ['id' => 1, 'type' => 'private'], 'text' => "/start {$code}", 'from' => $from])
         ->reply();
 }
 

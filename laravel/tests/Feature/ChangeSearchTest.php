@@ -35,12 +35,26 @@ it('pauses the search and changes the same message', function () {
     expect($this->search->refresh()->status)->toBe(SearchStatus::Paused);
 });
 
+it('clears only the unsent catalog decisions of the paused search', function () {
+    $catalog = Decision::factory()->for($this->search)->for(Listing::factory()->state(['status' => 'active']))->create();
+    $sent = Decision::factory()->for($this->search)->for(Listing::factory()->state(['status' => 'active']))->create(['sent_at' => now()]);
+    $legacy = Decision::factory()->for($this->search)->create();
+    $other = Decision::factory()->for($catalog->listing)->create();
+
+    press("search:pause:{$this->id}");
+
+    expect($catalog->fresh())->toBeNull()
+        ->and($sent->fresh())->not->toBeNull()
+        ->and($legacy->fresh())->not->toBeNull()
+        ->and($other->fresh())->not->toBeNull();
+});
+
 it('resumes the search', function () {
     $this->search->update(['status' => SearchStatus::Paused]);
 
     press("search:resume:{$this->id}")
         ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), '<b>Шукаю для вас квартиру</b>')
-            && array_keys(buttonsIn($request)) === ['Змінити', 'Поставити на паузу', 'Видалити'], 1);
+            && array_keys(buttonsIn($request)) === ['Ще', 'Змінити', 'Поставити на паузу', 'Видалити'], 1);
 
     expect($this->search->refresh()->status)->toBe(SearchStatus::Active);
 });
@@ -108,4 +122,13 @@ it('takes a second quick press calmly', function () {
 
     Exceptions::assertNothingReported();
     expect($this->search->refresh()->status)->toBe(SearchStatus::Paused);
+});
+
+it('queues one page for the owner and ignores repeated presses', function () {
+    press("search:more:{$this->id}");
+    press("search:more:{$this->id}");
+    expect($this->search->refresh()->remaining)->toBe(5);
+    press("search:pause:{$this->id}");
+    press("search:more:{$this->id}");
+    expect($this->search->refresh()->remaining)->toBe(0);
 });

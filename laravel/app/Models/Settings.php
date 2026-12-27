@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
 
 /**
  * What an admin changes in the panel. There is only one row.
@@ -32,7 +33,33 @@ class Settings extends Model
 
     public static function current(): self
     {
-        return self::find(self::ONLY_ID) ?? (new self)->forceFill(['id' => self::ONLY_ID]);
+        $request = self::webRequest();
+        $cached = $request?->attributes->get(self::class);
+
+        if ($cached instanceof self) {
+            return clone $cached;
+        }
+
+        $settings = self::find(self::ONLY_ID) ?? (new self)->forceFill(['id' => self::ONLY_ID]);
+        // A clone keeps unsaved changes made by callers out of the request snapshot.
+        $request?->attributes->set(self::class, clone $settings);
+
+        return $settings;
+    }
+
+    protected static function booted(): void
+    {
+        // A change in the panel must be visible even in the same request.
+        static::saved(fn () => self::webRequest()?->attributes->remove(self::class));
+        static::deleted(fn () => self::webRequest()?->attributes->remove(self::class));
+    }
+
+    private static function webRequest(): ?Request
+    {
+        $request = request();
+
+        // Console commands and queue workers must always read fresh settings.
+        return $request->route() === null ? null : $request;
     }
 
     /**

@@ -3,7 +3,12 @@
 namespace App\Console\Commands;
 
 use App\Enums\PollOutcome;
+use App\Enums\SourceName;
+use App\Jobs\ShowResults;
 use App\Models\Feed;
+use App\Models\Search;
+use App\Services\Listings\CheckCards;
+use App\Services\Listings\CitySnapshot;
 use App\Services\Listings\PollFeed;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
@@ -27,12 +32,12 @@ class PollFeeds extends Command
     public function handle(PollFeed $poll): int
     {
         $deadline = now()->addSeconds(self::BUDGET_SECONDS);
-        $feeds = Feed::due()->with('city')->get();
+        Feed::whereNotNull('baseline_at')->whereNotIn('id', Feed::inUse()->select('id'))
+            ->update(['baseline_at' => null, 'next_poll_at' => null, 'read_until_ids' => null]);
+        $feeds = Feed::due()->where(fn ($query) => $query->whereNull('paused_until')->orWhere('paused_until', '<=', now()))->with('city')->get();
 
         if ($feeds->isEmpty()) {
             $this->info('No feed is due.');
-
-            return self::SUCCESS;
         }
 
         $failed = false;
@@ -43,7 +48,9 @@ class PollFeeds extends Command
                 break;
             }
 
-            $result = $poll->poll($feed, $deadline);
+            $result = $feed->source === SourceName::DimRia
+                ? app(CitySnapshot::class)->poll($feed, $deadline)
+                : $poll->poll($feed, $deadline);
             $line = "{$feed->city->name}, {$feed->source->value}: {$result->read} read, {$result->new} new, {$result->outcome->value}";
 
             // The scheduler throws the command output away, so the log is where a poll leaves a trace
@@ -55,6 +62,12 @@ class PollFeeds extends Command
                 $this->info($line);
                 Log::info("Poll {$line}");
             }
+        }
+
+        app(CheckCards::class)->run($deadline);
+
+        foreach (Search::active()->where('remaining', '>', 0)->pluck('id') as $id) {
+            ShowResults::dispatch($id);
         }
 
         return $failed ? self::FAILURE : self::SUCCESS;

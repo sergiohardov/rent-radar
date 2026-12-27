@@ -68,6 +68,14 @@ jobs:
           composer install --no-interaction --no-progress
           php artisan key:generate
 
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+
+      - name: Build landing page
+        working-directory: laravel
+        run: npm ci && npm run build
+
       - name: Code style
         run: composer lint
 

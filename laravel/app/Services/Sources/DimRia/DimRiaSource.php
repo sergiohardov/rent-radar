@@ -9,7 +9,9 @@ use App\Services\Sources\FoundListing;
 use App\Services\Sources\RawListing;
 use App\Services\Sources\SourceHttp;
 use Generator;
+use Illuminate\Support\Carbon;
 use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * DIM.RIA through the site's own endpoints, no key needed: the search gives
@@ -78,6 +80,96 @@ final class DimRiaSource implements ListingSource
                 return;
             }
         }
+    }
+
+    /**
+     * Accept a snapshot only when every page agrees. Above 10,000 the site
+     * truncates the result, so ask for disjoint sets of room counts.
+     *
+     * @param  array<string,mixed>  $params
+     * @return list<int>
+     */
+    public function snapshot(array $params, Carbon $deadline): array
+    {
+        $this->fetch($params); // validate the city
+        $city = array_intersect_key($params, array_flip(['state_id', 'city_id']));
+        $first = $this->page($city, 0, $deadline);
+        $total = $first['count'];
+        $ids = [];
+        $groups = $total > 10000 ? [['to' => 1], ['from' => 2]] : [[]];
+        foreach ($groups as $rooms) {
+            $query = $rooms ? $city + ['characteristic' => [209 => $rooms]] : $city;
+            $batch = $rooms ? $this->page($query, 0, $deadline) : $first;
+            $count = $batch['count'];
+            if ($count > 10000) {
+                throw new RuntimeException('DIM.RIA room group exceeds the page limit');
+            }
+            for ($page = 0; $page * 1000 < $count; $page++) {
+                if ($page > 0) {
+                    $batch = $this->page($query, $page, $deadline);
+                }
+                if ($batch['count'] !== $count || count($batch['items']) !== min(1000, $count - $page * 1000)) {
+                    throw new RuntimeException('Incomplete DIM.RIA page');
+                }
+                foreach ($batch['items'] as $id) {
+                    if (! is_int($id) || $id <= 0 || isset($ids[$id])) {
+                        throw new RuntimeException('Invalid or repeated DIM.RIA id');
+                    }
+                    $ids[$id] = true;
+                }
+            }
+        }
+        if (count($ids) !== $total) {
+            throw new RuntimeException('Incomplete DIM.RIA snapshot');
+        }
+
+        return array_keys($ids);
+    }
+
+    /**
+     * @param  array<string,mixed>  $query
+     * @return array{count:int,items:array<mixed>}
+     */
+    private function page(array $query, int $page, Carbon $deadline): array
+    {
+        $seconds = $deadline->getTimestamp() - now()->getTimestamp();
+        if ($seconds < 1) {
+            throw new RuntimeException('Out of time collecting DIM.RIA ids');
+        }
+        $response = $this->http->request()->timeout(min(10, $seconds))
+            ->get(self::SEARCH_URL, self::QUERY + $query + ['page' => $page, 'limit' => 1000])->throw();
+        $count = $response->json('count');
+        $items = $response->json('items');
+        if (! is_int($count) || $count < 1 || ! is_array($items) || ! array_is_list($items)) {
+            throw new RuntimeException('Empty or malformed DIM.RIA snapshot');
+        }
+
+        return compact('count', 'items');
+    }
+
+    /** Null means a confirmed withdrawal. An unreadable card must be retried. */
+    public function check(int $id, int $cityId, int $seconds): ?RawListing
+    {
+        $card = $this->http->request()->timeout($seconds)->get(self::CARD_URL.$id, ['lang_id' => 4])->throw()->json();
+        if (($card['realty_id'] ?? null) !== $id) {
+            throw new RuntimeException('Missing or unexpected DIM.RIA card id');
+        }
+        if (is_numeric($card['is_delete'] ?? null) && (int) $card['is_delete'] > 0) {
+            return null;
+        }
+        foreach (['city_id', 'realty_type_id', 'advert_type_id'] as $key) {
+            if (! is_int($card[$key] ?? null) || $card[$key] < 1) {
+                throw new RuntimeException('Incomplete DIM.RIA card');
+            }
+        }
+        if (! empty($card['is_delete']) || ! empty($card['is_not_ready_to_publish'])) {
+            throw new RuntimeException('Unconfirmed DIM.RIA card');
+        }
+        if ($card['city_id'] !== $cityId || $card['realty_type_id'] !== 2 || $card['advert_type_id'] !== 3) {
+            return null;
+        }
+
+        return $this->mapper->map($card);
     }
 
     private function read(int $id): ?RawListing

@@ -8,7 +8,10 @@ use App\Models\Decision;
 use App\Models\Listing;
 use App\Models\Place;
 use App\Models\Search;
+use App\Services\Matching\FieldFilter;
 use App\Services\Places\Shape;
+use App\Services\Places\Whereabouts;
+use Illuminate\Support\Facades\DB;
 use Tests\Fakes\FakeCardSender;
 
 // "Up to a kilometre from the park", "between these streets", a point on the map
@@ -96,3 +99,41 @@ it('looks in the place itself when there is nothing to measure from', function (
 
     expect(($this->unknown)(['street' => 'Далека вулиця', 'district' => 'Аркадія']))->toBe([]);
 });
+
+it('reuses found and absent directory geometry across searches in one field filter pass', function (bool $known) {
+    $street = $known ? 'Далека вулиця' : 'Нова вулиця';
+    $reference = ($this->place)('ЖК Якір', null, PlaceKind::Complex, street: $street);
+    $other = Search::factory()->for($this->search->city)->create();
+
+    foreach ([[$this->search, 1000], [$other, 6000]] as [$search, $radius]) {
+        $search->places()->create(['kind' => PlaceKind::Complex, 'mention' => 'ЖК Якір', 'wanted' => true, 'place_id' => $reference->id, 'radius' => $radius]);
+        $search->load('places.place.city', 'places.place.names');
+    }
+
+    $listing = Listing::factory()->for($this->search->city)->create(['street' => 'Близька вулиця', 'complex' => 'ЖК Невідомий'])->load('city');
+    $filter = app(FieldFilter::class);
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    try {
+        $first = $filter->check($this->search, $listing);
+        expect($first->failed)->toBe($known ? [Condition::Place] : [])
+            ->and($first->unknown)->toBe($known ? [] : [Condition::Place])
+            ->and(DB::getQueryLog())->not->toBeEmpty();
+
+        DB::flushQueryLog();
+        $second = $filter->check($other, $listing);
+        expect($second->failed)->toBe([])
+            ->and($second->unknown)->toBe($known ? [] : [Condition::Place])
+            ->and(DB::getQueryLog())->toHaveCount(0);
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+
+    if (! $known) {
+        ($this->place)($street, [at(100, -300), at(100, 300)]);
+        expect(app(Whereabouts::class)->of($reference))->not->toBeNull()
+            ->and(app(FieldFilter::class)->check($this->search, $listing)->unknown)->toBe([]);
+    }
+})->with(['known street' => [true], 'unknown street' => [false]]);

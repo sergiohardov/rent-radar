@@ -5,6 +5,7 @@ namespace App\Services\Sources;
 use GuzzleHttp\Psr7\Uri;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\PendingRequest;
+use InvalidArgumentException;
 use Psr\Http\Message\RequestInterface;
 
 /**
@@ -38,7 +39,14 @@ final class SourceHttp
             return $this->request();
         }
 
+        $uri = new Uri($relay);
+        $loopback = app()->isLocal() && $uri->getHost() === '127.0.0.1' && $uri->getScheme() === 'http';
+        if (! $loopback && ($uri->getScheme() !== 'https' || $uri->getHost() === '')) {
+            throw new InvalidArgumentException('An HTTPS relay URL is required.');
+        }
+
         return $this->request()
+            ->withoutRedirecting()
             // Not in the address: addresses get into logs and into the texts of errors
             ->withHeader('X-Relay-Key', (string) config('sources.relay.key'))
             ->withRequestMiddleware(fn (RequestInterface $request) => $request->withUri(

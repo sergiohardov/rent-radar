@@ -37,6 +37,7 @@ class PreviewSearch extends Command
         $this->info("{$search->city->name}: {$this->conditions($search)}");
 
         $listings = Listing::with('answers')->where('city_id', $search->city_id)
+            ->where(fn ($q) => $q->whereNull('status')->orWhere('status', 'active'))
             ->latest('id')
             ->limit((int) $this->option('limit'))
             // without the site's whole answer, which is large and not needed here
@@ -49,6 +50,7 @@ class PreviewSearch extends Command
         }
 
         $suitable = $rejected = [];
+        $filter = $filter->forPass();
         foreach ($listings as $listing) {
             $result = $filter->check($search, $listing);
 

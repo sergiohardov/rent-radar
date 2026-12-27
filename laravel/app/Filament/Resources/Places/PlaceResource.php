@@ -27,7 +27,6 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -143,7 +142,7 @@ class PlaceResource extends Resource
                     }
 
                     $city = $place->city ?? City::whereKey($get('city_id'))->first();
-                    if ($city !== null && ! app(FindPlaces::class)->find($city, $value, PlaceKind::Street, withHidden: true)->isSure) {
+                    if ($city !== null && ! app(FindPlaces::class)->findSure($city, $value, PlaceKind::Street, withHidden: true)->isSure) {
                         $fail(__('admin.places.unknown_street'));
                     }
                 })
@@ -256,14 +255,19 @@ class PlaceResource extends Resource
     {
         $directory = app(FindPlaces::class);
 
-        return array_values(Place::where('kind', PlaceKind::Complex)->with('city')->get()
-            ->groupBy(fn (Place $place): string => "{$place->city_id} {$place->street}")
-            ->reject(fn (Collection $places): bool => $directory
-                ->find($places[0]->city, (string) $places[0]->street, PlaceKind::Street, withHidden: true)
-                ->isSure)
-            ->flatten()
-            ->pluck('id')
-            ->all());
+        $cities = Place::where('kind', PlaceKind::Complex)->with('city:id')->get(['id', 'city_id', 'street'])->groupBy('city_id');
+        $unknown = [];
+        foreach ($cities as $places) {
+            $streets = $places->map(fn (Place $place): string => (string) $place->street)->unique()->values()->all();
+            $known = array_fill_keys($directory->knownNames($places[0]->city, $streets, PlaceKind::Street, withHidden: true), true);
+            foreach ($places as $place) {
+                if (! isset($known[(string) $place->street])) {
+                    $unknown[] = $place->id;
+                }
+            }
+        }
+
+        return $unknown;
     }
 
     /**

@@ -4,8 +4,10 @@ use App\Filament\LoginCodes;
 use App\Filament\Pages\AuthLogin;
 use App\Mail\LoginCodeMail;
 use App\Models\Admin;
+use Illuminate\Cache\Events\CacheHit;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -93,6 +95,32 @@ it('accepts a code only once', function () {
 
     expect($codes->check('admin@example.com', codeFromEmail()))->not->toBeNull()
         ->and($codes->check('admin@example.com', codeFromEmail()))->toBeNull();
+});
+
+it('only lets one attempt consume the code when two checks overlap', function () {
+    $page = requestCode();
+    $code = codeFromEmail();
+    $key = "admin-login:code:{$this->admin->id}";
+    $overlapped = false;
+    $second = null;
+
+    // Start the other check after the first one has read the hash, before it deletes it.
+    Event::listen(CacheHit::class, function (CacheHit $event) use ($key, $code, &$overlapped, &$second): void {
+        if ($event->key !== $key || $overlapped) {
+            return;
+        }
+
+        $overlapped = true;
+        $second = app(LoginCodes::class)->check('admin@example.com', $code);
+    });
+
+    $page->set('data.code', $code)->call('logIn')
+        ->assertHasNoErrors()
+        ->assertRedirect('/admin');
+
+    expect($overlapped)->toBeTrue()
+        ->and($second)->toBeNull();
+    $this->assertAuthenticatedAs($this->admin);
 });
 
 it('does not accept an old code', function () {

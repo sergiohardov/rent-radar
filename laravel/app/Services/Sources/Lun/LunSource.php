@@ -6,6 +6,7 @@ use App\Contracts\ListingSource;
 use App\Enums\SourceName;
 use App\Exceptions\UnexpectedResponse;
 use App\Services\Sources\FoundListing;
+use App\Services\Sources\RawListing;
 use App\Services\Sources\SourceHttp;
 use Generator;
 use InvalidArgumentException;
@@ -29,6 +30,42 @@ final class LunSource implements ListingSource
         private readonly LunListingMapper $mapper,
     ) {}
 
+    /** @return list<FoundListing> */
+    public function page(int $geoId, int $page): array
+    {
+        $response = $this->http->requestFromUkraine()->timeout(8)
+            ->get(self::URL, self::QUERY + ['geo_id' => $geoId, 'page' => $page])->throw();
+        $items = $response->json('data');
+        if (! is_array($items) || ! array_is_list($items) || (! $items && $page === 1)) {
+            throw UnexpectedResponse::from(SourceName::Lun, $response);
+        }
+        $list = [];
+        foreach ($items as $item) {
+            if (! is_numeric($item['id'] ?? null) || ($item['section_id'] ?? 2) !== 2) {
+                throw UnexpectedResponse::from(SourceName::Lun, $response);
+            }
+            $list[] = new FoundListing((string) $item['id'], fn () => $this->mapper->map($item), isWhole: true);
+        }
+
+        return $list;
+    }
+
+    /** Null is reserved for a confirmed withdrawal. */
+    public function check(string $id, int $seconds): ?RawListing
+    {
+        $response = $this->http->requestFromUkraine()->timeout($seconds)
+            ->get(self::URL.'/'.rawurlencode($id), ['lang' => 'uk']);
+        if ($response->status() === 400 && $response->json('error.message') === 'Realty not found') {
+            return null;
+        }
+        $data = $response->throw()->json('data');
+        if ((string) ($data['id'] ?? '') !== $id || ! is_int($data['section_id'] ?? null)) {
+            throw UnexpectedResponse::from(SourceName::Lun, $response);
+        }
+
+        return $data['section_id'] === 2 ? $this->mapper->map($data) : null;
+    }
+
     /**
      * @param  array<string, mixed>  $params  geo_id, e.g. 10016589 for Odesa
      * @return Generator<int, FoundListing>
@@ -50,21 +87,9 @@ final class LunSource implements ListingSource
     private function listings(int $geoId): Generator
     {
         for ($page = 1; ; $page++) {
-            $response = $this->http->requestFromUkraine()
-                ->get(self::URL, self::QUERY + ['geo_id' => $geoId, 'page' => $page])
-                ->throw();
-
-            // A bot check comes as a web page: it must not look like a city without listings
-            $items = $response->json('data');
-            if (! is_array($items)) {
-                throw UnexpectedResponse::from(SourceName::Lun, $response);
-            }
-
-            foreach ($items as $item) {
-                yield new FoundListing((string) $item['id'], fn () => $this->mapper->map($item), isWhole: true);
-            }
-
-            if ($items === []) {
+            $items = $this->page($geoId, $page);
+            yield from $items;
+            if ($items === [] || $page >= 99) {
                 return;
             }
         }

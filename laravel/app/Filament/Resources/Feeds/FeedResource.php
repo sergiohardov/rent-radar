@@ -2,9 +2,9 @@
 
 namespace App\Filament\Resources\Feeds;
 
-use App\Enums\SourceName;
 use App\Filament\Resources\Feeds\Pages\ListFeeds;
 use App\Models\Feed;
+use App\Models\Listing;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
@@ -14,8 +14,10 @@ use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
+use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\JoinClause;
 
 /**
  * The sites the bot reads, each in each city: whether it works, how often, and turning it off.
@@ -31,14 +33,29 @@ class FeedResource extends Resource
 
     public static function table(Table $table): Table
     {
+        $activeListings = Listing::where('status', 'active')
+            ->selectRaw('source AS listing_source, city_id AS listing_city_id, COUNT(*) AS active_count, MIN(last_checked_at) AS oldest')
+            ->groupBy('source', 'city_id');
+
         return $table
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('city')->orderBy('city_id')->orderBy('id'))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('city')
+                ->leftJoinSub($activeListings, 'listing_stats', fn (JoinClause $join): JoinClause => $join
+                    ->on('feeds.source', '=', 'listing_stats.listing_source')
+                    ->on('feeds.city_id', '=', 'listing_stats.listing_city_id'))
+                ->select('feeds.*')
+                ->selectRaw('COALESCE(listing_stats.active_count, 0) AS active_count, listing_stats.oldest AS oldest')
+                ->withCasts(['active_count' => 'integer']))
+            ->defaultSort('city_id')
             ->paginated(false)
+            ->defaultGroup(Group::make('source')->label(__('admin.feeds.source'))->collapsible()
+                ->getTitleFromRecordUsing(fn (Feed $record): string => $record->source->label()))
+            ->groupingSettingsHidden()
             ->columns([
-                TextColumn::make('source')
-                    ->label(__('admin.feeds.source'))
-                    ->formatStateUsing(fn (SourceName $state): string => $state->label())
-                    ->description(fn (Feed $record): string => $record->city->name),
+                TextColumn::make('city.name')->label(__('admin.feeds.city')),
+                TextColumn::make('active_count')->label(__('admin.feeds.active')),
+                TextColumn::make('oldest')->label(__('admin.feeds.oldest'))
+                    ->dateTime('d.m H:i')->placeholder('—'),
+                TextColumn::make('paused_until')->label(__('admin.feeds.pause'))->dateTime('d.m H:i')->placeholder('—'),
                 ToggleColumn::make('enabled')
                     ->label(__('admin.feeds.enabled')),
                 TextColumn::make('interval_minutes')

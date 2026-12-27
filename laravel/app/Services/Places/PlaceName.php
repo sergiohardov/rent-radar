@@ -69,8 +69,12 @@ final readonly class PlaceName
      * Whether a text says this name after "ЖК". Without it "море" is only the sea. A name with
      * a number is enough by itself: "43 жемчужина".
      */
-    public static function isInText(string $name, string $text): bool
+    public static function isInText(string $name, string $text, bool $includeNearby = false): bool
     {
+        // A nearby complex is a landmark, not necessarily the building itself.
+        if (! $includeNearby) {
+            $text = (string) preg_replace('/\b(?:поруч(?: з| із| зі)?|біля|поблизу|рядом(?: с| со)?|возле|около)\W+(?:ЖК\W+)?[\p{L}\p{N}-]+/iu', ' ', $text);
+        }
         $words = array_filter(self::split($name), fn (string $word) => self::kind($word) === null);
         $name = implode(' ', self::simple(array_values($words)));
         if ($name === '') {

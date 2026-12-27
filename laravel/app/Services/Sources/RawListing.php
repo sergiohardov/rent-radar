@@ -44,5 +44,6 @@ final readonly class RawListing
         public ?string $complex = null,
         public ?bool $isOwner = null,
         public ?string $originalKey = null,
+        public ?CarbonImmutable $actualizedAt = null,
     ) {}
 }

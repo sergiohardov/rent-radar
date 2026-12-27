@@ -8,7 +8,10 @@ use App\Models\Listing;
 use App\Services\Listings\PollFeed;
 use App\Services\Listings\PollResult;
 use App\Services\Sources\DimRia\DimRiaSource;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Queue;
 use Tests\Fakes\FakeListingSource;
 
 /**
@@ -67,6 +70,42 @@ it('reads down to the mark and ten more, then moves the mark', function () {
         // the saved ones are known by their ids, the site is asked only for the new ones
         ->and($site->cards)->toBe(3)
         ->and($feed->refresh()->read_until_ids)->toBe(['103', '102', '101', '100', '99']);
+});
+
+it('reads whole LUN cards without checking whether their IDs are already saved', function () {
+    Queue::fake();
+    $feed = City::factory()->create()->feeds()->create(['source' => SourceName::Lun, 'params' => ['geo_id' => 10016589]]);
+    $item = fn (int $id, int $price = 12000) => ['id' => $id, 'section_id' => 2, 'price' => $price, 'currency' => 'UAH'];
+    $items = [$item(2), $item(1)];
+    Http::fake(function ($request) use (&$items) {
+        return Http::response(['data' => $request['page'] === 1 ? $items : []]);
+    });
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+    try {
+        // Less than nine seconds keeps the extra sweep out of these ordinary polls.
+        $first = pollFeed($feed, seconds: 8);
+        expect([$first->read, $first->new])->toBe([2, 2])
+            ->and($feed->refresh()->read_until_ids)->toBe(['2', '1']);
+
+        $this->travel(1)->minute();
+        $items = [$item(3), $item(2, 9000), $item(1)];
+        $second = pollFeed($feed, seconds: 8);
+        expect([$second->read, $second->new])->toBe([3, 1])
+            ->and($second->outcome)->toBe(PollOutcome::Complete)
+            ->and($feed->refresh()->read_until_ids)->toBe(['3', '2', '1'])
+            ->and(Listing::count())->toBe(3)
+            ->and(Listing::firstWhere('external_id', '2')->price)->toBe(9000);
+
+        $lookups = collect(DB::getQueryLog())->filter(fn (array $query): bool => str_starts_with($query['query'], 'select exists(')
+            && str_contains($query['query'], 'from `listings` where `source`')
+            && str_contains($query['query'], '`external_id`'));
+        expect($lookups)->toBeEmpty();
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
 });
 
 it('finds the mark when its top listing was removed', function () {

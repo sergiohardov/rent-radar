@@ -39,3 +39,13 @@ it('does not send the key to the other sites', function () {
 
     Http::assertSent(fn (Request $request) => $request->url() === 'https://dom.ria.com/' && ! $request->hasHeader('X-Relay-Key'));
 });
+
+it('does not forward a relay key on a redirect', function () {
+    config(['sources.relay' => ['url' => 'https://relay.test/relay.php', 'key' => 'secret-key']]);
+    expect(app(SourceHttp::class)->requestFromUkraine()->getOptions()['allow_redirects'])->toBeFalse();
+});
+
+it('refuses plaintext relay URLs outside local development', function () {
+    config(['sources.relay' => ['url' => 'http://relay.test/relay.php', 'key' => 'secret-key']]);
+    expect(fn () => app(SourceHttp::class)->requestFromUkraine())->toThrow(InvalidArgumentException::class);
+});

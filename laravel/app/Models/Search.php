@@ -13,10 +13,12 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * What a person is looking for. An empty condition means no limit.
  *
+ * @property Carbon|null $started_at
  * @property int $user_id
  * @property SearchStatus $status
  * @property string|null $text what the person wrote, null when the search was not created in the bot
@@ -27,7 +29,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read City $city a search always has a city: city_id is required
  */
 #[Fillable([
-    'user_id', 'city_id', 'status', 'text', 'price_max', 'price_currency', 'rooms_min', 'rooms_max',
+    'started_at', 'remaining', 'user_id', 'city_id', 'status', 'text', 'price_max', 'price_currency', 'rooms_min', 'rooms_max',
     'euro_two_room', 'floor_min', 'floor_max', 'not_last_floor', 'area_min', 'area_max',
 ])]
 class Search extends Model
@@ -84,6 +86,15 @@ class Search extends Model
         return $this->hasMany(Decision::class);
     }
 
+    /**
+     * A changed or paused search must decide again about the unsent catalog cards.
+     * Listings without a status belong to the old feed reader.
+     */
+    public function clearUnsentCatalogDecisions(): void
+    {
+        $this->decisions()->whereNull('sent_at')->whereHas('listing', fn ($query) => $query->whereNotNull('status'))->delete();
+    }
+
     public function isPaused(): bool
     {
         return $this->status === SearchStatus::Paused;
@@ -107,6 +118,8 @@ class Search extends Model
     protected function casts(): array
     {
         return [
+            'started_at' => 'datetime',
+
             'status' => SearchStatus::class,
             'price_currency' => Currency::class,
             'euro_two_room' => EuroTwoRoomChoice::class,

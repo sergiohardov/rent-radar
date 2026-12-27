@@ -39,6 +39,7 @@ final class DimRiaListingMapper
             floor: $this->int($card['floor'] ?? null),
             floorsTotal: $this->int($card['floors_count'] ?? null),
             area: is_numeric($card['total_square_meters'] ?? null) ? (float) $card['total_square_meters'] : null,
+            actualizedAt: $this->kyivTime($card['actualized_at'] ?? null),
             publishedAt: $this->kyivTime($card['publishing_date'] ?? null),
             photoUrls: $this->photoUrls($card),
             details: $this->details($card),

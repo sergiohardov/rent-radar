@@ -25,13 +25,15 @@ final class Verdicts
         $decisions = $listing->decisions()->get()->keyBy('search_id');
         $searches = Search::with('user', 'places.place.city', 'places.place.names')->where('city_id', $listing->city_id)->get();
 
+        $filter = $this->filter->forPass();
+
         return array_values($searches
             // A paused search has nothing to say of a listing it has not seen
             ->filter(fn (Search $search) => ! $search->isPaused() || $decisions->has($search->id))
             ->map(fn (Search $search) => [
                 'search' => $search,
                 'decision' => $decisions->get($search->id),
-                'failed' => $decisions->has($search->id) ? [] : $this->filter->check($search, $listing)->failed,
+                'failed' => $decisions->has($search->id) ? [] : $filter->check($search, $listing)->failed,
             ])
             ->all());
     }

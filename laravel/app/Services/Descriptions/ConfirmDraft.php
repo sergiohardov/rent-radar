@@ -4,6 +4,7 @@ namespace App\Services\Descriptions;
 
 use App\Enums\DecisionStatus;
 use App\Jobs\MatchListing;
+use App\Jobs\ShowResults;
 use App\Models\Criterion;
 use App\Models\Search;
 use App\Models\SearchDraft;
@@ -41,11 +42,14 @@ final class ConfirmDraft
                 ...$draft->description->conditions(),
                 'city_id' => $draft->city->id,
                 'text' => $draft->text,
+                'started_at' => now(),
+                'remaining' => ShowResults::PAGE,
             ])->save();
 
             $this->saveWishes($search, $draft->description);
             $search->places()->delete();
             $search->places()->saveMany($draft->description->search($draft->city)->places);
+            $search->clearUnsentCatalogDecisions();
             $this->matchWaitingAgain($search);
             $draft->delete();
 

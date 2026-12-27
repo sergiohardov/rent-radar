@@ -39,6 +39,14 @@ jobs:
         working-directory: laravel
         run: composer install --no-dev --no-interaction --no-progress
 
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+
+      - name: Build landing page
+        working-directory: laravel
+        run: npm ci && npm run build
+
       - name: Pack
         run: |
           deploy/build.sh rent-radar.tar.gz

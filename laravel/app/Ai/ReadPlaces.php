@@ -57,7 +57,7 @@ final class ReadPlaces
     {
         return Quote::isIn($quote, $text)
             && $this->isSameName($quote, $name)
-            && preg_match('/\b'.self::NEAR.'\W+'.preg_quote($quote, '/').'/iu', $text) !== 1
+            && preg_match('/\b'.self::NEAR.'\W+(?:ЖК\W+)?'.preg_quote($quote, '/').'/iu', $text) !== 1
             && preg_match('/^\W*'.self::NEAR.'\b/iu', $quote) !== 1;
     }
 

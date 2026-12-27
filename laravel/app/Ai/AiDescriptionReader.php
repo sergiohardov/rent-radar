@@ -220,6 +220,11 @@ final class AiDescriptionReader implements DescriptionReader
 
     private function checkLimits(ModelReply $reply): void
     {
+        foreach ($reply->data['cities'] as $city) {
+            if (! is_string($city) || mb_strlen($city) > 80 || preg_match('/[<>\r\n]/u', $city)) {
+                throw new ModelFailed('Invalid city name.', $reply->usage);
+            }
+        }
         foreach (self::LIMITS as $name => [$lowest, $highest]) {
             $min = $reply->data["{$name}_min"] ?? null;
             $max = $reply->data["{$name}_max"] ?? null;

@@ -135,6 +135,11 @@ class FeedbackHandler
         return $decision;
     }
 
+    public function stopWaiting(User $user): void
+    {
+        Cache::forget($this->key($user));
+    }
+
     private function key(User $user): string
     {
         return "feedback-comment:{$user->id}";

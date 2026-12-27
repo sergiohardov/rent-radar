@@ -8,9 +8,11 @@ use App\Enums\SourceName;
 use App\Filament\Resources\Listings\Pages\ListListings;
 use App\Models\Decision;
 use App\Models\Listing;
+use App\Models\ListingAnswer;
 use App\Services\Matching\Verdicts;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Infolists\Components\ImageEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Support\Enums\Width;
@@ -40,8 +42,9 @@ class ListingResource extends Resource
         return $table
             ->modifyQueryUsing(fn (Builder $query): Builder => $query
                 // The answer of the site is long, and the list does not need it
-                ->select(['id', 'source', 'url', 'city_id', 'address', 'price', 'currency', 'rooms', 'floor', 'floors_total', 'area', 'created_at'])
+                ->select(['id', 'status', 'last_checked_at', 'source', 'url', 'city_id', 'address', 'price', 'currency', 'rooms', 'floor', 'floors_total', 'area', 'created_at'])
                 ->withCount(['decisions as sent' => $sent, 'decisions as rejected' => $rejected]))
+            ->recordAction('why')
             ->defaultSort('id', 'desc')
             ->emptyStateHeading(__('admin.listings.none'))
             ->emptyStateDescription(__('admin.listings.none_hint'))
@@ -60,6 +63,8 @@ class ListingResource extends Resource
                     ->description(fn (Listing $record): ?string => $record->siteName() !== $record->source->label()
                         ? (string) __('admin.listings.through', ['site' => $record->source->label()])
                         : null),
+                TextColumn::make('status')->label(__('admin.listings.state'))
+                    ->formatStateUsing(fn (string $state): string => __('admin.listings.states.'.$state))->badge(),
                 TextColumn::make('created_at')
                     ->label(__('admin.listings.found'))
                     ->dateTime('d.m H:i'),
@@ -94,18 +99,28 @@ class ListingResource extends Resource
                 Action::make('why')
                     ->label(__('admin.listings.why'))
                     ->icon(Heroicon::QuestionMarkCircle)
-                    ->modalHeading(self::flat(...))
+                    ->slideOver()
+                    ->modalHeading(fn (Listing $record): string => self::flat($record) ?: $record->siteName())
                     ->modalDescription(__('admin.listings.why_hint'))
                     ->modalWidth(Width::TwoExtraLarge)
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel(__('admin.feedback.close'))
-                    ->schema([
-                        TextEntry::make('verdicts')
-                            ->hiddenLabel()
-                            // The whole of it: the list has loaded only a part
-                            ->state(fn (Listing $record): array => self::verdicts(Listing::whereKey($record->id)->firstOrFail()) ?: [__('admin.listings.no_searches')])
-                            ->listWithLineBreaks(),
-                    ]),
+                    ->schema(function (Listing $record): array {
+                        $listing = Listing::with('answers.criterion')->findOrFail($record->id);
+
+                        return [
+                            ImageEntry::make('photos')->hiddenLabel()->state(array_slice($listing->photo_urls, 0, 6))->imageHeight(100)->wrap(),
+                            TextEntry::make('address')->label(__('admin.listings.location'))->state($listing->address),
+                            TextEntry::make('last_checked_at')->label(__('admin.listings.checked'))->dateTime('d.m.Y H:i'),
+                            TextEntry::make('description')->label(__('admin.listings.description'))->state($listing->description),
+                            TextEntry::make('answers')->label(__('admin.listings.answers'))->listWithLineBreaks()
+                                ->state($listing->answers->map(fn (ListingAnswer $answer): string => $answer->criterion->question.' '.$answer->answer->value.' '.$answer->quote)->all()),
+                            TextEntry::make('verdicts')
+                                ->label(__('admin.listings.why'))
+                                ->state(self::verdicts($listing) ?: [__('admin.listings.no_searches')])
+                                ->listWithLineBreaks(),
+                        ];
+                    }),
             ]);
     }
 

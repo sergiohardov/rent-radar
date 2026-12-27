@@ -31,6 +31,7 @@ $bot->group(function (Nutgram $bot) {
     $bot->onText(__('bot.menu.create_search'), [DraftHandler::class, 'create']);
 
     // The buttons under the search
+    $bot->onCallbackQueryData('search:more:{id}', [MySearchHandler::class, 'more']);
     $bot->onCallbackQueryData('search:pause:{id}', [MySearchHandler::class, 'pause']);
     $bot->onCallbackQueryData('search:resume:{id}', [MySearchHandler::class, 'resume']);
     $bot->onCallbackQueryData('search:change:{id}', [DraftHandler::class, 'change']);

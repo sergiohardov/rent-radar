@@ -1,6 +1,8 @@
 <?php
 
+use App\Ai\ModelSpending;
 use App\Ai\OpenAiKey;
+use App\Enums\DailyLimit;
 use App\Filament\Pages\ManageSettings;
 use App\Models\Admin;
 use App\Models\Invite;
@@ -367,4 +369,40 @@ it('tells when the limit is reached or the model is off', function () {
 
     Settings::sole()->update(['daily_limit_cents' => 0]);
     $this->get('/admin/settings')->assertSee('Вимкнено')->assertDontSee('Вичерпано');
+});
+
+it('reads the settings row only once for the page and sees later changes', function () {
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    $this->get('/admin/settings')->assertSee('@old_bot');
+
+    $reads = collect(DB::getQueryLog())->filter(fn (array $query) => str_contains($query['query'], 'select') && str_contains($query['query'], 'from `settings`'));
+    DB::disableQueryLog();
+    expect($reads)->toHaveCount(1);
+
+    DB::table('settings')->where('id', 1)->update(['bot_username' => 'another_bot']);
+    $this->get('/admin/settings')->assertSee('@another_bot')->assertDontSee('@old_bot');
+});
+
+it('aggregates the exact cost and both counts in one query', function () {
+    // In Kyiv midnight was 22:00 UTC on the previous day.
+    $this->travelTo('2026-12-23 22:30:00');
+    ModelCall::factory()->create(['cost' => 51, 'created_at' => '2026-12-23 22:00:00']);
+    ModelCall::factory()->create(['cost' => 20, 'failed' => true, 'created_at' => '2026-12-23 22:01:00']);
+    ModelCall::factory()->create(['user_id' => User::factory(), 'cost' => 90, 'created_at' => '2026-12-23 22:02:00']);
+    ModelCall::factory()->create(['cost' => 9_000_000, 'created_at' => '2026-12-23 21:59:59']);
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+    $spending = ModelSpending::todayWithin(DailyLimit::Listings);
+    $queryCount = count(DB::getQueryLog());
+    DB::disableQueryLog();
+
+    expect($queryCount)->toBe(1)
+        ->and($spending->usd)->toBe(71 / 1_000_000)
+        ->and($spending->calls)->toBe(2)
+        ->and($spending->failedCalls)->toBe(1)
+        ->and(ModelSpending::todayWithin(DailyLimit::Descriptions)->usd)->toBe(90 / 1_000_000)
+        ->and(ModelSpending::today()->usd)->toBe(161 / 1_000_000);
 });

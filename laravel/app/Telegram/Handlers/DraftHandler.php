@@ -32,6 +32,7 @@ use SergiX44\Nutgram\Telegram\Properties\ParseMode;
 class DraftHandler
 {
     public function __construct(
+        private readonly FeedbackHandler $feedback,
         private readonly MySearchHandler $mySearch,
         private readonly ReadDraft $reader,
         private readonly ConfirmDraft $confirmation,
@@ -54,6 +55,7 @@ class DraftHandler
             return;
         }
 
+        $this->feedback->stopWaiting($user);
         $draft = $user->searchDraft()->firstOrCreate();
         $this->send($bot, $draft, $this->message->text($draft));
     }
@@ -65,6 +67,7 @@ class DraftHandler
     {
         $search = $this->mySearch->pressed($bot, $id);
 
+        $this->feedback->stopWaiting(CurrentUser::of($bot));
         // A search from the seeder has no text, its conditions say the same
         $search->update(['text' => $search->text ?? $this->summary->plain($search)]);
 
@@ -116,6 +119,17 @@ class DraftHandler
             return;
         }
 
+        // Reject obvious wrong-city pins even before the map directory is imported.
+        $centre = match (($draft->city ?? $draft->search?->city)?->name) {
+            'Одеса' => Shape::point(46.48, 30.73),
+            'Київ' => Shape::point(50.45, 30.52),
+            default => null,
+        };
+        if ($centre && $shape->distanceTo($centre) > 50000) {
+            $this->send($bot, $draft, __('draft.place.far'));
+
+            return;
+        }
         $asked = $draft->unclearPlace();
         // There is one point: a new one is in place of the old
         $rest = array_filter($description->places, fn (MentionedPlace $place) => $place !== $asked && $place->kind !== PlaceKind::Point);
@@ -147,7 +161,7 @@ class DraftHandler
             $draft->update([
                 'text' => $draft->textWith($city->name),
                 'city_id' => $city->id,
-                'description' => $this->places->settle($draft->description, $city),
+                'description' => $this->places->settle($draft->description->inCity($city)->withPlaces($draft->description->places), $city),
             ]);
         }
 
@@ -191,9 +205,9 @@ class DraftHandler
             return;
         }
 
-        PlaceRequest::ask($draft->user, $draft->city, $asked->kind, $asked->mention);
+        $open = PlaceRequest::ask($draft->user, $draft->city, $asked->kind, $asked->mention);
         $this->settlePlace($draft, null);
-        $this->show($bot, $draft, __('draft.place.asked', ['mention' => e($asked->mention)]));
+        $this->show($bot, $draft, __($open ? 'draft.place.asked' : 'draft.place.closed', ['mention' => e($asked->mention)]));
     }
 
     public function confirm(Nutgram $bot, string $id, string $version): void

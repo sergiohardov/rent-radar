@@ -15,6 +15,11 @@ final class FakeExchangeRates implements ExchangeRates
         private readonly ?float $eur = 50.0,
     ) {}
 
+    public function snapshot(): self
+    {
+        return $this; // The test rates are immutable.
+    }
+
     public function uahPer(Currency $currency): ?float
     {
         return match ($currency) {
