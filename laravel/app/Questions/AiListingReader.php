@@ -2,6 +2,7 @@
 
 namespace App\Questions;
 
+use App\Ai\Agents\QuestionsAgent;
 use App\Ai\LanguageModel;
 use App\Ai\ModelUsage;
 use App\Ai\UntrustedText;

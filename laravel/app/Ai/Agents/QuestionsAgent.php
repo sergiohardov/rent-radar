@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Questions;
+namespace App\Ai\Agents;
 
 use App\Enums\Answer;
 use Illuminate\Contracts\JsonSchema\JsonSchema;

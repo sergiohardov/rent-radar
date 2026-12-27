@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Places;
+namespace App\Ai\Agents;
 
 use App\Enums\PlaceKind;
 use Illuminate\Contracts\JsonSchema\JsonSchema;

@@ -2,6 +2,7 @@
 
 namespace App\Places;
 
+use App\Ai\Agents\PlacesAgent;
 use App\Ai\LanguageModel;
 use App\Ai\ModelUsage;
 use App\Ai\Quote;

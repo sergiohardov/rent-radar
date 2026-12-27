@@ -2,6 +2,7 @@
 
 namespace App\Descriptions;
 
+use App\Ai\Agents\DescriptionAgent;
 use App\Ai\LanguageModel;
 use App\Ai\ModelReply;
 use App\Ai\ModelUsage;
