@@ -2,8 +2,8 @@
 
 namespace App\Filament\Settings;
 
+use App\Enums\DailyLimit;
 use App\Models\Settings;
-use App\Questions\DailyLimit;
 use App\Questions\ModelSpending;
 use App\Questions\OpenAiKey;
 use App\Telegram\BotAccount;

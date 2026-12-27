@@ -3,16 +3,16 @@
 namespace App\Telegram;
 
 use App\Descriptions\ConfirmDraft;
-use App\Descriptions\DraftOutcome;
-use App\Descriptions\DraftStep;
 use App\Descriptions\MentionedPlace;
 use App\Descriptions\ReadDraft;
 use App\Descriptions\ReadingLimits;
 use App\Descriptions\SettlePlaces;
+use App\Enums\DraftOutcome;
+use App\Enums\DraftStep;
+use App\Enums\PlaceKind;
 use App\Models\City;
 use App\Models\PlaceRequest;
 use App\Models\SearchDraft;
-use App\Places\PlaceKind;
 use App\Places\Shape;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Properties\ChatAction;

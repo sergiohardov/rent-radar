@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
-use App\Money\Currency;
-use App\Places\PlaceKind;
-use App\Sources\SourceName;
+use App\Enums\Currency;
+use App\Enums\PlaceKind;
+use App\Enums\SourceName;
 use Database\Factories\ListingFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;

@@ -12,7 +12,7 @@ return new class extends Migration
         Schema::create('place_requests', function (Blueprint $table) {
             $table->id();
             $table->foreignId('city_id')->constrained()->cascadeOnDelete();
-            // App\Places\PlaceKind
+            // App\Enums\PlaceKind
             $table->string('kind');
             // In the words of the first one, and in a simple form, see PlaceName
             $table->string('mention');

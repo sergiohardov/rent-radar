@@ -2,10 +2,10 @@
 
 namespace Database\Factories;
 
+use App\Enums\Currency;
+use App\Enums\SourceName;
 use App\Models\City;
 use App\Models\Listing;
-use App\Money\Currency;
-use App\Sources\SourceName;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**

@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\PlaceKind;
 use App\Filament\Resources\PlaceRequests\ListPlaceRequests;
 use App\Filament\Resources\PlaceRequests\PlaceRequestResource;
 use App\Jobs\TellPlaceAdded;
@@ -9,7 +10,6 @@ use App\Models\Place;
 use App\Models\PlaceRequest;
 use App\Models\User;
 use App\Places\FindPlaces;
-use App\Places\PlaceKind;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;

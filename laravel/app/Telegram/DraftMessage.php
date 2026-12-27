@@ -2,10 +2,10 @@
 
 namespace App\Telegram;
 
-use App\Descriptions\DraftStep;
+use App\Enums\DraftStep;
+use App\Enums\PlaceKind;
 use App\Models\City;
 use App\Models\SearchDraft;
-use App\Places\PlaceKind;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
 

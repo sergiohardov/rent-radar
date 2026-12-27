@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::create('feeds', function (Blueprint $table) {
             $table->id();
-            // The site, one of App\Sources\SourceName
+            // The site, one of App\Enums\SourceName
             $table->string('source', 20);
             $table->foreignId('city_id')->constrained();
             // How the site names the city, e.g. DIM.RIA's state_id and city_id

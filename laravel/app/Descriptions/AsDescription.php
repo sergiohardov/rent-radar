@@ -3,11 +3,12 @@
 namespace App\Descriptions;
 
 use App\Ai\ModelUsage;
-use App\Matching\EuroTwoRoomChoice;
-use App\Money\Currency;
-use App\Places\PlaceKind;
+use App\Enums\Answer;
+use App\Enums\Currency;
+use App\Enums\EuroTwoRoomChoice;
+use App\Enums\Housing;
+use App\Enums\PlaceKind;
 use App\Places\Shape;
-use App\Questions\Answer;
 use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
 use Illuminate\Database\Eloquent\Model;
 

@@ -2,8 +2,8 @@
 
 namespace App\Filament\Resources\Feeds;
 
+use App\Enums\SourceName;
 use App\Models\Feed;
-use App\Sources\SourceName;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;

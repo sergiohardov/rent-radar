@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Listings;
+namespace App\Enums;
 
 /**
  * How a poll of one feed ended.

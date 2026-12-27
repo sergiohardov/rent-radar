@@ -2,7 +2,7 @@
 
 namespace App\Telegram;
 
-use App\Matching\SearchStatus;
+use App\Enums\SearchStatus;
 use App\Models\Search;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Properties\ParseMode;

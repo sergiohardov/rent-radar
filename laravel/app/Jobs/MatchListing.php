@@ -2,7 +2,7 @@
 
 namespace App\Jobs;
 
-use App\Matching\Condition;
+use App\Enums\Condition;
 use App\Matching\FieldFilter;
 use App\Matching\FilterResult;
 use App\Models\Decision;

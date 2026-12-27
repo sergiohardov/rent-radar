@@ -4,8 +4,8 @@ namespace App\Models;
 
 use App\Descriptions\AsDescription;
 use App\Descriptions\Description;
-use App\Descriptions\DraftStep;
 use App\Descriptions\MentionedPlace;
+use App\Enums\DraftStep;
 use Database\Factories\SearchDraftFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;

@@ -1,7 +1,8 @@
 <?php
 
-use App\Feedback\FeedbackReason;
-use App\Feedback\FeedbackStatus;
+use App\Enums\Answer;
+use App\Enums\FeedbackReason;
+use App\Enums\FeedbackStatus;
 use App\Feedback\ModelMistakes;
 use App\Filament\Resources\Feedback\FeedbackResource;
 use App\Filament\Resources\Feedback\ListFeedback;
@@ -14,7 +15,6 @@ use App\Models\ListingAnswer;
 use App\Models\Search;
 use App\Models\SearchDraft;
 use App\Models\User;
-use App\Questions\Answer;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Support\Carbon;
 use Livewire\Livewire;

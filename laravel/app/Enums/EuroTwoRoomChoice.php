@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Matching;
+namespace App\Enums;
 
 /**
  * What a person who wants two rooms thinks of a euro two-room flat.

@@ -1,16 +1,16 @@
 <?php
 
 use App\Ai\ModelFailed;
+use App\Enums\Condition;
+use App\Enums\PlaceKind;
 use App\Jobs\MatchListing;
 use App\Jobs\ReadListingPlaces;
-use App\Matching\Condition;
 use App\Models\Decision;
 use App\Models\Listing;
 use App\Models\ModelCall;
 use App\Models\Place;
 use App\Models\Search;
 use App\Models\Settings;
-use App\Places\PlaceKind;
 use App\Telegram\CardSender;
 use App\Telegram\ListingCard;
 use Illuminate\Support\Facades\Http;

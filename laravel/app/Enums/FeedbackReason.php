@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Feedback;
+namespace App\Enums;
 
 /**
  * What is wrong with a card, in the words of the buttons.

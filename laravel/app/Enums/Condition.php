@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Matching;
+namespace App\Enums;
 
 /**
  * A condition of a search that code checks against the listing's fields.

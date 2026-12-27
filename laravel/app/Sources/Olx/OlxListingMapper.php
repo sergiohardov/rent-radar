@@ -2,9 +2,9 @@
 
 namespace App\Sources\Olx;
 
-use App\Money\Currency;
+use App\Enums\Currency;
+use App\Enums\SourceName;
 use App\Sources\RawListing;
-use App\Sources\SourceName;
 use Carbon\CarbonImmutable;
 use Carbon\Exceptions\InvalidFormatException;
 

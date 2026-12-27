@@ -1,15 +1,15 @@
 <?php
 
-use App\Matching\Condition;
+use App\Enums\Answer;
+use App\Enums\Condition;
+use App\Enums\Currency;
+use App\Enums\SourceName;
 use App\Models\Criterion;
 use App\Models\Decision;
 use App\Models\Listing;
 use App\Models\ListingAnswer;
 use App\Models\SearchCriterion;
-use App\Money\Currency;
 use App\Money\ExchangeRates;
-use App\Questions\Answer;
-use App\Sources\SourceName;
 use App\Telegram\ListingCard;
 use Tests\Fakes\FakeExchangeRates;
 

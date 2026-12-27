@@ -1,14 +1,14 @@
 <?php
 
-use App\Matching\Condition;
-use App\Matching\EuroTwoRoomChoice;
+use App\Enums\Condition;
+use App\Enums\Currency;
+use App\Enums\EuroTwoRoomChoice;
 use App\Matching\EuroTwoRoomDetector;
 use App\Matching\FieldFilter;
 use App\Matching\FilterResult;
 use App\Matching\PlaceFilter;
 use App\Models\Listing;
 use App\Models\Search;
-use App\Money\Currency;
 use App\Money\ExchangeRates;
 use App\Places\FindPlaces;
 use App\Places\Whereabouts;

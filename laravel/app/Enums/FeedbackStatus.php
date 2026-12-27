@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Feedback;
+namespace App\Enums;
 
 /**
  * What an admin has decided about a complaint.

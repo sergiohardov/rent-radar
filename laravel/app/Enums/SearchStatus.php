@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Matching;
+namespace App\Enums;
 
 enum SearchStatus: string
 {

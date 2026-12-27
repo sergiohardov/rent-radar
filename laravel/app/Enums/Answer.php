@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Questions;
+namespace App\Enums;
 
 enum Answer: string
 {

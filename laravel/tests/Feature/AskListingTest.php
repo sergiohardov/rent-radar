@@ -2,9 +2,9 @@
 
 use App\Ai\ModelFailed;
 use App\Ai\ModelUsage;
+use App\Enums\Answer;
 use App\Models\Listing;
 use App\Models\ModelCall;
-use App\Questions\Answer;
 use App\Questions\AskListing;
 use App\Questions\ListingReader;
 use App\Questions\ModelAnswer;

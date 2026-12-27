@@ -2,6 +2,8 @@
 
 namespace App\Money;
 
+use App\Enums\Currency;
+
 /**
  * How much currencies cost in hryvnias.
  */

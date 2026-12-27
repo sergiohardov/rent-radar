@@ -1,11 +1,11 @@
 <?php
 
+use App\Enums\PlaceKind;
 use App\Filament\Resources\Places\ListPlaces;
 use App\Models\Admin;
 use App\Models\City;
 use App\Models\Place;
 use App\Places\FindPlaces;
-use App\Places\PlaceKind;
 use Filament\Actions\Testing\TestAction;
 use Livewire\Livewire;
 

@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Places;
+namespace App\Enums;
 
 /**
  * What a person names as a place.

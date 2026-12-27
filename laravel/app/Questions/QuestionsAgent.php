@@ -2,6 +2,7 @@
 
 namespace App\Questions;
 
+use App\Enums\Answer;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Ai\Attributes\MaxTokens;
 use Laravel\Ai\Attributes\Strict;

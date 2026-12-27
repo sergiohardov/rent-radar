@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Descriptions;
+namespace App\Enums;
 
 /**
  * What came of reading a draft.

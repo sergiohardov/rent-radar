@@ -2,11 +2,11 @@
 
 namespace App\Sources\DimRia;
 
+use App\Enums\SourceName;
 use App\Sources\FoundListing;
 use App\Sources\ListingSource;
 use App\Sources\RawListing;
 use App\Sources\SourceHttp;
-use App\Sources\SourceName;
 use App\Sources\UnexpectedResponse;
 use Generator;
 use InvalidArgumentException;

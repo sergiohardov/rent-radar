@@ -2,10 +2,10 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\PlaceKind;
 use App\Models\City;
 use App\Places\ImportFromMap;
 use App\Places\MapFailed;
-use App\Places\PlaceKind;
 use Illuminate\Console\Command;
 
 /**

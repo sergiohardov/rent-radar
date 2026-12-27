@@ -2,8 +2,8 @@
 
 namespace App\Console\Commands;
 
-use App\Matching\Condition;
-use App\Matching\EuroTwoRoomChoice;
+use App\Enums\Condition;
+use App\Enums\EuroTwoRoomChoice;
 use App\Matching\FieldFilter;
 use App\Matching\FilterResult;
 use App\Matching\WishFilter;

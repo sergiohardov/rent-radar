@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
+use App\Enums\PlaceKind;
 use App\Jobs\TellPlaceAdded;
-use App\Places\PlaceKind;
 use App\Places\PlaceName;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;

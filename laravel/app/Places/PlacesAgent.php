@@ -2,6 +2,7 @@
 
 namespace App\Places;
 
+use App\Enums\PlaceKind;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Ai\Attributes\MaxTokens;
 use Laravel\Ai\Attributes\Strict;

@@ -2,8 +2,8 @@
 
 namespace Database\Seeders;
 
+use App\Enums\SourceName;
 use App\Models\City;
-use App\Sources\SourceName;
 use Illuminate\Database\Seeder;
 
 /**

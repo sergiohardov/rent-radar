@@ -7,14 +7,15 @@ use App\Ai\ModelFailed;
 use App\Ai\ModelReply;
 use App\Ai\ModelUsage;
 use App\Ai\UntrustedText;
-use App\Matching\EuroTwoRoomChoice;
+use App\Enums\Answer;
+use App\Enums\Currency;
+use App\Enums\EuroTwoRoomChoice;
+use App\Enums\Housing;
+use App\Enums\PlaceKind;
 use App\Models\Criterion;
 use App\Models\ModelCall;
 use App\Models\SearchCriterion;
 use App\Models\User;
-use App\Money\Currency;
-use App\Places\PlaceKind;
-use App\Questions\Answer;
 use Illuminate\Support\Str;
 
 /**

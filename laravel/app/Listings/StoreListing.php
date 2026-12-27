@@ -2,12 +2,12 @@
 
 namespace App\Listings;
 
+use App\Enums\SourceName;
 use App\Jobs\MatchListing;
 use App\Models\City;
 use App\Models\Listing;
 use App\Sources\OriginalKey;
 use App\Sources\RawListing;
-use App\Sources\SourceName;
 use Illuminate\Support\Facades\DB;
 
 /**

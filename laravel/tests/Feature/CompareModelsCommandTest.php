@@ -1,7 +1,7 @@
 <?php
 
 use App\Ai\ModelFailed;
-use App\Questions\Answer;
+use App\Enums\Answer;
 use App\Questions\ListingReader;
 use App\Questions\ModelAnswer;
 use App\Questions\Reading;

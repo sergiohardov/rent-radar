@@ -2,6 +2,7 @@
 
 namespace App\Feedback;
 
+use App\Enums\FeedbackStatus;
 use App\Models\Feedback;
 
 /**

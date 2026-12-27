@@ -6,6 +6,7 @@ use App\Ai\LanguageModel;
 use App\Ai\ModelFailed;
 use App\Ai\ModelUsage;
 use App\Ai\UntrustedText;
+use App\Enums\Answer;
 
 final class AiListingReader implements ListingReader
 {

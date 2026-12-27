@@ -1,10 +1,10 @@
 <?php
 
+use App\Enums\PlaceKind;
+use App\Enums\SourceName;
 use App\Models\City;
 use App\Models\Listing;
 use App\Models\Place;
-use App\Places\PlaceKind;
-use App\Sources\SourceName;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 

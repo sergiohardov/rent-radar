@@ -2,7 +2,7 @@
 
 namespace App\Telegram;
 
-use App\Matching\EuroTwoRoomChoice;
+use App\Enums\EuroTwoRoomChoice;
 use App\Models\Search;
 use App\Models\SearchCriterion;
 use App\Models\SearchPlace;

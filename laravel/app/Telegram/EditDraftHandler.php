@@ -3,6 +3,7 @@
 namespace App\Telegram;
 
 use App\Descriptions\Description;
+use App\Enums\EditTab;
 use App\Models\City;
 use App\Models\SearchDraft;
 use Closure;

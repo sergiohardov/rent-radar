@@ -1,6 +1,6 @@
 <?php
 
-use App\Matching\DecisionStatus;
+use App\Enums\DecisionStatus;
 use App\Models\Decision;
 use App\Models\Feed;
 use App\Models\Feedback;

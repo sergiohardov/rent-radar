@@ -2,6 +2,8 @@
 
 namespace App\Matching;
 
+use App\Enums\EuroTwoRoomSign;
+
 /**
  * Finds a euro two-room flat, a kitchen-living room plus one bedroom, in a
  * listing's text. Sites often list it as one room.

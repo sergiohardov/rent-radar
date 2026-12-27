@@ -2,6 +2,7 @@
 
 namespace App\Places;
 
+use App\Enums\PlaceKind;
 use App\Models\Place;
 
 /**

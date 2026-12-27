@@ -2,7 +2,7 @@
 
 namespace Tests\Fakes;
 
-use App\Money\Currency;
+use App\Enums\Currency;
 use App\Money\ExchangeRates;
 
 /**

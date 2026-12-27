@@ -2,6 +2,7 @@
 
 namespace App\Money;
 
+use App\Enums\Currency;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as Http;

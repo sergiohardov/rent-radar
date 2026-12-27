@@ -2,6 +2,9 @@
 
 namespace App\Matching;
 
+use App\Enums\Condition;
+use App\Enums\EuroTwoRoomChoice;
+use App\Enums\EuroTwoRoomSign;
 use App\Models\Listing;
 use App\Models\Search;
 use App\Money\ExchangeRates;

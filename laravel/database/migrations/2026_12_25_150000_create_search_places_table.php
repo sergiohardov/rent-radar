@@ -14,7 +14,7 @@ return new class extends Migration
             $table->foreignId('search_id')->constrained()->cascadeOnDelete();
             // Empty when the bot does not know such a place
             $table->foreignId('place_id')->nullable()->constrained()->nullOnDelete();
-            // App\Places\PlaceKind
+            // App\Enums\PlaceKind
             $table->string('kind');
             // In the words of the person, and the larger place named with it
             $table->string('mention');

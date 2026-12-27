@@ -2,6 +2,7 @@
 
 namespace App\Matching;
 
+use App\Enums\Condition;
 use App\Models\Decision;
 use App\Models\Listing;
 use App\Models\Search;

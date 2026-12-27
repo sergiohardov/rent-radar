@@ -5,6 +5,7 @@ namespace App\Questions;
 use App\Ai\ModelFailed;
 use App\Ai\ModelUsage;
 use App\Ai\Quote;
+use App\Enums\Answer;
 use App\Models\Listing;
 use App\Models\ModelCall;
 

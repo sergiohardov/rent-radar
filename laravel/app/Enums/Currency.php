@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Money;
+namespace App\Enums;
 
 /**
  * Currencies listing prices come in. A price is an integer amount plus one of these.

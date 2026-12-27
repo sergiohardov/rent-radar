@@ -2,10 +2,10 @@
 
 namespace App\Filament\Resources\Places;
 
+use App\Enums\PlaceKind;
 use App\Models\City;
 use App\Models\Place;
 use App\Places\FindPlaces;
-use App\Places\PlaceKind;
 use App\Places\PlaceName;
 use App\Places\Shape;
 use BackedEnum;

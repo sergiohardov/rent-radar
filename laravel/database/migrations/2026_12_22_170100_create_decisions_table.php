@@ -14,7 +14,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('search_id')->constrained()->cascadeOnDelete();
             $table->foreignId('listing_id')->constrained()->cascadeOnDelete();
-            // What the search asks and the listing does not say, a list of App\Matching\Condition
+            // What the search asks and the listing does not say, a list of App\Enums\Condition
             $table->json('unknown');
             $table->timestamps();
 

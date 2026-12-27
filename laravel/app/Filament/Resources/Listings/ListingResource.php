@@ -2,12 +2,12 @@
 
 namespace App\Filament\Resources\Listings;
 
-use App\Matching\Condition;
-use App\Matching\DecisionStatus;
+use App\Enums\Condition;
+use App\Enums\DecisionStatus;
+use App\Enums\SourceName;
 use App\Matching\Verdicts;
 use App\Models\Decision;
 use App\Models\Listing;
-use App\Sources\SourceName;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Infolists\Components\TextEntry;

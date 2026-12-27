@@ -6,11 +6,11 @@ use App\Ai\ModelFailed;
 use App\Ai\ModelUsage;
 use App\Descriptions\Description;
 use App\Descriptions\DescriptionReader;
-use App\Descriptions\Housing;
-use App\Matching\EuroTwoRoomChoice;
+use App\Enums\Currency;
+use App\Enums\EuroTwoRoomChoice;
+use App\Enums\Housing;
 use App\Models\ModelCall;
 use App\Models\User;
-use App\Money\Currency;
 
 /**
  * Gives the results it was made with, one for each call, and remembers the texts it was shown.

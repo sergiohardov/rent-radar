@@ -3,12 +3,13 @@
 namespace App\Descriptions;
 
 use App\Ai\ModelUsage;
-use App\Matching\EuroTwoRoomChoice;
+use App\Enums\Currency;
+use App\Enums\EuroTwoRoomChoice;
+use App\Enums\Housing;
 use App\Models\City;
 use App\Models\Search;
 use App\Models\SearchCriterion;
 use App\Models\SearchPlace;
-use App\Money\Currency;
 use Illuminate\Database\Eloquent\Collection;
 
 /**

@@ -2,8 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\PollOutcome;
 use App\Listings\PollFeed;
-use App\Listings\PollOutcome;
 use App\Models\Feed;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;

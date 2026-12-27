@@ -2,7 +2,7 @@
 
 use App\Ai\ModelFailed;
 use App\Descriptions\MentionedPlace;
-use App\Places\PlaceKind;
+use App\Enums\PlaceKind;
 use Tests\Fakes\FakeDescriptionReader;
 
 it('says what the model has read wrong', function () {

@@ -1,9 +1,10 @@
 <?php
 
-namespace App\Questions;
+namespace App\Enums;
 
 use App\Mail\DailyLimitMail;
 use App\Models\Settings;
+use App\Questions\ModelSpending;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;

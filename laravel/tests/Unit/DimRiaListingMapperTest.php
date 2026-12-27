@@ -1,8 +1,8 @@
 <?php
 
-use App\Money\Currency;
+use App\Enums\Currency;
+use App\Enums\SourceName;
 use App\Sources\DimRia\DimRiaListingMapper;
-use App\Sources\SourceName;
 
 /**
  * @return array<string, mixed>

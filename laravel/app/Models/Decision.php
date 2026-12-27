@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-use App\Matching\Condition;
-use App\Matching\DecisionStatus;
+use App\Enums\Condition;
+use App\Enums\DecisionStatus;
 use Database\Factories\DecisionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Casts\AsEnumCollection;

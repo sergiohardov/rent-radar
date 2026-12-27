@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
-use App\Feedback\FeedbackReason;
-use App\Feedback\FeedbackStatus;
-use App\Questions\Answer;
+use App\Enums\Answer;
+use App\Enums\FeedbackReason;
+use App\Enums\FeedbackStatus;
 use App\Telegram\ListingCard;
 use App\Telegram\SearchSummary;
 use Illuminate\Database\Eloquent\Attributes\Fillable;

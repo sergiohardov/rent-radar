@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Descriptions;
+namespace App\Enums;
 
 /**
  * What the person wants to rent. The bot looks only for flats for a long time, and has to say so.

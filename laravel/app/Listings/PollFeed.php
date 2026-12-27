@@ -2,6 +2,7 @@
 
 namespace App\Listings;
 
+use App\Enums\PollOutcome;
 use App\Models\Feed;
 use App\Sources\FoundListing;
 use App\Sources\RawListing;

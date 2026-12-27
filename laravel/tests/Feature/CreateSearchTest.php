@@ -2,18 +2,18 @@
 
 use App\Ai\ModelFailed;
 use App\Descriptions\DescribedWish;
-use App\Descriptions\DraftStep;
-use App\Descriptions\Housing;
 use App\Descriptions\MentionedPlace;
-use App\Matching\EuroTwoRoomChoice;
+use App\Enums\Answer;
+use App\Enums\DraftStep;
+use App\Enums\EuroTwoRoomChoice;
+use App\Enums\Housing;
+use App\Enums\PlaceKind;
 use App\Models\City;
 use App\Models\Criterion;
 use App\Models\Place;
 use App\Models\Search;
 use App\Models\SearchDraft;
 use App\Models\User;
-use App\Places\PlaceKind;
-use App\Questions\Answer;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Exceptions;

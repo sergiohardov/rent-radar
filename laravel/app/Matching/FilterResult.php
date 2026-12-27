@@ -2,6 +2,8 @@
 
 namespace App\Matching;
 
+use App\Enums\Condition;
+
 /**
  * How one listing meets the conditions of one search.
  */

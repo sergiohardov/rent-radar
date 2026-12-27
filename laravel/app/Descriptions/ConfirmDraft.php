@@ -2,8 +2,8 @@
 
 namespace App\Descriptions;
 
+use App\Enums\DecisionStatus;
 use App\Jobs\MatchListing;
-use App\Matching\DecisionStatus;
 use App\Models\Criterion;
 use App\Models\Search;
 use App\Models\SearchDraft;

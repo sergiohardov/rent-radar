@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Matching;
+namespace App\Enums;
 
 /**
  * How a listing's text gives away a euro two-room flat.

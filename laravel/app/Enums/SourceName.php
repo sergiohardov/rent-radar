@@ -1,8 +1,9 @@
 <?php
 
-namespace App\Sources;
+namespace App\Enums;
 
 use App\Sources\DimRia\DimRiaSource;
+use App\Sources\ListingSource;
 use App\Sources\Lun\LunSource;
 use App\Sources\Olx\OlxSource;
 

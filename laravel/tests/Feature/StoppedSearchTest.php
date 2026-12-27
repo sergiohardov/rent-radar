@@ -1,8 +1,8 @@
 <?php
 
+use App\Enums\SearchStatus;
 use App\Jobs\AnswerWishes;
 use App\Jobs\SendCard;
-use App\Matching\SearchStatus;
 use App\Models\Decision;
 use App\Models\SearchCriterion;
 use App\Questions\ListingReader;

@@ -2,7 +2,7 @@
 
 namespace App\Descriptions;
 
-use App\Questions\Answer;
+use App\Enums\Answer;
 
 /**
  * Something the code cannot compare, so a model will look for it in the text of a listing.

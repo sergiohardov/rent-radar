@@ -2,11 +2,11 @@
 
 namespace App\Matching;
 
+use App\Enums\Answer;
 use App\Models\Listing;
 use App\Models\ListingAnswer;
 use App\Models\Search;
 use App\Models\SearchCriterion;
-use App\Questions\Answer;
 
 /**
  * Checks the saved answers about a listing against the required wishes of a search.

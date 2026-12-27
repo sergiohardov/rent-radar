@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Descriptions;
+namespace App\Enums;
 
 /**
  * Where the talk about a search has stopped, so what the next message of the person means.

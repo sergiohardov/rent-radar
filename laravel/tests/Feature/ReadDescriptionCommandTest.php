@@ -4,8 +4,8 @@ use App\Ai\ModelFailed;
 use App\Descriptions\DescribedWish;
 use App\Descriptions\DescriptionReader;
 use App\Descriptions\MentionedPlace;
-use App\Matching\EuroTwoRoomChoice;
-use App\Questions\Answer;
+use App\Enums\Answer;
+use App\Enums\EuroTwoRoomChoice;
 use Tests\Fakes\FakeDescriptionReader;
 
 it('prints how the model has understood the person', function () {

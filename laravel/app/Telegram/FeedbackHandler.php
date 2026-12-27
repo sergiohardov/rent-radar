@@ -2,7 +2,7 @@
 
 namespace App\Telegram;
 
-use App\Feedback\FeedbackReason;
+use App\Enums\FeedbackReason;
 use App\Models\Decision;
 use App\Models\Feedback;
 use App\Models\SearchCriterion;

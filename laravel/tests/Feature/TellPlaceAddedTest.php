@@ -1,12 +1,12 @@
 <?php
 
+use App\Enums\PlaceKind;
 use App\Jobs\TellPlaceAdded;
 use App\Models\City;
 use App\Models\PlaceRequest;
 use App\Models\Search;
 use App\Models\SearchDraft;
 use App\Models\User;
-use App\Places\PlaceKind;
 use SergiX44\Nutgram\Telegram\Exceptions\TelegramException;
 
 beforeEach(function () {
