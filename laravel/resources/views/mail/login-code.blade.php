@@ -1,4 +1,4 @@
-{{ __('admin.mail.code', ['code' => $code]) }}
+{{ __('admin.login.mail.code', ['code' => $code]) }}
 
-{{ __('admin.mail.lifetime', ['minutes' => $minutes]) }}
-{{ __('admin.mail.ignore') }}
+{{ __('admin.login.mail.lifetime', ['minutes' => $minutes]) }}
+{{ __('admin.login.mail.ignore') }}

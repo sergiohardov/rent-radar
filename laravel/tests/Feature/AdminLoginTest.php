@@ -51,6 +51,14 @@ it('lets an admin in with the code from the email', function () {
     $this->get('/admin')->assertOk();
 });
 
+it('writes the code in the letter and how long it lives', function () {
+    // The words themselves: a wrong key of a translation would be sent as it is
+    (new LoginCodeMail('012345'))
+        ->assertHasSubject('Код для входу в '.config('app.name'))
+        ->assertSeeInText('Ваш код: 012345')
+        ->assertSeeInText('Він діє 10 хвилин');
+});
+
 it('keeps an admin signed in after the session ends, if asked to', function () {
     requestCode()->set('data.code', codeFromEmail())->set('data.remember', true)->call('logIn');
 
