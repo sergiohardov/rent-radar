@@ -1,5 +1,5 @@
 # Development environment. It mirrors the production shared hosting, which has no Docker.
-# Variables come from .env, see .env.example.
+# The ports can be changed: APP_PORT and FORWARD_DB_PORT, in .env next to this file.
 #
 #   docker compose up -d                        php, scheduler, mariadb
 #   docker compose --profile tunnel up -d       + public HTTPS address for Telegram
@@ -31,10 +31,11 @@ services:
 
   mariadb:
     image: mariadb:11.4
+    # The same as DB_* in .env.example. The image reads them once, when the volume is created
     environment:
-      MARIADB_DATABASE: ${DB_DATABASE:-rent_radar}
-      MARIADB_USER: ${DB_USERNAME:-rent_radar}
-      MARIADB_PASSWORD: ${DB_PASSWORD:-secret}
+      MARIADB_DATABASE: rent_radar
+      MARIADB_USER: rent_radar
+      MARIADB_PASSWORD: secret
       MARIADB_RANDOM_ROOT_PASSWORD: "1"
     ports:
       - "127.0.0.1:${FORWARD_DB_PORT:-3307}:3306"

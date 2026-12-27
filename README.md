@@ -21,7 +21,7 @@ docker compose run --rm node npm run build
 docker compose up -d
 ```
 
-Админка откроется на http://localhost:8080/admin, главной страницы пока нет. Порты меняются в `.env`: `APP_PORT` и `FORWARD_DB_PORT`.
+Админка откроется на http://localhost:8080/admin, главной страницы пока нет. Порты 8080 и 3307 (база) можно сменить: `APP_PORT` и `FORWARD_DB_PORT` в файле `.env` рядом с `compose.yaml`.
 
 ## Telegram-бот
 
