@@ -28,14 +28,14 @@ class LoginCodes
      */
     public function send(string $email): int
     {
-        $admin = $this->findAdmin($email);
+        $admin = Admin::firstWhere('email', $email);
 
         if ($wait = $this->secondsToWait($admin->email ?? $email)) {
             return $wait;
         }
 
         if ($admin !== null) {
-            $code = str_pad((string) random_int(0, 999_999), 6, '0', STR_PAD_LEFT);
+            $code = sprintf('%06d', random_int(0, 999_999));
 
             Cache::put($this->codeKey($admin), $this->hash($code), now()->addMinutes(self::LIFETIME_MINUTES));
             RateLimiter::clear($this->attemptsKey($admin));
@@ -53,7 +53,7 @@ class LoginCodes
      */
     public function check(string $email, string $code): ?Admin
     {
-        $admin = $this->findAdmin($email);
+        $admin = Admin::firstWhere('email', $email);
 
         if ($admin === null) {
             return null;
@@ -83,8 +83,9 @@ class LoginCodes
     {
         $address = Str::lower($address);
 
-        foreach (['minute' => [1, 60], 'day' => [self::CODES_PER_DAY, 86400]] as $period => [$limit, $seconds]) {
-            $key = "admin-login:{$period}:{$address}";
+        // Seconds and how many codes they allow
+        foreach ([60 => 1, 86400 => self::CODES_PER_DAY] as $seconds => $limit) {
+            $key = "admin-login:{$seconds}:{$address}";
 
             if (RateLimiter::hit($key, $seconds) > $limit) {
                 return max(1, RateLimiter::availableIn($key));
@@ -92,11 +93,6 @@ class LoginCodes
         }
 
         return 0;
-    }
-
-    private function findAdmin(string $email): ?Admin
-    {
-        return Admin::firstWhere('email', $email);
     }
 
     /**
