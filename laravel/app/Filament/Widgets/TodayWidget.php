@@ -7,7 +7,7 @@ use App\Enums\FeedbackStatus;
 use App\Models\Decision;
 use App\Models\Feedback;
 use App\Models\Listing;
-use App\Questions\ModelSpending;
+use App\Services\Questions\ModelSpending;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 

@@ -7,10 +7,10 @@ use App\Enums\Answer;
 use App\Enums\Condition;
 use App\Enums\Currency;
 use App\Enums\PlaceKind;
-use App\Listings\RentalTerm;
 use App\Models\Decision;
 use App\Models\Listing;
 use App\Models\SearchCriterion;
+use App\Services\Listings\RentalTerm;
 use Illuminate\Support\Str;
 
 /**

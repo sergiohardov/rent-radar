@@ -1,6 +1,6 @@
 <?php
 
-use App\Sources\OriginalKey;
+use App\Services\Sources\OriginalKey;
 
 it('finds the listing a link leads to', function (string $url, ?string $key) {
     expect(OriginalKey::fromUrl($url))->toBe($key);

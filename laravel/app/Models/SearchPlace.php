@@ -3,9 +3,9 @@
 namespace App\Models;
 
 use App\Casts\AsShape;
-use App\Descriptions\MentionedPlace;
 use App\Enums\PlaceKind;
-use App\Places\Shape;
+use App\Services\Descriptions\MentionedPlace;
+use App\Services\Places\Shape;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;

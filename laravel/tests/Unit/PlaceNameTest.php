@@ -1,6 +1,6 @@
 <?php
 
-use App\Places\PlaceName;
+use App\Services\Places\PlaceName;
 
 it('writes a name in one way', function (string $name, string $normalized, ?string $kind) {
     expect(PlaceName::of($name))->normalized()->toBe($normalized)->kind->toBe($kind);

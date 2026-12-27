@@ -2,11 +2,11 @@
 
 namespace App\Telegram;
 
-use App\Descriptions\Description;
 use App\Enums\Currency;
 use App\Enums\EditTab;
 use App\Models\City;
 use App\Models\SearchDraft;
+use App\Services\Descriptions\Description;
 use Closure;
 use Illuminate\Support\Collection;
 use SergiX44\Nutgram\Telegram\Properties\ButtonStyle;

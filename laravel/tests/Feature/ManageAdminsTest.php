@@ -1,9 +1,9 @@
 <?php
 
-use App\Auth\LoginCodes;
 use App\Filament\Resources\Admins\Pages\ListAdmins;
 use App\Mail\LoginCodeMail;
 use App\Models\Admin;
+use App\Services\Auth\LoginCodes;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Support\Facades\Mail;
 use Livewire\Livewire;

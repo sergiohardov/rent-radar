@@ -4,12 +4,12 @@ namespace App\Console\Commands;
 
 use App\Enums\Condition;
 use App\Enums\EuroTwoRoomChoice;
-use App\Matching\FieldFilter;
-use App\Matching\FilterResult;
-use App\Matching\WishFilter;
 use App\Models\Listing;
 use App\Models\Search;
 use App\Models\SearchPlace;
+use App\Services\Matching\FieldFilter;
+use App\Services\Matching\FilterResult;
+use App\Services\Matching\WishFilter;
 use Illuminate\Console\Command;
 use Illuminate\Support\Collection;
 

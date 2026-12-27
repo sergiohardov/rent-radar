@@ -1,7 +1,5 @@
 <?php
 
-use App\Descriptions\DescribedWish;
-use App\Descriptions\MentionedPlace;
 use App\Enums\Answer;
 use App\Enums\DraftStep;
 use App\Enums\EuroTwoRoomChoice;
@@ -14,6 +12,8 @@ use App\Models\Place;
 use App\Models\Search;
 use App\Models\SearchDraft;
 use App\Models\User;
+use App\Services\Descriptions\DescribedWish;
+use App\Services\Descriptions\MentionedPlace;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Exceptions;

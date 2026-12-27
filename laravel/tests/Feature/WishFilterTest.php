@@ -1,12 +1,12 @@
 <?php
 
 use App\Enums\Answer;
-use App\Matching\WishFilter;
 use App\Models\Criterion;
 use App\Models\Listing;
 use App\Models\ListingAnswer;
 use App\Models\Search;
 use App\Models\SearchCriterion;
+use App\Services\Matching\WishFilter;
 
 /**
  * @return list<string>

@@ -1,6 +1,6 @@
 <?php
 
-use App\Listings\RentalTerm;
+use App\Services\Listings\RentalTerm;
 
 it('quotes what a listing says about its term', function (string $text, string $quote) {
     expect((new RentalTerm)->quote($text))->toBe($quote);

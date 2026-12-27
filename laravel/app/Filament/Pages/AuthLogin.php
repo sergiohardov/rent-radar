@@ -2,7 +2,7 @@
 
 namespace App\Filament\Pages;
 
-use App\Auth\LoginCodes;
+use App\Services\Auth\LoginCodes;
 use DanHarrin\LivewireRateLimiting\Exceptions\TooManyRequestsException;
 use DanHarrin\LivewireRateLimiting\WithRateLimiting;
 use Filament\Actions\Action;

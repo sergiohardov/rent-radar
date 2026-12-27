@@ -6,8 +6,8 @@ use App\Enums\EuroTwoRoomChoice;
 use App\Models\Search;
 use App\Models\SearchCriterion;
 use App\Models\SearchPlace;
-use App\Places\PlaceName;
-use App\Places\Whereabouts;
+use App\Services\Places\PlaceName;
+use App\Services\Places\Whereabouts;
 use Illuminate\Support\Collection;
 
 /**

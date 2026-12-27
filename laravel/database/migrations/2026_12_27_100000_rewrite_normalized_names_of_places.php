@@ -1,6 +1,6 @@
 <?php
 
-use App\Places\PlaceName;
+use App\Services\Places\PlaceName;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 

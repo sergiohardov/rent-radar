@@ -2,11 +2,11 @@
 
 use App\Contracts\ListingSource;
 use App\Exceptions\UnexpectedResponse;
-use App\Sources\DimRia\DimRiaSource;
-use App\Sources\FoundListing;
-use App\Sources\Lun\LunSource;
-use App\Sources\Olx\OlxSource;
-use App\Sources\RawListing;
+use App\Services\Sources\DimRia\DimRiaSource;
+use App\Services\Sources\FoundListing;
+use App\Services\Sources\Lun\LunSource;
+use App\Services\Sources\Olx\OlxSource;
+use App\Services\Sources\RawListing;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 

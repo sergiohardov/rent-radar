@@ -1,6 +1,6 @@
 <?php
 
-use App\Logging\MaskSecrets;
+use App\Services\Logging\MaskSecrets;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;

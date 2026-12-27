@@ -22,8 +22,8 @@ use App\Models\Search;
 use App\Models\SearchCriterion;
 use App\Models\Settings;
 use App\Models\User;
-use App\Questions\ModelAnswer;
-use App\Questions\Reading;
+use App\Services\Questions\ModelAnswer;
+use App\Services\Questions\Reading;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 

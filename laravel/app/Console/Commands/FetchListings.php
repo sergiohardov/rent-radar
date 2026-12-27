@@ -4,7 +4,7 @@ namespace App\Console\Commands;
 
 use App\Enums\SourceName;
 use App\Exceptions\UnexpectedResponse;
-use App\Sources\RawListing;
+use App\Services\Sources\RawListing;
 use Illuminate\Console\Command;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;

@@ -3,7 +3,7 @@
 namespace App\Filament\Actions;
 
 use App\Models\Settings;
-use App\Questions\OpenAiKey;
+use App\Services\Questions\OpenAiKey;
 use SensitiveParameter;
 
 class EditOpenAiKey extends EditSecret

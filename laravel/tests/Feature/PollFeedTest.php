@@ -2,12 +2,12 @@
 
 use App\Enums\PollOutcome;
 use App\Enums\SourceName;
-use App\Listings\PollFeed;
-use App\Listings\PollResult;
 use App\Models\City;
 use App\Models\Feed;
 use App\Models\Listing;
-use App\Sources\DimRia\DimRiaSource;
+use App\Services\Listings\PollFeed;
+use App\Services\Listings\PollResult;
+use App\Services\Sources\DimRia\DimRiaSource;
 use Illuminate\Support\Facades\Log;
 use Tests\Fakes\FakeListingSource;
 

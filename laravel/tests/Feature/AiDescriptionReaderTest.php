@@ -1,9 +1,5 @@
 <?php
 
-use App\Descriptions\AiDescriptionReader;
-use App\Descriptions\DescribedWish;
-use App\Descriptions\Description;
-use App\Descriptions\MentionedPlace;
 use App\Enums\Answer;
 use App\Enums\Currency;
 use App\Enums\EuroTwoRoomChoice;
@@ -16,6 +12,10 @@ use App\Models\ModelCall;
 use App\Models\SearchCriterion;
 use App\Models\Settings;
 use App\Models\User;
+use App\Services\Descriptions\AiDescriptionReader;
+use App\Services\Descriptions\DescribedWish;
+use App\Services\Descriptions\Description;
+use App\Services\Descriptions\MentionedPlace;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;

@@ -2,7 +2,7 @@
 
 namespace App\Mail;
 
-use App\Auth\LoginCodes;
+use App\Services\Auth\LoginCodes;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;

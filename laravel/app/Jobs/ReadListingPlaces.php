@@ -4,7 +4,7 @@ namespace App\Jobs;
 
 use App\Enums\DailyLimit;
 use App\Models\Listing;
-use App\Places\ReadPlaces;
+use App\Services\Places\ReadPlaces;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 

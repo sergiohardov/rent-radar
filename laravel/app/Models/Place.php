@@ -4,8 +4,8 @@ namespace App\Models;
 
 use App\Casts\AsShape;
 use App\Enums\PlaceKind;
-use App\Places\PlaceName;
-use App\Places\Shape;
+use App\Services\Places\PlaceName;
+use App\Services\Places\Shape;
 use Database\Factories\PlaceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;

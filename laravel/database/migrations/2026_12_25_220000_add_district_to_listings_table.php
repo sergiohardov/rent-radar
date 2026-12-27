@@ -1,6 +1,6 @@
 <?php
 
-use App\Sources\DimRia\DimRiaListingMapper;
+use App\Services\Sources\DimRia\DimRiaListingMapper;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;

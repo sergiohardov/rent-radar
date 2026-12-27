@@ -1,11 +1,11 @@
 <?php
 
 use App\Contracts\DescriptionReader;
-use App\Descriptions\DescribedWish;
-use App\Descriptions\MentionedPlace;
 use App\Enums\Answer;
 use App\Enums\EuroTwoRoomChoice;
 use App\Exceptions\ModelFailed;
+use App\Services\Descriptions\DescribedWish;
+use App\Services\Descriptions\MentionedPlace;
 use Tests\Fakes\FakeDescriptionReader;
 
 it('prints how the model has understood the person', function () {

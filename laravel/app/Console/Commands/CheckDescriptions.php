@@ -3,11 +3,11 @@
 namespace App\Console\Commands;
 
 use App\Contracts\DescriptionReader;
-use App\Descriptions\DescribedWish;
-use App\Descriptions\Description;
-use App\Descriptions\MentionedPlace;
 use App\Exceptions\ModelFailed;
 use App\Models\SearchDraft;
+use App\Services\Descriptions\DescribedWish;
+use App\Services\Descriptions\Description;
+use App\Services\Descriptions\MentionedPlace;
 use BackedEnum;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;

@@ -2,7 +2,7 @@
 
 namespace App\Contracts;
 
-use App\Sources\FoundListing;
+use App\Services\Sources\FoundListing;
 
 /**
  * A listing site. Each site is one class; adding a site does not change how listings are processed.

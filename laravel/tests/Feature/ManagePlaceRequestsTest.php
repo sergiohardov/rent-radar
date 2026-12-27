@@ -9,7 +9,7 @@ use App\Models\City;
 use App\Models\Place;
 use App\Models\PlaceRequest;
 use App\Models\User;
-use App\Places\FindPlaces;
+use App\Services\Places\FindPlaces;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;

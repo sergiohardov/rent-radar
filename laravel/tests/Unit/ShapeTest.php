@@ -1,6 +1,6 @@
 <?php
 
-use App\Places\Shape;
+use App\Services\Places\Shape;
 
 it('finds the corners where streets meet', function () {
     $north = new Shape([[[46.49, 30.70], [46.49, 30.74]]]);

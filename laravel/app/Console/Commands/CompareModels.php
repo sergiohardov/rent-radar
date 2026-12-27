@@ -5,8 +5,8 @@ namespace App\Console\Commands;
 use App\Enums\Answer;
 use App\Exceptions\ModelFailed;
 use App\Models\Listing;
-use App\Questions\AskListing;
-use App\Questions\ModelScore;
+use App\Services\Questions\AskListing;
+use App\Services\Questions\ModelScore;
 use Illuminate\Console\Command;
 
 /**

@@ -5,7 +5,7 @@ use App\Enums\SourceName;
 use App\Models\City;
 use App\Models\Feed;
 use App\Models\Search;
-use App\Sources\DimRia\DimRiaSource;
+use App\Services\Sources\DimRia\DimRiaSource;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Log;

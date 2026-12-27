@@ -4,7 +4,7 @@ namespace App\Models;
 
 use App\Enums\PlaceKind;
 use App\Jobs\TellPlaceAdded;
-use App\Places\PlaceName;
+use App\Services\Places\PlaceName;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;

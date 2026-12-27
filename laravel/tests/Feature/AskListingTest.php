@@ -6,9 +6,9 @@ use App\Enums\Answer;
 use App\Exceptions\ModelFailed;
 use App\Models\Listing;
 use App\Models\ModelCall;
-use App\Questions\AskListing;
-use App\Questions\ModelAnswer;
-use App\Questions\Reading;
+use App\Services\Questions\AskListing;
+use App\Services\Questions\ModelAnswer;
+use App\Services\Questions\Reading;
 use Tests\Fakes\FakeListingReader;
 
 function checkedAnswer(string $description, Answer $answer, ?string $quote): ModelAnswer

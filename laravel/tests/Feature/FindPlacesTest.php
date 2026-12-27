@@ -3,8 +3,8 @@
 use App\Enums\PlaceKind;
 use App\Models\City;
 use App\Models\Place;
-use App\Places\FindPlaces;
-use App\Places\PlaceName;
+use App\Services\Places\FindPlaces;
+use App\Services\Places\PlaceName;
 
 function place(City $city, string $name, string ...$others): Place
 {

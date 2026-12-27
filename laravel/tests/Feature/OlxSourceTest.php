@@ -2,8 +2,8 @@
 
 use App\Enums\Currency;
 use App\Enums\SourceName;
-use App\Sources\Olx\OlxSource;
-use App\Sources\RawListing;
+use App\Services\Sources\Olx\OlxSource;
+use App\Services\Sources\RawListing;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 

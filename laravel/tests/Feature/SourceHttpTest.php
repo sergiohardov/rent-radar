@@ -1,6 +1,6 @@
 <?php
 
-use App\Sources\SourceHttp;
+use App\Services\Sources\SourceHttp;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 

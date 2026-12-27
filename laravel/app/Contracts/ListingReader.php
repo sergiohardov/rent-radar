@@ -3,7 +3,7 @@
 namespace App\Contracts;
 
 use App\Exceptions\ModelFailed;
-use App\Questions\Reading;
+use App\Services\Questions\Reading;
 
 /**
  * A language model that answers questions about the text of a listing.

@@ -2,10 +2,10 @@
 
 namespace App\Telegram\Handlers;
 
-use App\Descriptions\Description;
 use App\Enums\EditTab;
 use App\Models\City;
 use App\Models\SearchDraft;
+use App\Services\Descriptions\Description;
 use App\Telegram\EditPanel;
 use App\Telegram\PressedMessage;
 use App\Telegram\SearchSummary;
