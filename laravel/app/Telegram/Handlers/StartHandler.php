@@ -3,7 +3,7 @@
 namespace App\Telegram\Handlers;
 
 use App\Models\Invite;
-use App\Models\User;
+use App\Telegram\CurrentUser;
 use App\Telegram\Menu;
 use App\Telegram\SampleCard;
 use SergiX44\Nutgram\Nutgram;
@@ -29,7 +29,7 @@ class StartHandler
         ];
 
         // People inside need no invite, their name may have changed
-        $user = User::firstWhere('telegram_id', $from->id);
+        $user = CurrentUser::get($bot);
 
         if ($user !== null) {
             $user->update($profile);

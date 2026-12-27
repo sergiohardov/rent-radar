@@ -96,7 +96,7 @@ class MySearchHandler
                 $search->update($status === SearchStatus::Active
                     ? ['status' => $status, 'started_at' => now(), 'remaining' => ShowResults::PAGE]
                     : ['status' => $status, 'remaining' => 0]);
-                $search->decisions()->whereNull('sent_at')->whereHas('listing', fn ($query) => $query->whereNotNull('status'))->delete();
+                $search->clearUnsentCatalogDecisions();
             });
         }
         $this->show($bot, $search);

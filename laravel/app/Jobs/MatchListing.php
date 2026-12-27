@@ -9,6 +9,7 @@ use App\Models\Listing;
 use App\Models\Search;
 use App\Services\Matching\FieldFilter;
 use App\Services\Matching\FilterResult;
+use Carbon\CarbonInterface;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
@@ -43,6 +44,21 @@ class MatchListing implements ShouldQueue
         $this->started = $started;
     }
 
+    /** A general match is only useful for events after the city's baseline. Requested cards
+     *  still go through dispatch() with their search id, even if the listing is older.
+     */
+    public static function dispatchForEvent(Listing $listing, ?CarbonInterface $baseline): void
+    {
+        if ($baseline === null || self::hasEventAfter($listing, $baseline)) {
+            self::dispatch($listing);
+        }
+    }
+
+    private static function hasEventAfter(Listing $listing, CarbonInterface $since): bool
+    {
+        return $listing->created_at?->gt($since) || $listing->last_changed_at?->gt($since);
+    }
+
     public function handle(FieldFilter $filter): void
     {
         $baseline = null;
@@ -52,18 +68,21 @@ class MatchListing implements ShouldQueue
             if (! $baseline || $this->listing->status !== 'active' || ! $this->listing->last_checked_at?->gte(now()->subHours(48))) {
                 return;
             }
+            if ($this->searchId === null && ! self::hasEventAfter($this->listing, $baseline)) {
+                return;
+            }
         }
         $suits = [];
         $askForPlace = [];
 
+        $filter = $filter->forPass();
         foreach (Search::active()->when($this->searchId, fn ($query) => $query->whereKey($this->searchId))->with('places.place.city', 'places.place.names')->where('city_id', $this->listing->city_id)->lazyById() as $search) {
             $start = $search->started_at ?? $search->created_at ?? now();
             if ($this->searchId !== null && $this->started !== $search->started_at?->getTimestamp()) {
                 continue;
             }
             if ($this->searchId === null && $baseline
-                && ! ($this->listing->created_at?->gt($baseline) && $this->listing->created_at->gt($start))
-                && ! $this->listing->last_changed_at?->gt(max($baseline, $start))) {
+                && ! self::hasEventAfter($this->listing, max($baseline, $start))) {
                 continue;
             }
             $result = $filter->check($search, $this->listing);

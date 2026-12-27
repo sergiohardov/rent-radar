@@ -52,15 +52,11 @@ final class StoreListing
 
                 return;
             }
-            $listing->fill($this->fields($raw));
-            $changed = $returning || $listing->isDirty(array_diff(array_keys($this->fields($raw)), ['published_at', 'photo_urls', 'url']));
+            $changed = $this->fillFields($listing, $raw) || $returning;
             if ($changed && $previous && $feed->baseline_at && $previous->gte($feed->baseline_at)) {
                 $listing->last_changed_at = $at;
             }
-            if ($listing->isDirty(self::TEXT)) {
-                $listing->text_places = null;
-                $listing->answers()->delete();
-            }
+            $this->forgetReadingIfTextChanged($listing);
             $listing->fill([
                 'status' => 'active', 'inactive_at' => null,
                 'next_check_at' => $listing->missing ? $at->copy()->addHour() : $at->copy()->addDay(),
@@ -70,7 +66,7 @@ final class StoreListing
             if ($first || $changed) {
                 $waiting = $listing->decisions()->whereNull('sent_at')->where('status', 'approved')->with('search')->get();
                 $listing->decisions()->whereNull('sent_at')->delete();
-                MatchListing::dispatch($listing);
+                MatchListing::dispatchForEvent($listing, $feed->baseline_at);
                 // A requested card may have changed during the final freshness check.
                 // It still belongs to that page even if it predates the new search.
                 foreach ($waiting as $decision) {
@@ -116,25 +112,38 @@ final class StoreListing
     {
         DB::transaction(function () use ($raw) {
             $listing = Listing::where('source', $raw->source)->where('external_id', $raw->externalId)->lockForUpdate()->sole();
-            $listing->fill($this->fields($raw));
-
-            // The time and the links to the photos decide nothing
-            if (! $listing->isDirty(array_diff(array_keys($this->fields($raw)), ['published_at', 'photo_urls', 'url']))) {
+            if (! $this->fillFields($listing, $raw)) {
                 Listing::whereKey($listing->id)->update(['published_at' => $listing->published_at]);
 
                 return;
             }
 
-            if ($listing->isDirty(self::TEXT)) {
-                $listing->text_places = null;
-                $listing->answers()->delete();
-            }
+            $this->forgetReadingIfTextChanged($listing);
             $listing->fill(['raw' => $raw->raw])->save();
 
             // A sent card stays: one flat is one card. The rest were decided by what is no longer true
             $listing->decisions()->whereNull('sent_at')->delete();
             MatchListing::dispatch($listing);
         });
+    }
+
+    /**
+     * Fills the card and reports whether anything but publication time and links changed.
+     */
+    private function fillFields(Listing $listing, RawListing $raw): bool
+    {
+        $fields = $this->fields($raw);
+        $listing->fill($fields);
+
+        return $listing->isDirty(array_diff(array_keys($fields), ['published_at', 'photo_urls', 'url']));
+    }
+
+    private function forgetReadingIfTextChanged(Listing $listing): void
+    {
+        if ($listing->isDirty(self::TEXT)) {
+            $listing->text_places = null;
+            $listing->answers()->delete();
+        }
     }
 
     /**

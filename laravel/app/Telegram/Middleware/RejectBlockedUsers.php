@@ -2,7 +2,7 @@
 
 namespace App\Telegram\Middleware;
 
-use App\Models\User;
+use App\Telegram\CurrentUser;
 use SergiX44\Nutgram\Nutgram;
 
 /**
@@ -15,14 +15,18 @@ class RejectBlockedUsers
         if (! $bot->chat()?->isPrivate()) {
             return;
         }
-        $user = User::firstWhere('telegram_id', $bot->userId());
+        $user = CurrentUser::load($bot);
 
-        if ($user?->isBlocked()) {
-            $bot->sendMessage(__('bot.blocked'));
+        try {
+            if ($user?->isBlocked()) {
+                $bot->sendMessage(__('bot.blocked'));
 
-            return;
+                return;
+            }
+
+            $next($bot);
+        } finally {
+            CurrentUser::forget($bot);
         }
-
-        $next($bot);
     }
 }

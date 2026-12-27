@@ -23,7 +23,7 @@ final class Whereabouts
             return $place->shape;
         }
 
-        $found = $this->directory->find($place->city, $place->street, PlaceKind::Street, withHidden: true);
+        $found = $this->directory->findSure($place->city, $place->street, PlaceKind::Street, withHidden: true);
 
         return $found->isSure && $found->places->count() === 1 ? $found->places[0]->shape : null;
     }

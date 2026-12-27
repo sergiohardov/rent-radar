@@ -86,6 +86,15 @@ class Search extends Model
         return $this->hasMany(Decision::class);
     }
 
+    /**
+     * A changed or paused search must decide again about the unsent catalog cards.
+     * Listings without a status belong to the old feed reader.
+     */
+    public function clearUnsentCatalogDecisions(): void
+    {
+        $this->decisions()->whereNull('sent_at')->whereHas('listing', fn ($query) => $query->whereNotNull('status'))->delete();
+    }
+
     public function isPaused(): bool
     {
         return $this->status === SearchStatus::Paused;

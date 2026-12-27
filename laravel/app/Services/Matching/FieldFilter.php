@@ -21,6 +21,12 @@ final class FieldFilter
         private readonly PlaceFilter $place,
     ) {}
 
+    /** One pass compares many listings or searches at the same exchange rates. */
+    public function forPass(): self
+    {
+        return new self($this->rates->snapshot(), $this->euroTwoRoom, $this->place);
+    }
+
     public function check(Search $search, Listing $listing): FilterResult
     {
         $euro = $this->euroTwoRoomSign($search, $listing);

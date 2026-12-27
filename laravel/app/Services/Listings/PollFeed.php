@@ -149,7 +149,9 @@ final class PollFeed
      */
     private function saveIfNew(FoundListing $found, Feed $feed): bool
     {
-        $isSaved = $this->store->isSaved($feed->source, $found->externalId);
+        // A whole LUN card goes through fromList, which already finds out whether it is new.
+        $isSaved = ! ($feed->source === SourceName::Lun && $found->isWhole)
+            && $this->store->isSaved($feed->source, $found->externalId);
         if ($isSaved && ! $found->isWhole) {
             return false;
         }

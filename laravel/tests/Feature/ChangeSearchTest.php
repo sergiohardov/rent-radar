@@ -35,6 +35,20 @@ it('pauses the search and changes the same message', function () {
     expect($this->search->refresh()->status)->toBe(SearchStatus::Paused);
 });
 
+it('clears only the unsent catalog decisions of the paused search', function () {
+    $catalog = Decision::factory()->for($this->search)->for(Listing::factory()->state(['status' => 'active']))->create();
+    $sent = Decision::factory()->for($this->search)->for(Listing::factory()->state(['status' => 'active']))->create(['sent_at' => now()]);
+    $legacy = Decision::factory()->for($this->search)->create();
+    $other = Decision::factory()->for($catalog->listing)->create();
+
+    press("search:pause:{$this->id}");
+
+    expect($catalog->fresh())->toBeNull()
+        ->and($sent->fresh())->not->toBeNull()
+        ->and($legacy->fresh())->not->toBeNull()
+        ->and($other->fresh())->not->toBeNull();
+});
+
 it('resumes the search', function () {
     $this->search->update(['status' => SearchStatus::Paused]);
 

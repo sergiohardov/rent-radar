@@ -69,6 +69,7 @@ class ShowResults implements ShouldBeUnique, ShouldQueue
         $selected = [];
         $count = 0;
         $seen = [];
+        $filter = $filter->forPass();
         foreach ($query->lazy(100) as $listing) {
             $listing->setRelation('city', $search->city);
             if ($listing->original_key && isset($seen[$listing->original_key])) {

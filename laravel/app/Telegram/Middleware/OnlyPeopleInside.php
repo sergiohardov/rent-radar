@@ -2,7 +2,6 @@
 
 namespace App\Telegram\Middleware;
 
-use App\Models\User;
 use App\Telegram\CurrentUser;
 use SergiX44\Nutgram\Nutgram;
 
@@ -18,7 +17,7 @@ class OnlyPeopleInside
             return;
         }
 
-        $user = User::firstWhere('telegram_id', $bot->userId());
+        $user = CurrentUser::get($bot);
 
         if ($user === null) {
             $bot->sendMessage(__('bot.closed'));
@@ -26,7 +25,6 @@ class OnlyPeopleInside
             return;
         }
 
-        CurrentUser::remember($bot, $user);
         $next($bot);
     }
 }

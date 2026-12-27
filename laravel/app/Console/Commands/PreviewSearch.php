@@ -50,6 +50,7 @@ class PreviewSearch extends Command
         }
 
         $suitable = $rejected = [];
+        $filter = $filter->forPass();
         foreach ($listings as $listing) {
             $result = $filter->check($search, $listing);
 

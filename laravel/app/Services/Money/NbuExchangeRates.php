@@ -25,10 +25,20 @@ final class NbuExchangeRates implements ExchangeRates
 
     private const TIMEOUT_SECONDS = 5;
 
+    /** @var array<string, float>|null */
+    private ?array $snapshotRates = null;
+
     public function __construct(
         private readonly Http $http,
         private readonly Cache $cache,
+        private readonly bool $forPass = false,
     ) {}
+
+    public function snapshot(): ExchangeRates
+    {
+        // The normal service stays live, even when a queue worker holds it between jobs.
+        return new self($this->http, $this->cache, forPass: true);
+    }
 
     public function uahPer(Currency $currency): ?float
     {
@@ -36,7 +46,18 @@ final class NbuExchangeRates implements ExchangeRates
             return 1.0;
         }
 
-        return $this->cache->get(self::CACHE_KEY)[$currency->value] ?? null;
+        return $this->rates()[$currency->value] ?? null;
+    }
+
+    /** @return array<string, float> */
+    private function rates(): array
+    {
+        if (! $this->forPass) {
+            return $this->cache->get(self::CACHE_KEY) ?? [];
+        }
+
+        // An empty array remembers a cache miss too, until the next pass.
+        return $this->snapshotRates ??= $this->cache->get(self::CACHE_KEY) ?? [];
     }
 
     /**
@@ -60,5 +81,6 @@ final class NbuExchangeRates implements ExchangeRates
         }
 
         $this->cache->put(self::CACHE_KEY, $rates, now()->addDays(self::KEEP_DAYS));
+        $this->snapshotRates = null;
     }
 }

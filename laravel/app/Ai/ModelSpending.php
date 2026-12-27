@@ -53,10 +53,14 @@ final readonly class ModelSpending
             null => null,
         };
 
+        $totals = $calls->toBase()
+            ->selectRaw('COALESCE(SUM(cost), 0) AS cost, COUNT(*) AS calls, COUNT(CASE WHEN failed = ? THEN 1 END) AS failed_calls', [true])
+            ->sole();
+
         return new self(
-            usd: (int) (clone $calls)->sum('cost') / 1_000_000,
-            calls: (clone $calls)->count(),
-            failedCalls: (clone $calls)->where('failed', true)->count(),
+            usd: (int) $totals->cost / 1_000_000,
+            calls: (int) $totals->calls,
+            failedCalls: (int) $totals->failed_calls,
         );
     }
 }

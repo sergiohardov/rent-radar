@@ -49,7 +49,7 @@ final class ConfirmDraft
             $this->saveWishes($search, $draft->description);
             $search->places()->delete();
             $search->places()->saveMany($draft->description->search($draft->city)->places);
-            $search->decisions()->whereNull('sent_at')->whereHas('listing', fn ($q) => $q->whereNotNull('status'))->delete();
+            $search->clearUnsentCatalogDecisions();
             $this->matchWaitingAgain($search);
             $draft->delete();
 

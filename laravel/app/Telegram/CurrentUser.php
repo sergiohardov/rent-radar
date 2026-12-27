@@ -7,19 +7,32 @@ use LogicException;
 use SergiX44\Nutgram\Nutgram;
 
 /**
- * Who has written to the bot. OnlyPeopleInside finds them once, the handlers after it only ask.
+ * The sender of the current update, loaded once by the global middleware.
  */
 final class CurrentUser
 {
-    public static function remember(Nutgram $bot, User $user): void
+    public static function load(Nutgram $bot): ?User
     {
+        $user = User::firstWhere('telegram_id', $bot->userId());
         $bot->set(User::class, $user);
+
+        return $user;
+    }
+
+    public static function get(Nutgram $bot): ?User
+    {
+        $user = $bot->get(User::class);
+
+        return $user instanceof User ? $user : null;
     }
 
     public static function of(Nutgram $bot): User
     {
-        $user = $bot->get(User::class);
+        return self::get($bot) ?? throw new LogicException('The handler is outside of the OnlyPeopleInside group.');
+    }
 
-        return $user instanceof User ? $user : throw new LogicException('The handler is outside of the OnlyPeopleInside group.');
+    public static function forget(Nutgram $bot): void
+    {
+        $bot->delete(User::class);
     }
 }

@@ -20,6 +20,7 @@ use App\Models\Search;
 use App\Models\User;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
 // The sites, what they gave, why it did not come to somebody, and the questions of the model
@@ -40,6 +41,60 @@ it('turns a site off, changes how often it is read and reads it at once', functi
 
     $page->call('updateTableColumnState', 'enabled', (string) $feed->id, false);
     expect($feed->refresh()->enabled)->toBeFalse();
+});
+
+it('groups every site once with its cities together', function () {
+    $other = City::factory()->create();
+    $feeds = fn (City $city) => array_map(fn (SourceName $source) => $city->feeds()->create(['source' => $source, 'params' => []]), SourceName::cases());
+    $first = $feeds($this->city);
+    $second = $feeds($other);
+
+    Livewire::test(ListFeeds::class)
+        ->assertCountTableRecords(6)
+        ->assertCanSeeTableRecords([$first[0], $second[0], $first[1], $second[1], $first[2], $second[2]], inOrder: true);
+});
+
+it('reads active listing statistics for every feed in one query', function () {
+    $other = City::factory()->create();
+    $feeds = fn (City $city) => array_map(fn (SourceName $source) => $city->feeds()->create(['source' => $source, 'params' => []]), SourceName::cases());
+    [$dimria, $lun, $olx] = $feeds($this->city);
+    [$otherDimria, $otherLun, $otherOlx] = $feeds($other);
+
+    $listing = fn (City $city, SourceName $source, ?string $checked, ?string $status = 'active') => Listing::factory()->for($city)->create([
+        'source' => $source,
+        'status' => $status,
+        'last_checked_at' => $checked,
+    ]);
+    $listing($this->city, SourceName::DimRia, '2026-12-26 04:00:00');
+    $listing($this->city, SourceName::DimRia, '2026-12-26 06:00:00');
+    $listing($this->city, SourceName::DimRia, null);
+    $listing($this->city, SourceName::DimRia, '2026-12-25 02:00:00', 'inactive');
+    $listing($this->city, SourceName::DimRia, '2026-12-25 01:00:00', null);
+    $listing($other, SourceName::DimRia, '2026-12-25 03:00:00');
+    $listing($this->city, SourceName::Lun, '2026-12-26 05:00:00');
+    $listing($other, SourceName::Olx, null);
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+    $page = Livewire::test(ListFeeds::class);
+    $listingQueries = collect(DB::getQueryLog())->filter(fn (array $query) => str_contains($query['query'], 'from `listings`'));
+    DB::disableQueryLog();
+
+    expect($listingQueries)->toHaveCount(1);
+
+    $page->assertCountTableRecords(6)
+        ->assertTableColumnStateSet('active_count', 3, $dimria)
+        ->assertTableColumnStateSet('oldest', '2026-12-26 04:00:00', $dimria)
+        ->assertTableColumnStateSet('active_count', 1, $otherDimria)
+        ->assertTableColumnStateSet('oldest', '2026-12-25 03:00:00', $otherDimria)
+        ->assertTableColumnStateSet('active_count', 1, $lun)
+        ->assertTableColumnStateSet('oldest', '2026-12-26 05:00:00', $lun)
+        ->assertTableColumnStateSet('active_count', 1, $otherOlx)
+        ->assertTableColumnStateSet('oldest', null, $otherOlx)
+        ->assertTableColumnStateSet('active_count', 0, $olx)
+        ->assertTableColumnStateSet('oldest', null, $olx)
+        ->assertTableColumnStateSet('active_count', 0, $otherLun)
+        ->assertTableColumnStateSet('oldest', null, $otherLun);
 });
 
 it('shows which sites do not answer', function () {

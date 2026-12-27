@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use SergiX44\Nutgram\Nutgram;
 
 beforeEach(function () {
@@ -42,4 +43,30 @@ it('protects every command, also the ones added later', function () {
     $bot->hearMessage(['chat' => ['id' => 1, 'type' => 'private'], 'text' => '/later', 'from' => ['id' => 1, 'first_name' => 'Лєна']])->reply()
         ->assertCalled('sendMessage')
         ->assertReplyText(__('bot.blocked'));
+});
+
+it('looks up the sender once per incoming update', function (string $message) {
+    DB::enableQueryLog();
+
+    try {
+        say($message)->assertCalled('sendMessage');
+
+        $lookups = collect(DB::getQueryLog())
+            ->filter(fn (array $query): bool => str_contains($query['query'], 'from `users` where `telegram_id`'));
+
+        expect($lookups)->toHaveCount(1);
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+})->with(['/start', 'Мій пошук']);
+
+it('does not reuse the sender or their access across updates', function () {
+    say('Мій пошук')->assertReplyText(__('search.none'));
+    say('Мій пошук', 2)->assertReplyText(__('bot.closed'));
+    say('Мій пошук')->assertReplyText(__('search.none'));
+
+    $this->user->block();
+
+    say('/start')->assertReplyText(__('bot.blocked'));
 });

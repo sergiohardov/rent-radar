@@ -96,6 +96,63 @@ it('limits both runs together to twenty checks in a minute', function () {
     $this->travel(1)->minute();
     $this->artisan('feeds:poll');
     expect(Listing::where('status', 'active')->count())->toBe(25);
+    Queue::assertNotPushed(MatchListing::class);
+});
+
+it('queues a general match only for a first reading strictly newer than the baseline', function (int $offset, int $expected) {
+    Queue::fake();
+    $this->feed->forceFill(['baseline_at' => now()])->save();
+    $flat = Listing::factory()->for($this->city)->create([
+        'external_id' => '11',
+        'status' => 'pending',
+        'created_at' => now()->addSeconds($offset),
+    ]);
+    $this->travel(1)->minute();
+    app(StoreListing::class)->checked($this->feed, $flat, (new DimRiaListingMapper)->map($this->card));
+
+    expect($flat->refresh()->status)->toBe('active');
+    Queue::assertPushed(MatchListing::class, $expected);
+})->with([[-1, 0], [0, 0], [1, 1]]);
+
+it('queues a general match when a baseline listing changes or returns later', function (bool $returns) {
+    Queue::fake();
+    $this->feed->forceFill(['baseline_at' => now()])->save();
+    $flat = Listing::factory()->for($this->city)->create(['external_id' => '11', 'status' => 'pending']);
+    $mapper = new DimRiaListingMapper;
+    $raw = $mapper->map($this->card);
+    $store = app(StoreListing::class);
+    $store->checked($this->feed, $flat, $raw);
+    Queue::assertNotPushed(MatchListing::class);
+
+    $this->travel(1)->minute();
+    if ($returns) {
+        $store->checked($this->feed, $flat, null);
+    } else {
+        $raw = $mapper->map(['price' => 8000] + $this->card);
+    }
+    $store->checked($this->feed, $flat, $raw);
+
+    expect($flat->refresh()->status)->toBe('active')->and($flat->last_changed_at->eq(now()))->toBeTrue();
+    Queue::assertPushed(MatchListing::class, 1);
+    Queue::assertPushed(MatchListing::class, fn (MatchListing $job) => $job->searchId === null && $job->listing->is($flat));
+})->with([false, true]);
+
+it('keeps an addressed match for a waiting card older than the baseline', function () {
+    Queue::fake();
+    $this->feed->forceFill(['baseline_at' => now()])->save();
+    $flat = Listing::factory()->for($this->city)->create([
+        'external_id' => '11',
+        'status' => 'active',
+        'created_at' => now()->subDay(),
+        'last_checked_at' => now()->subMinute(),
+    ]);
+    Decision::factory()->for($flat)->for($this->search)->create();
+    app(StoreListing::class)->checked($this->feed, $flat, (new DimRiaListingMapper)->map($this->card));
+
+    expect($flat->refresh()->last_changed_at)->toBeNull()->and($flat->decisions()->count())->toBe(0);
+    Queue::assertPushed(MatchListing::class, 1);
+    Queue::assertPushed(MatchListing::class, fn (MatchListing $job) => $job->listing->is($flat)
+        && $job->searchId === $this->search->id && $job->started === $this->search->started_at->getTimestamp());
 });
 
 it('pauses after five broken cards', function () {

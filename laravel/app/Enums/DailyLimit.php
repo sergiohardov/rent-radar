@@ -25,9 +25,9 @@ enum DailyLimit: string
         return ModelSpending::todayWithin($this)->usd >= $this->usd();
     }
 
-    public function usd(): float
+    public function usd(?Settings $settings = null): float
     {
-        return Settings::current()->{$this->column()} / 100;
+        return ($settings ?? Settings::current())->{$this->column()} / 100;
     }
 
     public function change(float $usd): void
@@ -40,10 +40,12 @@ enum DailyLimit: string
      */
     public function sendLetter(): void
     {
-        $email = Settings::current()->technical_email;
+        $settings = Settings::current();
+        $email = $settings->technical_email;
+        $usd = $this->usd($settings);
 
         // Zero is set by an admin on purpose
-        if ($email === null || $this->usd() <= 0) {
+        if ($email === null || $usd <= 0) {
             return;
         }
 
@@ -52,7 +54,7 @@ enum DailyLimit: string
             return;
         }
 
-        Mail::to($email)->queue(new DailyLimitMail($this, $this->usd()));
+        Mail::to($email)->queue(new DailyLimitMail($this, $usd));
     }
 
     private function column(): string

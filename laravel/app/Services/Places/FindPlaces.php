@@ -32,24 +32,11 @@ final class FindPlaces
      */
     public function find(City $city, string $text, ?PlaceKind $kind = null, bool $withHidden = false): FoundPlaces
     {
-        $places = Place::whereBelongsTo($city)
-            ->when($kind !== null, fn (Builder $places) => $places->where('kind', $kind))
-            ->when(! $withHidden, fn (Builder $places) => $places->whereNull('hidden_at'));
-
-        // A site adds the old name: "Толвінського(Леваневського) туп."
-        preg_match('/\(([^)]+)\)/u', $text, $old);
-        $names = array_filter(
-            [PlaceName::of((string) preg_replace('/\([^)]*\)/u', ' ', $text)), PlaceName::of($old[1] ?? '')],
-            fn (PlaceName $name) => $name->words !== [],
-        );
-
-        foreach ([$this->whole(...), $this->part(...)] as $search) {
-            foreach ($names as $name) {
-                $found = $this->ofSameKind($search($places, $name), $name);
-                if ($found->isNotEmpty()) {
-                    return new FoundPlaces($found, $this->otherNames($found, $names), isSure: true);
-                }
-            }
+        $places = $this->places($city, $kind, $withHidden);
+        $names = $this->names($text);
+        $found = $this->sure($places, $names);
+        if ($found->isNotEmpty()) {
+            return new FoundPlaces($found, $this->otherNames($found, $names), isSure: true);
         }
 
         $alike = collect($names)
@@ -59,6 +46,104 @@ final class FindPlaces
             ->values();
 
         return new FoundPlaces($alike, $this->otherNames($alike, $names), isSure: false);
+    }
+
+    /**
+     * For listings and validation only: alike names and display aliases cannot prove a match.
+     */
+    public function findSure(City $city, string $text, ?PlaceKind $kind = null, bool $withHidden = false): FoundPlaces
+    {
+        $found = $this->sure($this->places($city, $kind, $withHidden), $this->names($text));
+
+        return new FoundPlaces($found, [], isSure: $found->isNotEmpty());
+    }
+
+    /**
+     * Which names in a batch are known for sure. Read only the aliases, once per city and kind,
+     * rather than looking up each place and its display names.
+     *
+     * @param  array<string>  $texts
+     * @return list<string>
+     */
+    public function knownNames(City $city, array $texts, ?PlaceKind $kind = null, bool $withHidden = false): array
+    {
+        if ($texts === []) {
+            return [];
+        }
+
+        $aliases = PlaceAlias::whereIn('place_id', $this->places($city, $kind, $withHidden)->select('id'))
+            ->distinct()->pluck('normalized')->all();
+        $whole = array_fill_keys($aliases, true);
+        $byWord = [];
+        foreach ($aliases as $alias) {
+            $wholeWords = " {$alias} ";
+            foreach (explode(' ', $alias) as $word) {
+                $byWord[$word][] = $wholeWords;
+            }
+        }
+
+        return array_values(array_filter($texts, function (string $text) use ($whole, $byWord): bool {
+            $names = $this->names($text);
+            foreach ($names as $name) {
+                if (isset($whole[$name->normalized()])) {
+                    return true;
+                }
+            }
+
+            // Like part(): all the words have to be in one alias, not scattered across different names.
+            foreach ($names as $name) {
+                foreach ($byWord[$name->words[0]] ?? [] as $alias) {
+                    if (array_all($name->words, fn (string $word): bool => str_contains($alias, " {$word} "))) {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }));
+    }
+
+    /**
+     * @return Builder<Place>
+     */
+    private function places(City $city, ?PlaceKind $kind, bool $withHidden): Builder
+    {
+        return Place::whereBelongsTo($city)
+            ->when($kind !== null, fn (Builder $places) => $places->where('kind', $kind))
+            ->when(! $withHidden, fn (Builder $places) => $places->whereNull('hidden_at'));
+    }
+
+    /**
+     * @return list<PlaceName>
+     */
+    private function names(string $text): array
+    {
+        // A site adds the old name: "Толвінського(Леваневського) туп."
+        preg_match('/\(([^)]+)\)/u', $text, $old);
+
+        return array_values(array_filter(
+            [PlaceName::of((string) preg_replace('/\([^)]*\)/u', ' ', $text)), PlaceName::of($old[1] ?? '')],
+            fn (PlaceName $name) => $name->words !== [],
+        ));
+    }
+
+    /**
+     * @param  Builder<Place>  $places
+     * @param  list<PlaceName>  $names
+     * @return Collection<int, Place>
+     */
+    private function sure(Builder $places, array $names): Collection
+    {
+        foreach ([$this->whole(...), $this->part(...)] as $search) {
+            foreach ($names as $name) {
+                $found = $this->ofSameKind($search($places, $name), $name);
+                if ($found->isNotEmpty()) {
+                    return $found;
+                }
+            }
+        }
+
+        return collect();
     }
 
     /**

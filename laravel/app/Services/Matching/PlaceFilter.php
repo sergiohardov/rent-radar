@@ -26,6 +26,9 @@ final class PlaceFilter
     /** @var array<string, FoundPlaces> one listing is compared with many searches, its place is looked for once */
     private array $found = [];
 
+    /** @var array<int, Shape|null> the same place can be a reference point for many searches */
+    private array $geometries = [];
+
     public function __construct(
         private readonly FindPlaces $directory,
         private readonly Whereabouts $whereabouts,
@@ -97,7 +100,7 @@ final class PlaceFilter
     {
         $place = $searched->place;
         $reach = $searched->reach();
-        $shape = $searched->shape ?? ($place === null || $reach === null ? null : $this->whereabouts->of($place));
+        $shape = $searched->shape ?? ($place === null || $reach === null ? null : $this->geometryOf($place));
 
         if ($shape === null) {
             return $place === null ? [null] : $this->isIn($place, $listing);
@@ -111,6 +114,22 @@ final class PlaceFilter
         $isIn = $place === null ? [] : array_filter($this->isIn($place, $listing));
 
         return $isIn !== [] ? [true] : ($answers ?: [null]);
+    }
+
+    /**
+     * Only for the lifetime of this filter: an unknown shape is a result worth keeping too.
+     */
+    private function geometryOf(Place $place): ?Shape
+    {
+        if (! $place->exists) {
+            return $this->whereabouts->of($place);
+        }
+
+        if (! array_key_exists($place->id, $this->geometries)) {
+            $this->geometries[$place->id] = $this->whereabouts->of($place);
+        }
+
+        return $this->geometries[$place->id];
     }
 
     /**
@@ -267,7 +286,7 @@ final class PlaceFilter
             return null;
         }
 
-        $found = $this->found["{$city->id} {$kind->value} {$name}"] ??= $this->directory->find($city, $name, $kind, withHidden: true);
+        $found = $this->found["{$city->id} {$kind->value} {$name}"] ??= $this->directory->findSure($city, $name, $kind, withHidden: true);
 
         return $found->isSure ? $found : null;
     }
