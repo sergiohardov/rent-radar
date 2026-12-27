@@ -2,9 +2,11 @@
 
 namespace App\Questions;
 
-use App\Ai\ModelFailed;
 use App\Ai\ModelUsage;
 use App\Ai\Quote;
+use App\Contracts\ListingReader;
+use App\Enums\Answer;
+use App\Exceptions\ModelFailed;
 use App\Models\Listing;
 use App\Models\ModelCall;
 

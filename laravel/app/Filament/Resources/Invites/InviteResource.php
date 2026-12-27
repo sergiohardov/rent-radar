@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Invites;
 
+use App\Filament\Resources\Invites\Pages\ListInvites;
 use App\Models\Invite;
 use BackedEnum;
 use Filament\Actions\Action;

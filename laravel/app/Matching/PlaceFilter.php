@@ -2,6 +2,7 @@
 
 namespace App\Matching;
 
+use App\Enums\PlaceKind;
 use App\Models\City;
 use App\Models\Listing;
 use App\Models\Place;
@@ -10,7 +11,6 @@ use App\Models\Search;
 use App\Models\SearchPlace;
 use App\Places\FindPlaces;
 use App\Places\FoundPlaces;
-use App\Places\PlaceKind;
 use App\Places\PlaceName;
 use App\Places\Shape;
 use App\Places\Whereabouts;

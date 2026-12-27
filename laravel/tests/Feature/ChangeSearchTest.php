@@ -1,6 +1,6 @@
 <?php
 
-use App\Matching\SearchStatus;
+use App\Enums\SearchStatus;
 use App\Models\Criterion;
 use App\Models\Decision;
 use App\Models\Listing;

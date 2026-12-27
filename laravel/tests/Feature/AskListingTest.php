@@ -1,12 +1,12 @@
 <?php
 
-use App\Ai\ModelFailed;
 use App\Ai\ModelUsage;
+use App\Contracts\ListingReader;
+use App\Enums\Answer;
+use App\Exceptions\ModelFailed;
 use App\Models\Listing;
 use App\Models\ModelCall;
-use App\Questions\Answer;
 use App\Questions\AskListing;
-use App\Questions\ListingReader;
 use App\Questions\ModelAnswer;
 use App\Questions\Reading;
 use Tests\Fakes\FakeListingReader;

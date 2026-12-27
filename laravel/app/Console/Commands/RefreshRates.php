@@ -2,7 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Money\Currency;
+use App\Enums\Currency;
 use App\Money\NbuExchangeRates;
 use Illuminate\Console\Command;
 use Illuminate\Http\Client\ConnectionException;

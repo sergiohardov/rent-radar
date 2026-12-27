@@ -10,7 +10,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('places', function (Blueprint $table) {
-            // App\Places\PlaceKind. All that is saved so far are streets
+            // App\Enums\PlaceKind. All that is saved so far are streets
             $table->string('kind')->default('street')->after('city_id');
             // One of the few large districts a city is officially divided into, with the usual ones inside
             $table->boolean('is_borough')->default(false)->after('name');

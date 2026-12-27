@@ -6,7 +6,7 @@ return [
     'rooms' => ':count кімната|:count кімнати|:count кімнат',
     'floor' => ':floor поверх',
     'floor_of' => ':floor поверх з :total',
-    // The keys are the values of App\Matching\Condition
+    // The keys are the values of App\Enums\Condition
     'unknown' => [
         'price' => 'Ціна: не вдалося порівняти з бюджетом',
         'rooms' => 'Кімнати: не вказано',

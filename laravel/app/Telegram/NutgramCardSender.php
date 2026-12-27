@@ -2,6 +2,9 @@
 
 namespace App\Telegram;
 
+use App\Contracts\CardSender;
+use App\Exceptions\BotBlocked;
+use App\Exceptions\TooManyMessages;
 use App\Models\Decision;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Sleep;

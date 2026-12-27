@@ -2,15 +2,15 @@
 
 namespace App\Telegram;
 
-use App\Matching\Condition;
+use App\Enums\Answer;
+use App\Enums\Condition;
+use App\Enums\Currency;
+use App\Enums\SourceName;
 use App\Models\Decision;
 use App\Models\Listing;
 use App\Models\ListingAnswer;
 use App\Models\Search;
 use App\Models\SearchCriterion;
-use App\Money\Currency;
-use App\Questions\Answer;
-use App\Sources\SourceName;
 use Illuminate\Database\Eloquent\Collection;
 
 /**

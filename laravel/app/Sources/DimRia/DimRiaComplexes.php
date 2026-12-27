@@ -2,9 +2,9 @@
 
 namespace App\Sources\DimRia;
 
+use App\Enums\SourceName;
+use App\Exceptions\UnexpectedResponse;
 use App\Sources\SourceHttp;
-use App\Sources\SourceName;
-use App\Sources\UnexpectedResponse;
 use Dom\HTMLDocument;
 
 /**

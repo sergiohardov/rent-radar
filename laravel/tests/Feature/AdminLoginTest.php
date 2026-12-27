@@ -1,7 +1,7 @@
 <?php
 
 use App\Auth\LoginCodes;
-use App\Filament\Login;
+use App\Filament\Pages\AuthLogin;
 use App\Mail\LoginCodeMail;
 use App\Models\Admin;
 use Illuminate\Support\Facades\Cache;
@@ -19,7 +19,7 @@ beforeEach(function () {
 
 function requestCode(string $email = 'admin@example.com'): Testable
 {
-    return Livewire::test(Login::class)->set('data.email', $email)->call('sendCode');
+    return Livewire::test(AuthLogin::class)->set('data.email', $email)->call('sendCode');
 }
 
 function codeFromEmail(): string

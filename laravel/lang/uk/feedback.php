@@ -3,7 +3,7 @@
 return [
     'button' => 'Бот помилився',
     'ask' => 'Що не так із цією квартирою?',
-    // The keys are the values of App\Feedback\FeedbackReason
+    // The keys are the values of App\Enums\FeedbackReason
     'reasons' => [
         'place' => 'Не те місце',
         'fields' => 'Ціна, кімнати чи поверх',

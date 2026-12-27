@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Sources\SourceName;
+use App\Enums\SourceName;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;

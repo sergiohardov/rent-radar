@@ -1,6 +1,7 @@
 <?php
 
-use App\Feedback\FeedbackReason;
+use App\Enums\Answer;
+use App\Enums\FeedbackReason;
 use App\Models\City;
 use App\Models\Criterion;
 use App\Models\Decision;
@@ -8,7 +9,6 @@ use App\Models\Feedback;
 use App\Models\Listing;
 use App\Models\ListingAnswer;
 use App\Models\ModelCall;
-use App\Questions\Answer;
 
 it('deletes the answer of a site after a month and the listing after three', function () {
     $listing = fn (int $days) => Listing::factory()->create(['raw' => ['a' => 1], 'created_at' => now()->subDays($days), 'published_at' => now()->subDays($days)]);

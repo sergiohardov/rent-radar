@@ -2,7 +2,11 @@
 
 namespace App\Descriptions;
 
-use App\Ai\ModelFailed;
+use App\Contracts\DescriptionReader;
+use App\Enums\DraftOutcome;
+use App\Enums\DraftStep;
+use App\Enums\Housing;
+use App\Exceptions\ModelFailed;
 use App\Models\City;
 use App\Models\SearchDraft;
 use Illuminate\Support\Facades\Cache;

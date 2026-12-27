@@ -2,6 +2,8 @@
 
 namespace App\Questions;
 
+use App\Enums\Answer;
+
 /**
  * How a model did on the labelled listings. Mistakes are not equal: a wrong "yes"
  * or "no" loses a good flat or brings a bad one, while a needless "unknown" only

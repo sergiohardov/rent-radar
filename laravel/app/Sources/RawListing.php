@@ -2,7 +2,8 @@
 
 namespace App\Sources;
 
-use App\Money\Currency;
+use App\Enums\Currency;
+use App\Enums\SourceName;
 use Carbon\CarbonImmutable;
 
 /**

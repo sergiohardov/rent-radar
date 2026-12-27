@@ -2,8 +2,8 @@
 
 namespace Tests\Fakes;
 
-use App\Money\Currency;
-use App\Money\ExchangeRates;
+use App\Contracts\ExchangeRates;
+use App\Enums\Currency;
 
 /**
  * Round rates that are easy to count with. Null means the rate is not known.

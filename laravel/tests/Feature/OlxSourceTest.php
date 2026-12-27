@@ -1,9 +1,9 @@
 <?php
 
-use App\Money\Currency;
+use App\Enums\Currency;
+use App\Enums\SourceName;
 use App\Sources\Olx\OlxSource;
 use App\Sources\RawListing;
-use App\Sources\SourceName;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 

@@ -2,12 +2,12 @@
 
 namespace Database\Seeders;
 
+use App\Enums\Answer;
+use App\Enums\Currency;
 use App\Models\City;
 use App\Models\Criterion;
 use App\Models\Search;
 use App\Models\User;
-use App\Money\Currency;
-use App\Questions\Answer;
 use Illuminate\Database\Seeder;
 
 /**

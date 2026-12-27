@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('searches', function (Blueprint $table) {
-            // The currency of price_max, one of App\Money\Currency
+            // The currency of price_max, one of App\Enums\Currency
             $table->char('price_currency', 3)->default('UAH')->after('price_max');
         });
     }

@@ -1,12 +1,14 @@
 <?php
 
-use App\Filament\Resources\Criteria\ListCriteria;
+use App\Enums\Answer;
+use App\Enums\DecisionStatus;
+use App\Enums\SourceName;
+use App\Filament\Resources\Criteria\Pages\ListCriteria;
 use App\Filament\Resources\Feeds\FeedResource;
-use App\Filament\Resources\Feeds\ListFeeds;
-use App\Filament\Resources\Listings\ListListings;
-use App\Filament\Resources\Users\ListUsers;
+use App\Filament\Resources\Feeds\Pages\ListFeeds;
+use App\Filament\Resources\Listings\Pages\ListListings;
+use App\Filament\Resources\Users\Pages\ListUsers;
 use App\Filament\Widgets\TodayWidget;
-use App\Matching\DecisionStatus;
 use App\Models\Admin;
 use App\Models\City;
 use App\Models\Criterion;
@@ -16,8 +18,6 @@ use App\Models\ListingAnswer;
 use App\Models\ModelCall;
 use App\Models\Search;
 use App\Models\User;
-use App\Questions\Answer;
-use App\Sources\SourceName;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Support\Carbon;
 use Livewire\Livewire;

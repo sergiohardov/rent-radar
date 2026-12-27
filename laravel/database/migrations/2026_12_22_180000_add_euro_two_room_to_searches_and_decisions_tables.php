@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('searches', function (Blueprint $table) {
-            // What to do with a euro two-room flat, one of App\Matching\EuroTwoRoomChoice
+            // What to do with a euro two-room flat, one of App\Enums\EuroTwoRoomChoice
             $table->string('euro_two_room', 10)->default('flag')->after('rooms_max');
         });
 

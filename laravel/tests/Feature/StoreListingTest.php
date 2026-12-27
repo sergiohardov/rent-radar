@@ -1,12 +1,12 @@
 <?php
 
+use App\Enums\Currency;
+use App\Enums\SourceName;
 use App\Listings\StoreListing;
 use App\Models\City;
 use App\Models\Listing;
-use App\Money\Currency;
 use App\Sources\DimRia\DimRiaListingMapper;
 use App\Sources\RawListing;
-use App\Sources\SourceName;
 use Illuminate\Support\Facades\DB;
 
 /**

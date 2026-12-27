@@ -1,18 +1,18 @@
 <?php
 
-use App\Ai\ModelFailed;
 use App\Descriptions\DescribedWish;
 use App\Descriptions\Description;
+use App\Enums\Answer;
+use App\Enums\DecisionStatus;
+use App\Enums\SearchStatus;
+use App\Exceptions\ModelFailed;
 use App\Jobs\MatchListing;
-use App\Matching\DecisionStatus;
-use App\Matching\SearchStatus;
 use App\Models\Decision;
 use App\Models\Listing;
 use App\Models\Search;
 use App\Models\SearchCriterion;
 use App\Models\SearchDraft;
 use App\Models\User;
-use App\Questions\Answer;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Queue;
 use SergiX44\Nutgram\Testing\FakeNutgram;

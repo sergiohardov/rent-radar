@@ -2,6 +2,8 @@
 
 namespace App\Questions;
 
+use App\Enums\Answer;
+
 final readonly class ModelAnswer
 {
     /**

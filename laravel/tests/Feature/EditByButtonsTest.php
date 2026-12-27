@@ -1,13 +1,13 @@
 <?php
 
+use App\Enums\Answer;
+use App\Enums\Currency;
+use App\Enums\PlaceKind;
 use App\Models\City;
 use App\Models\Search;
 use App\Models\SearchCriterion;
 use App\Models\SearchDraft;
 use App\Models\User;
-use App\Money\Currency;
-use App\Places\PlaceKind;
-use App\Questions\Answer;
 use Tests\Fakes\FakeDescriptionReader;
 
 // The button "change by hand": the conditions change by buttons, without the model

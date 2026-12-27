@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Users;
 
+use App\Filament\Resources\Users\Pages\ListUsers;
 use App\Models\ModelCall;
 use App\Models\User;
 use BackedEnum;

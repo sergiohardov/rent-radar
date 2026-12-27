@@ -1,10 +1,10 @@
 <?php
 
-use App\Matching\SearchStatus;
+use App\Enums\Answer;
+use App\Enums\Currency;
+use App\Enums\SearchStatus;
 use App\Models\Search;
 use App\Models\User;
-use App\Money\Currency;
-use App\Questions\Answer;
 
 it('adds a sample search in Odesa for the first person in the bot', function () {
     [$first] = User::factory(2)->create();

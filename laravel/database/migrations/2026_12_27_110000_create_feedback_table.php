@@ -15,14 +15,14 @@ return new class extends Migration
             // The search may be deleted and its decisions with it, the mistake is still to be looked at
             $table->foreignId('decision_id')->nullable()->unique()->constrained()->nullOnDelete();
             $table->foreignId('listing_id')->nullable()->constrained()->nullOnDelete();
-            // App\Feedback\FeedbackReason
+            // App\Enums\FeedbackReason
             $table->string('reason');
             // Which wish, when it is about one
             $table->foreignId('criterion_id')->nullable()->constrained('criteria')->nullOnDelete();
             $table->text('comment')->nullable();
             // What the bot decided by: the listing and the search may change since then
             $table->json('snapshot');
-            // App\Feedback\FeedbackStatus
+            // App\Enums\FeedbackStatus
             $table->string('status');
             $table->timestamps();
 

@@ -2,6 +2,8 @@
 
 namespace App\Sources;
 
+use App\Enums\SourceName;
+
 /**
  * Names a listing by the site it was first published on: "olx:944852868". ЛУН repeats the listings
  * of OLX and DIM.RIA, which the bot reads itself too. Both have one key, so a flat does not come twice.

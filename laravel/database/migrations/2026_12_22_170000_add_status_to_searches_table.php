@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('searches', function (Blueprint $table) {
-            // One of App\Matching\SearchStatus
+            // One of App\Enums\SearchStatus
             $table->string('status', 10)->default('active')->after('city_id');
         });
     }

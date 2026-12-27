@@ -4,17 +4,17 @@
 
 /** @var Nutgram $bot */
 
-use App\Telegram\BotBlockHandler;
-use App\Telegram\DraftHandler;
-use App\Telegram\EditDraftHandler;
-use App\Telegram\FeedbackHandler;
-use App\Telegram\MorePhotosHandler;
-use App\Telegram\MySearchHandler;
-use App\Telegram\OnlyPeopleInside;
-use App\Telegram\OtherMessageHandler;
-use App\Telegram\OutdatedButton;
-use App\Telegram\RejectBlockedUsers;
-use App\Telegram\StartHandler;
+use App\Exceptions\OutdatedButton;
+use App\Telegram\Handlers\BotBlockHandler;
+use App\Telegram\Handlers\DraftHandler;
+use App\Telegram\Handlers\EditDraftHandler;
+use App\Telegram\Handlers\FeedbackHandler;
+use App\Telegram\Handlers\MorePhotosHandler;
+use App\Telegram\Handlers\MySearchHandler;
+use App\Telegram\Handlers\OtherMessageHandler;
+use App\Telegram\Handlers\StartHandler;
+use App\Telegram\Middleware\OnlyPeopleInside;
+use App\Telegram\Middleware\RejectBlockedUsers;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Properties\UpdateType;
 

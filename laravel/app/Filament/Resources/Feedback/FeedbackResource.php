@@ -2,9 +2,10 @@
 
 namespace App\Filament\Resources\Feedback;
 
-use App\Feedback\FeedbackStatus;
+use App\Enums\Answer;
+use App\Enums\FeedbackStatus;
+use App\Filament\Resources\Feedback\Pages\ListFeedback;
 use App\Models\Feedback;
-use App\Questions\Answer;
 use BackedEnum;
 use Closure;
 use Filament\Actions\Action;

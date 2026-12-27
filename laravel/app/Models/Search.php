@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
-use App\Matching\EuroTwoRoomChoice;
-use App\Matching\SearchStatus;
-use App\Money\Currency;
+use App\Enums\Currency;
+use App\Enums\EuroTwoRoomChoice;
+use App\Enums\SearchStatus;
 use Database\Factories\SearchFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;

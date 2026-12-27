@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-use App\Places\AsShape;
-use App\Places\PlaceKind;
+use App\Casts\AsShape;
+use App\Enums\PlaceKind;
 use App\Places\PlaceName;
 use App\Places\Shape;
 use Database\Factories\PlaceFactory;

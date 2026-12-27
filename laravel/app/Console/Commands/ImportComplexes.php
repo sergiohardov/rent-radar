@@ -2,14 +2,14 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\PlaceKind;
+use App\Enums\SourceName;
+use App\Exceptions\UnexpectedResponse;
 use App\Models\City;
 use App\Models\Listing;
 use App\Places\FindPlaces;
-use App\Places\PlaceKind;
 use App\Places\PlaceName;
 use App\Sources\DimRia\DimRiaComplexes;
-use App\Sources\SourceName;
-use App\Sources\UnexpectedResponse;
 use Illuminate\Console\Command;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;

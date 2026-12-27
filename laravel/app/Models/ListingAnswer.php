@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Questions\Answer;
+use App\Enums\Answer;
 use Database\Factories\ListingAnswerFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;

@@ -3,7 +3,7 @@
 namespace Tests\Fakes;
 
 use App\Ai\ModelUsage;
-use App\Questions\ListingReader;
+use App\Contracts\ListingReader;
 use App\Questions\ModelAnswer;
 use App\Questions\Reading;
 

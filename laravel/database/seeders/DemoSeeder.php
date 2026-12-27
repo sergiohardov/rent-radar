@@ -2,9 +2,12 @@
 
 namespace Database\Seeders;
 
-use App\Feedback\FeedbackReason;
-use App\Matching\Condition;
-use App\Matching\DecisionStatus;
+use App\Enums\Answer;
+use App\Enums\Condition;
+use App\Enums\Currency;
+use App\Enums\DecisionStatus;
+use App\Enums\FeedbackReason;
+use App\Enums\SourceName;
 use App\Models\City;
 use App\Models\Criterion;
 use App\Models\Decision;
@@ -13,9 +16,6 @@ use App\Models\Listing;
 use App\Models\ListingAnswer;
 use App\Models\Search;
 use App\Models\User;
-use App\Money\Currency;
-use App\Questions\Answer;
-use App\Sources\SourceName;
 use Illuminate\Database\Seeder;
 use RuntimeException;
 

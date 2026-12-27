@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Admins;
 
+use App\Filament\Resources\Admins\Pages\ListAdmins;
 use App\Models\Admin;
 use BackedEnum;
 use Filament\Actions\DeleteAction;

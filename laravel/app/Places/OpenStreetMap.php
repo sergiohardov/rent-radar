@@ -2,6 +2,7 @@
 
 namespace App\Places;
 
+use App\Exceptions\MapFailed;
 use App\Models\City;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory;

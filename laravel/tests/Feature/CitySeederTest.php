@@ -1,8 +1,8 @@
 <?php
 
+use App\Enums\SourceName;
 use App\Models\City;
 use App\Models\Feed;
-use App\Sources\SourceName;
 use Database\Seeders\CitySeeder;
 use Illuminate\Database\UniqueConstraintViolationException;
 

@@ -1,16 +1,16 @@
 <?php
 
-use App\Matching\EuroTwoRoomChoice;
+use App\Contracts\ExchangeRates;
+use App\Enums\Answer;
+use App\Enums\Currency;
+use App\Enums\EuroTwoRoomChoice;
+use App\Enums\SourceName;
 use App\Models\City;
 use App\Models\Criterion;
 use App\Models\Listing;
 use App\Models\ListingAnswer;
 use App\Models\Search;
 use App\Models\SearchCriterion;
-use App\Money\Currency;
-use App\Money\ExchangeRates;
-use App\Questions\Answer;
-use App\Sources\SourceName;
 use Tests\Fakes\FakeExchangeRates;
 
 /**

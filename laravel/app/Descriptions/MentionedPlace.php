@@ -2,7 +2,7 @@
 
 namespace App\Descriptions;
 
-use App\Places\PlaceKind;
+use App\Enums\PlaceKind;
 use App\Places\Shape;
 
 /**

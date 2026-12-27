@@ -1,14 +1,14 @@
 <?php
 
-use App\Descriptions\DraftStep;
 use App\Descriptions\MentionedPlace;
+use App\Enums\DraftStep;
+use App\Enums\PlaceKind;
 use App\Models\City;
 use App\Models\Place;
 use App\Models\PlaceRequest;
 use App\Models\Search;
 use App\Models\SearchDraft;
 use App\Models\User;
-use App\Places\PlaceKind;
 use App\Places\PlaceName;
 use App\Places\Shape;
 use Tests\Fakes\FakeDescriptionReader;

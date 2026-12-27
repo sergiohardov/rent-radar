@@ -1,14 +1,14 @@
 <?php
 
+use App\Contracts\CardSender;
+use App\Enums\Condition;
+use App\Enums\PlaceKind;
 use App\Jobs\MatchListing;
-use App\Matching\Condition;
 use App\Models\Decision;
 use App\Models\Listing;
 use App\Models\Place;
 use App\Models\Search;
-use App\Places\PlaceKind;
 use App\Places\PlaceName;
-use App\Telegram\CardSender;
 use Tests\Fakes\FakeCardSender;
 
 // A search with streets, districts and complexes gets only the flats there

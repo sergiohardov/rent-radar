@@ -1,10 +1,10 @@
 <?php
 
-use App\Ai\ModelFailed;
+use App\Contracts\DescriptionReader;
 use App\Descriptions\Description;
-use App\Descriptions\DescriptionReader;
+use App\Enums\SourceName;
+use App\Exceptions\ModelFailed;
 use App\Models\City;
-use App\Sources\SourceName;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;

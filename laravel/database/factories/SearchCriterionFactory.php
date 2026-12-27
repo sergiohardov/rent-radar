@@ -2,10 +2,10 @@
 
 namespace Database\Factories;
 
+use App\Enums\Answer;
 use App\Models\Criterion;
 use App\Models\Search;
 use App\Models\SearchCriterion;
-use App\Questions\Answer;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**

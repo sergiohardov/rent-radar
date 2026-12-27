@@ -33,7 +33,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('listing_id')->constrained()->cascadeOnDelete();
             $table->foreignId('criterion_id')->constrained('criteria')->cascadeOnDelete();
-            // App\Questions\Answer
+            // App\Enums\Answer
             $table->string('answer');
             $table->text('quote')->nullable();
             $table->timestamps();

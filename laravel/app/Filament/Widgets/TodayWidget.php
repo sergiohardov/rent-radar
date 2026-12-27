@@ -2,8 +2,8 @@
 
 namespace App\Filament\Widgets;
 
-use App\Feedback\FeedbackStatus;
-use App\Matching\DecisionStatus;
+use App\Enums\DecisionStatus;
+use App\Enums\FeedbackStatus;
 use App\Models\Decision;
 use App\Models\Feedback;
 use App\Models\Listing;

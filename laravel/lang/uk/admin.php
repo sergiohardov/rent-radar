@@ -160,7 +160,7 @@ return [
             'failed' => 'не підійшло: :conditions',
             'copy' => 'підійшло, але картка вже була з іншого сайту або пошук створено пізніше',
         ],
-        // The keys are the values of App\Matching\Condition
+        // The keys are the values of App\Enums\Condition
         'conditions' => [
             'price' => 'ціна',
             'rooms' => 'кімнати',
@@ -204,7 +204,7 @@ return [
         'search' => 'Що шукає людина',
         'listing' => 'Що було в оголошенні',
         'answers' => 'Що прочитала модель',
-        // The keys are the values of App\Questions\Answer
+        // The keys are the values of App\Enums\Answer
         'is' => ['yes' => 'Так', 'no' => 'Ні', 'conditional' => 'На умовах', 'unknown' => 'Не сказано'],
         'open_listing' => 'Відкрити оголошення',
         'right_answer' => 'Правильна відповідь: «:question»',

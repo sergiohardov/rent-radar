@@ -1,11 +1,11 @@
 <?php
 
-use App\Matching\SearchStatus;
+use App\Enums\SearchStatus;
+use App\Enums\SourceName;
 use App\Models\City;
 use App\Models\Feed;
 use App\Models\Search;
 use App\Sources\DimRia\DimRiaSource;
-use App\Sources\SourceName;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Log;

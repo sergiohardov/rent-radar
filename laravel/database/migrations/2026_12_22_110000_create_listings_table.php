@@ -11,7 +11,7 @@ return new class extends Migration
         // One row per listing, shared by everyone who searches. Empty means the site does not say
         Schema::create('listings', function (Blueprint $table) {
             $table->id();
-            // The site, one of App\Sources\SourceName, and the listing's id there
+            // The site, one of App\Enums\SourceName, and the listing's id there
             $table->string('source', 20);
             $table->string('external_id', 64);
             $table->foreignId('city_id')->constrained();

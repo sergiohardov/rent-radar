@@ -1,8 +1,8 @@
 <?php
 
+use App\Exceptions\UnexpectedResponse;
 use App\Sources\DimRia\DimRiaSource;
 use App\Sources\RawListing;
-use App\Sources\UnexpectedResponse;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 

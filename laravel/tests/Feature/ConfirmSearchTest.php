@@ -1,18 +1,18 @@
 <?php
 
-use App\Ai\ModelFailed;
+use App\Contracts\DescriptionReader;
 use App\Descriptions\ConfirmDraft;
 use App\Descriptions\DescribedWish;
 use App\Descriptions\Description;
-use App\Descriptions\DescriptionReader;
-use App\Descriptions\Housing;
-use App\Matching\EuroTwoRoomChoice;
+use App\Enums\Answer;
+use App\Enums\Currency;
+use App\Enums\EuroTwoRoomChoice;
+use App\Enums\Housing;
+use App\Exceptions\ModelFailed;
 use App\Models\Criterion;
 use App\Models\Search;
 use App\Models\SearchDraft;
 use App\Models\User;
-use App\Money\Currency;
-use App\Questions\Answer;
 use Illuminate\Support\Facades\Exceptions;
 use SergiX44\Nutgram\Testing\FakeNutgram;
 use Tests\Fakes\FakeDescriptionReader;

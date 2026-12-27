@@ -14,7 +14,7 @@ return new class extends Migration
         });
 
         Schema::table('decisions', function (Blueprint $table) {
-            // App\Matching\DecisionStatus. The listings that suited before there were wishes stay approved
+            // App\Enums\DecisionStatus. The listings that suited before there were wishes stay approved
             $table->string('status')->default('approved')->after('listing_id');
             // Which wishes the listing breaks, with its own words. Only for a rejected one
             $table->text('reason')->nullable()->after('status');

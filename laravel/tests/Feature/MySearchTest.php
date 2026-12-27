@@ -1,12 +1,12 @@
 <?php
 
-use App\Matching\EuroTwoRoomChoice;
-use App\Matching\SearchStatus;
+use App\Enums\Currency;
+use App\Enums\EuroTwoRoomChoice;
+use App\Enums\SearchStatus;
 use App\Models\City;
 use App\Models\Search;
 use App\Models\SearchCriterion;
 use App\Models\User;
-use App\Money\Currency;
 use SergiX44\Nutgram\Telegram\Properties\ChatType;
 
 /**

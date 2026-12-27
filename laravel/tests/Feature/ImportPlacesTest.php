@@ -1,8 +1,8 @@
 <?php
 
+use App\Enums\PlaceKind;
 use App\Models\City;
 use App\Models\Place;
-use App\Places\PlaceKind;
 use App\Places\Shape;
 use Database\Seeders\LandmarkSeeder;
 use GuzzleHttp\Exception\ConnectException;

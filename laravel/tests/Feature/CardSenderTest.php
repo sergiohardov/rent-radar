@@ -1,13 +1,13 @@
 <?php
 
+use App\Contracts\CardSender;
+use App\Exceptions\BotBlocked;
+use App\Exceptions\TooManyMessages;
 use App\Models\Decision;
 use App\Models\Listing;
 use App\Models\Search;
 use App\Models\User;
-use App\Telegram\BotBlocked;
-use App\Telegram\CardSender;
 use App\Telegram\ListingCard;
-use App\Telegram\TooManyMessages;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Sleep;

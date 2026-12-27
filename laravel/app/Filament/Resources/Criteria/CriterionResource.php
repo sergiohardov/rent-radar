@@ -2,8 +2,9 @@
 
 namespace App\Filament\Resources\Criteria;
 
+use App\Enums\Answer;
+use App\Filament\Resources\Criteria\Pages\ListCriteria;
 use App\Models\Criterion;
-use App\Questions\Answer;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;

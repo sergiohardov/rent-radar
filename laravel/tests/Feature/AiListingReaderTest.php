@@ -1,9 +1,9 @@
 <?php
 
-use App\Ai\ModelFailed;
+use App\Enums\Answer;
+use App\Exceptions\ModelFailed;
 use App\Models\Settings;
 use App\Questions\AiListingReader;
-use App\Questions\Answer;
 use App\Questions\ModelAnswer;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
