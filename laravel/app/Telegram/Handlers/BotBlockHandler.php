@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Telegram;
+namespace App\Telegram\Handlers;
 
 use App\Models\User;
 use SergiX44\Nutgram\Nutgram;

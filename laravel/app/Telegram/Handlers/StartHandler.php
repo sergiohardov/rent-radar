@@ -1,9 +1,11 @@
 <?php
 
-namespace App\Telegram;
+namespace App\Telegram\Handlers;
 
 use App\Models\Invite;
 use App\Models\User;
+use App\Telegram\Menu;
+use App\Telegram\SampleCard;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Properties\ParseMode;
 

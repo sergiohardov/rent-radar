@@ -1,10 +1,14 @@
 <?php
 
-namespace App\Telegram;
+namespace App\Telegram\Handlers;
 
 use App\Enums\SearchStatus;
 use App\Exceptions\OutdatedButton;
 use App\Models\Search;
+use App\Telegram\CurrentUser;
+use App\Telegram\Menu;
+use App\Telegram\PressedMessage;
+use App\Telegram\SearchSummary;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Properties\ParseMode;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;

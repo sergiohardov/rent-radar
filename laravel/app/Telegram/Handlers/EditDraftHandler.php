@@ -1,11 +1,14 @@
 <?php
 
-namespace App\Telegram;
+namespace App\Telegram\Handlers;
 
 use App\Descriptions\Description;
 use App\Enums\EditTab;
 use App\Models\City;
 use App\Models\SearchDraft;
+use App\Telegram\EditPanel;
+use App\Telegram\PressedMessage;
+use App\Telegram\SearchSummary;
 use Closure;
 use Illuminate\Support\Facades\DB;
 use SergiX44\Nutgram\Nutgram;

@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Telegram;
+namespace App\Telegram\Handlers;
 
 use App\Descriptions\ConfirmDraft;
 use App\Descriptions\MentionedPlace;
@@ -15,6 +15,11 @@ use App\Models\City;
 use App\Models\PlaceRequest;
 use App\Models\SearchDraft;
 use App\Places\Shape;
+use App\Telegram\CurrentUser;
+use App\Telegram\DraftMessage;
+use App\Telegram\Menu;
+use App\Telegram\PressedMessage;
+use App\Telegram\SearchSummary;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Properties\ChatAction;
 use SergiX44\Nutgram\Telegram\Properties\ParseMode;

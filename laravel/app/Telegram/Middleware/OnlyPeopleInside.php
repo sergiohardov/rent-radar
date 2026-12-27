@@ -1,8 +1,9 @@
 <?php
 
-namespace App\Telegram;
+namespace App\Telegram\Middleware;
 
 use App\Models\User;
+use App\Telegram\CurrentUser;
 use SergiX44\Nutgram\Nutgram;
 
 /**

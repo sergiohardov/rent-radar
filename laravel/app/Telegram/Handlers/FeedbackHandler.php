@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Telegram;
+namespace App\Telegram\Handlers;
 
 use App\Enums\FeedbackReason;
 use App\Exceptions\OutdatedButton;
@@ -8,6 +8,8 @@ use App\Models\Decision;
 use App\Models\Feedback;
 use App\Models\SearchCriterion;
 use App\Models\User;
+use App\Telegram\CurrentUser;
+use App\Telegram\PressedMessage;
 use Illuminate\Support\Facades\Cache;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
