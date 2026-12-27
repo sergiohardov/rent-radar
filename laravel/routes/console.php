@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\Sources\SourceCheck;
 use Illuminate\Support\Facades\Schedule;
 
 // Cron runs schedule:run every minute, in development as on the hosting, and it runs
@@ -24,3 +25,8 @@ Schedule::command('queue:prune-failed --hours=336')->daily();
 
 // At night, when there are few new listings
 Schedule::command('listings:prune')->dailyAt('04:30')->timezone('Europe/Kyiv')->withoutOverlapping(30);
+
+if (app()->isProduction()) {
+    Schedule::call(app(SourceCheck::class))->name('sources:availability')
+        ->everyMinute()->withoutOverlapping(5);
+}
