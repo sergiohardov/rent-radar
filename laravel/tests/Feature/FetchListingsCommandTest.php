@@ -10,7 +10,7 @@ it('prints fresh listings of a city', function () {
         ->expectsOutputToContain('03.10 23:55')
         ->expectsOutputToContain('1 050 USD')
         ->expectsOutputToContain('19/26')
-        ->expectsOutputToContain('вул. Генуезька, 1Ж корпус 1 · Аркадія')
+        ->expectsOutputToContain('вул. Генуезька, 999Т · Аркадія')
         ->expectsOutputToContain('https://dom.ria.com/uk/realty-dolgosrochnaya-arenda-kvartira-odessa-arkadiya-genuezskaya-ulitsa-34998875.html')
         ->assertSuccessful();
 
