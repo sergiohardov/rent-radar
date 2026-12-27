@@ -2,13 +2,13 @@
 
 namespace App\Providers;
 
+use App\Ai\AiDescriptionReader;
+use App\Ai\AiListingReader;
 use App\Contracts\CardSender;
 use App\Contracts\DescriptionReader;
 use App\Contracts\ExchangeRates;
 use App\Contracts\ListingReader;
-use App\Descriptions\AiDescriptionReader;
-use App\Money\NbuExchangeRates;
-use App\Questions\AiListingReader;
+use App\Services\Money\NbuExchangeRates;
 use App\Telegram\BotAccount;
 use App\Telegram\NutgramCardSender;
 use Illuminate\Support\ServiceProvider;

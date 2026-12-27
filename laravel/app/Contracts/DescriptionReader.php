@@ -2,9 +2,9 @@
 
 namespace App\Contracts;
 
-use App\Descriptions\Description;
 use App\Exceptions\ModelFailed;
 use App\Models\User;
+use App\Services\Descriptions\Description;
 
 /**
  * A language model that turns the words of a person into the conditions of a search.

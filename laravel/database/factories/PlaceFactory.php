@@ -4,7 +4,7 @@ namespace Database\Factories;
 
 use App\Models\City;
 use App\Models\Place;
-use App\Places\Shape;
+use App\Services\Places\Shape;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**

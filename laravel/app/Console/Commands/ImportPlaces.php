@@ -5,7 +5,7 @@ namespace App\Console\Commands;
 use App\Enums\PlaceKind;
 use App\Exceptions\MapFailed;
 use App\Models\City;
-use App\Places\ImportFromMap;
+use App\Services\Places\ImportFromMap;
 use Illuminate\Console\Command;
 
 /**

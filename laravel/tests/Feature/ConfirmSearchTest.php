@@ -1,9 +1,6 @@
 <?php
 
 use App\Contracts\DescriptionReader;
-use App\Descriptions\ConfirmDraft;
-use App\Descriptions\DescribedWish;
-use App\Descriptions\Description;
 use App\Enums\Answer;
 use App\Enums\Currency;
 use App\Enums\EuroTwoRoomChoice;
@@ -13,6 +10,9 @@ use App\Models\Criterion;
 use App\Models\Search;
 use App\Models\SearchDraft;
 use App\Models\User;
+use App\Services\Descriptions\ConfirmDraft;
+use App\Services\Descriptions\DescribedWish;
+use App\Services\Descriptions\Description;
 use Illuminate\Support\Facades\Exceptions;
 use SergiX44\Nutgram\Testing\FakeNutgram;
 use Tests\Fakes\FakeDescriptionReader;

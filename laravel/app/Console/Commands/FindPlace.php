@@ -4,7 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\City;
 use App\Models\Place;
-use App\Places\FindPlaces;
+use App\Services\Places\FindPlaces;
 use Illuminate\Console\Command;
 
 /**

@@ -1,10 +1,10 @@
 <?php
 
 use App\Contracts\DescriptionReader;
-use App\Descriptions\Description;
 use App\Enums\SourceName;
 use App\Exceptions\ModelFailed;
 use App\Models\City;
+use App\Services\Descriptions\Description;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;

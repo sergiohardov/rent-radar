@@ -2,11 +2,11 @@
 
 use App\Enums\Currency;
 use App\Enums\SourceName;
-use App\Listings\StoreListing;
 use App\Models\City;
 use App\Models\Listing;
-use App\Sources\DimRia\DimRiaListingMapper;
-use App\Sources\RawListing;
+use App\Services\Listings\StoreListing;
+use App\Services\Sources\DimRia\DimRiaListingMapper;
+use App\Services\Sources\RawListing;
 use Illuminate\Support\Facades\DB;
 
 /**

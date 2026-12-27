@@ -1,14 +1,14 @@
 <?php
 
+use App\Ai\AskListing;
+use App\Ai\ModelAnswer;
 use App\Ai\ModelUsage;
+use App\Ai\Reading;
 use App\Contracts\ListingReader;
 use App\Enums\Answer;
 use App\Exceptions\ModelFailed;
 use App\Models\Listing;
 use App\Models\ModelCall;
-use App\Questions\AskListing;
-use App\Questions\ModelAnswer;
-use App\Questions\Reading;
 use Tests\Fakes\FakeListingReader;
 
 function checkedAnswer(string $description, Answer $answer, ?string $quote): ModelAnswer

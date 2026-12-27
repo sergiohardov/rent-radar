@@ -3,15 +3,15 @@
 namespace App\Casts;
 
 use App\Ai\ModelUsage;
-use App\Descriptions\DescribedWish;
-use App\Descriptions\Description;
-use App\Descriptions\MentionedPlace;
 use App\Enums\Answer;
 use App\Enums\Currency;
 use App\Enums\EuroTwoRoomChoice;
 use App\Enums\Housing;
 use App\Enums\PlaceKind;
-use App\Places\Shape;
+use App\Services\Descriptions\DescribedWish;
+use App\Services\Descriptions\Description;
+use App\Services\Descriptions\MentionedPlace;
+use App\Services\Places\Shape;
 use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
 use Illuminate\Database\Eloquent\Model;
 

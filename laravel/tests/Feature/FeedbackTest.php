@@ -1,9 +1,9 @@
 <?php
 
+use App\Ai\ModelMistakes;
 use App\Enums\Answer;
 use App\Enums\FeedbackReason;
 use App\Enums\FeedbackStatus;
-use App\Feedback\ModelMistakes;
 use App\Filament\Resources\Feedback\FeedbackResource;
 use App\Filament\Resources\Feedback\Pages\ListFeedback;
 use App\Models\Admin;

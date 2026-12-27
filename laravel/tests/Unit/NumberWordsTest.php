@@ -1,6 +1,6 @@
 <?php
 
-use App\Places\NumberWords;
+use App\Services\Places\NumberWords;
 
 it('writes numbers in digits', function (string $words, string $digits) {
     expect(implode(' ', NumberWords::toDigits(explode(' ', $words))))->toBe($digits);

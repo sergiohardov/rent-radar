@@ -1,12 +1,12 @@
 <?php
 
+use App\Ai\OpenAiKey;
 use App\Filament\Pages\ManageSettings;
 use App\Models\Admin;
 use App\Models\Invite;
 use App\Models\ModelCall;
 use App\Models\Settings;
 use App\Models\User;
-use App\Questions\OpenAiKey;
 use App\Telegram\BotAccount;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Http\Client\ConnectionException;

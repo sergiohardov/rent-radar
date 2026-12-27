@@ -2,7 +2,7 @@
 
 use App\Enums\Currency;
 use App\Enums\SourceName;
-use App\Sources\DimRia\DimRiaListingMapper;
+use App\Services\Sources\DimRia\DimRiaListingMapper;
 
 /**
  * @return array<string, mixed>

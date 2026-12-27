@@ -2,15 +2,15 @@
 
 namespace App\Jobs;
 
+use App\Ai\AskListing;
 use App\Enums\DailyLimit;
 use App\Enums\DecisionStatus;
-use App\Matching\WishFilter;
 use App\Models\Criterion;
 use App\Models\Decision;
 use App\Models\ListingAnswer;
 use App\Models\Search;
 use App\Models\SearchCriterion;
-use App\Questions\AskListing;
+use App\Services\Matching\WishFilter;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Queue\Queueable;

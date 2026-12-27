@@ -1,0 +1,131 @@
+<?php
+
+namespace App\Services\Places;
+
+use Transliterator;
+
+/**
+ * The name of a street, a district or a complex in a simple form, so that "вул. Ріхтера Святослава" and
+ * "вулиця Святослава Ріхтера" are the same. The kind of the place is apart:
+ * "вулиця Нафтовиків" and "провулок Нафтовиків" are two places.
+ */
+final readonly class PlaceName
+{
+    /** How the kinds are written, in both languages */
+    private const KINDS = [
+        'street' => ['вулиця', 'вул', 'улица', 'ул'],
+        'lane' => ['провулок', 'пров', 'переулок', 'пер'],
+        'avenue' => ['проспект', 'просп', 'пр-т'],
+        'boulevard' => ['бульвар', 'бульв', 'бул', 'б-р'],
+        'square' => ['площа', 'площадь', 'пл'],
+        'road' => ['дорога', 'дор', 'шосе', 'шоссе'],
+        'descent' => ['узвіз', 'спуск'],
+        'dead end' => ['тупик', 'туп'],
+        'line' => ['лінія', 'линия'],
+        'alley' => ['алея', 'аллея'],
+        'district' => ['район', 'р-н', 'мікрорайон', 'микрорайон', 'мкр', 'масив', 'массив', 'житломасив', 'жилмассив'],
+        'station' => ['метро', 'станція', 'станция'],
+        'complex' => ['жк', 'жр', 'комплекс', 'житловий', 'жилой', 'апарт-комплекс'],
+    ];
+
+    /** One name in two languages, and the letters do not tell it: every eighth complex of Odesa is one */
+    private const TRANSLATIONS = ['жемчужина' => 'перлина'];
+
+    /**
+     * @param  list<string>  $words  in Latin letters, in alphabetical order
+     */
+    private function __construct(
+        public array $words,
+        public ?string $kind,
+    ) {}
+
+    public static function of(string $name): self
+    {
+        $kind = null;
+        $rest = [];
+        foreach (self::split($name) as $word) {
+            $wordKind = self::kind($word);
+            if ($wordKind !== null) {
+                $kind ??= $wordKind;
+            } elseif (preg_match('/^\p{L}$/u', $word) !== 1) {
+                // A single letter is an initial: "В.Змієнка"
+                $rest[] = $word;
+            }
+        }
+
+        $words = self::simple($rest);
+        // People and sites put the first name before or after
+        sort($words, SORT_STRING);
+
+        return new self($words, $kind);
+    }
+
+    public function normalized(): string
+    {
+        return implode(' ', $this->words);
+    }
+
+    /**
+     * Whether a text says this name after "ЖК". Without it "море" is only the sea. A name with
+     * a number is enough by itself: "43 жемчужина".
+     */
+    public static function isInText(string $name, string $text): bool
+    {
+        $words = array_filter(self::split($name), fn (string $word) => self::kind($word) === null);
+        $name = implode(' ', self::simple(array_values($words)));
+        if ($name === '') {
+            return false;
+        }
+
+        $mark = preg_match('/\d/', $name) === 1 ? '' : '(zk|z k|kompleks[a-z]*) ';
+
+        return preg_match("/\b{$mark}{$name}\b/", implode(' ', self::simple(self::split($text)))) === 1;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function split(string $text): array
+    {
+        // "1-ша" and "1-я" are "1"
+        $text = (string) preg_replace('/(\d+)-\p{L}{1,3}\b/u', '$1', mb_strtolower($text));
+
+        return preg_split("/[^\p{L}\p{N}'’ʼ-]+/u", $text, flags: PREG_SPLIT_NO_EMPTY) ?: [];
+    }
+
+    /**
+     * @param  list<string>  $words
+     * @return list<string> in the same order
+     */
+    private static function simple(array $words): array
+    {
+        $words = array_map(fn (string $word) => self::TRANSLATIONS[$word] ?? $word, NumberWords::toDigits($words));
+
+        return preg_split('/[^a-z0-9]+/', self::latin(implode(' ', $words)), flags: PREG_SPLIT_NO_EMPTY) ?: [];
+    }
+
+    /**
+     * Both languages in one alphabet, and close letters become one: "Кузнєцова" and
+     * "Кузнецова" are "kuznecova". The rules are of the library, not ours.
+     */
+    private static function latin(string $text): string
+    {
+        $latin = Transliterator::create('Any-Latin; Latin-ASCII; Lower()')?->transliterate($text);
+        assert(is_string($latin));
+
+        // The soft sign and the apostrophe. "Пушкинская" is "Пушкінська": the map has the old names of a street
+        // in Ukrainian only, and people write them in Russian
+        return (string) preg_replace('/aa\b/', 'a', str_replace("'", '', $latin));
+    }
+
+    private static function kind(string $word): ?string
+    {
+        foreach (self::KINDS as $kind => $words) {
+            if (in_array($word, $words, true)) {
+                return $kind;
+            }
+        }
+
+        return null;
+    }
+}

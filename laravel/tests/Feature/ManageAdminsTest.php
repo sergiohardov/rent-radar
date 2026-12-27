@@ -1,6 +1,6 @@
 <?php
 
-use App\Auth\LoginCodes;
+use App\Filament\LoginCodes;
 use App\Filament\Resources\Admins\Pages\ListAdmins;
 use App\Mail\LoginCodeMail;
 use App\Models\Admin;

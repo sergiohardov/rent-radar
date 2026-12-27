@@ -1,10 +1,10 @@
 <?php
 
+use App\Ai\ModelAnswer;
+use App\Ai\Reading;
 use App\Contracts\ListingReader;
 use App\Enums\Answer;
 use App\Exceptions\ModelFailed;
-use App\Questions\ModelAnswer;
-use App\Questions\Reading;
 use Tests\Fakes\FakeListingReader;
 
 /** @param  array<string, list<string>>  $expected */

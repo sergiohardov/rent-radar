@@ -4,7 +4,7 @@ use App\Enums\PlaceKind;
 use App\Models\City;
 use App\Models\Place;
 use App\Models\PlaceAlias;
-use App\Places\FindPlaces;
+use App\Services\Places\FindPlaces;
 use Database\Seeders\CitySeeder;
 use Database\Seeders\DistrictSeeder;
 

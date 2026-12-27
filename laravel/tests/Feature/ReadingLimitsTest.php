@@ -1,6 +1,5 @@
 <?php
 
-use App\Descriptions\ReadingLimits;
 use App\Enums\DraftStep;
 use App\Enums\SearchStatus;
 use App\Exceptions\ModelFailed;
@@ -10,6 +9,7 @@ use App\Models\Search;
 use App\Models\SearchDraft;
 use App\Models\Settings;
 use App\Models\User;
+use App\Services\Descriptions\ReadingLimits;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Mail;
 use Tests\Fakes\FakeDescriptionReader;

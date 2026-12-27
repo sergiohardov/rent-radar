@@ -8,7 +8,7 @@ use App\Models\Decision;
 use App\Models\Listing;
 use App\Models\Place;
 use App\Models\Search;
-use App\Places\PlaceName;
+use App\Services\Places\PlaceName;
 use Tests\Fakes\FakeCardSender;
 
 // A search with streets, districts and complexes gets only the flats there

@@ -1,6 +1,6 @@
 <?php
 
-use App\Logging\MaskSecrets;
+use App\Services\Logging\MaskSecrets;
 use Illuminate\Support\Facades\Log;
 
 it('hides keys and leaves the rest', function (string $text, string $masked) {

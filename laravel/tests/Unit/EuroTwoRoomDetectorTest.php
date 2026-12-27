@@ -1,7 +1,7 @@
 <?php
 
 use App\Enums\EuroTwoRoomSign;
-use App\Matching\EuroTwoRoomDetector;
+use App\Services\Matching\EuroTwoRoomDetector;
 
 it('finds a euro two-room flat named in the text, however it is spelled', function (string $text) {
     expect((new EuroTwoRoomDetector)->detect($text))->toBe(EuroTwoRoomSign::Named);

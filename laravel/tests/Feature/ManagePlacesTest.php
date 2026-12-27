@@ -5,7 +5,7 @@ use App\Filament\Resources\Places\Pages\ListPlaces;
 use App\Models\Admin;
 use App\Models\City;
 use App\Models\Place;
-use App\Places\FindPlaces;
+use App\Services\Places\FindPlaces;
 use Filament\Actions\Testing\TestAction;
 use Livewire\Livewire;
 

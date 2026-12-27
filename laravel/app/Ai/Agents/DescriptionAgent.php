@@ -2,7 +2,7 @@
 
 namespace App\Ai\Agents;
 
-use App\Descriptions\Correction;
+use App\Ai\Correction;
 use App\Enums\Answer;
 use App\Enums\Currency;
 use App\Enums\EuroTwoRoomChoice;

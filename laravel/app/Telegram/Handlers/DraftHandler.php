@@ -2,11 +2,6 @@
 
 namespace App\Telegram\Handlers;
 
-use App\Descriptions\ConfirmDraft;
-use App\Descriptions\MentionedPlace;
-use App\Descriptions\ReadDraft;
-use App\Descriptions\ReadingLimits;
-use App\Descriptions\SettlePlaces;
 use App\Enums\DraftOutcome;
 use App\Enums\DraftStep;
 use App\Enums\PlaceKind;
@@ -14,7 +9,12 @@ use App\Exceptions\OutdatedButton;
 use App\Models\City;
 use App\Models\PlaceRequest;
 use App\Models\SearchDraft;
-use App\Places\Shape;
+use App\Services\Descriptions\ConfirmDraft;
+use App\Services\Descriptions\MentionedPlace;
+use App\Services\Descriptions\ReadDraft;
+use App\Services\Descriptions\ReadingLimits;
+use App\Services\Descriptions\SettlePlaces;
+use App\Services\Places\Shape;
 use App\Telegram\CurrentUser;
 use App\Telegram\DraftMessage;
 use App\Telegram\Menu;

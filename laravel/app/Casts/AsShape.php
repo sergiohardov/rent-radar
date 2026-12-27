@@ -2,7 +2,7 @@
 
 namespace App\Casts;
 
-use App\Places\Shape;
+use App\Services\Places\Shape;
 use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
 use Illuminate\Database\Eloquent\Model;
 

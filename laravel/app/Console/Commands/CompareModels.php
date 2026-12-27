@@ -2,11 +2,11 @@
 
 namespace App\Console\Commands;
 
+use App\Ai\AskListing;
+use App\Ai\ModelScore;
 use App\Enums\Answer;
 use App\Exceptions\ModelFailed;
 use App\Models\Listing;
-use App\Questions\AskListing;
-use App\Questions\ModelScore;
 use Illuminate\Console\Command;
 
 /**

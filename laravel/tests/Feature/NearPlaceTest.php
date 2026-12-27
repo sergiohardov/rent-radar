@@ -8,7 +8,7 @@ use App\Models\Decision;
 use App\Models\Listing;
 use App\Models\Place;
 use App\Models\Search;
-use App\Places\Shape;
+use App\Services\Places\Shape;
 use Tests\Fakes\FakeCardSender;
 
 // "Up to a kilometre from the park", "between these streets", a point on the map

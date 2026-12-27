@@ -3,9 +3,9 @@
 namespace App\Enums;
 
 use App\Contracts\ListingSource;
-use App\Sources\DimRia\DimRiaSource;
-use App\Sources\Lun\LunSource;
-use App\Sources\Olx\OlxSource;
+use App\Services\Sources\DimRia\DimRiaSource;
+use App\Services\Sources\Lun\LunSource;
+use App\Services\Sources\Olx\OlxSource;
 
 /**
  * A listing site we read.

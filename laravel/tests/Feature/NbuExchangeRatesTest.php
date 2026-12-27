@@ -2,7 +2,7 @@
 
 use App\Contracts\ExchangeRates;
 use App\Enums\Currency;
-use App\Money\NbuExchangeRates;
+use App\Services\Money\NbuExchangeRates;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Http;

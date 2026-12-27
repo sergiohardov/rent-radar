@@ -4,8 +4,8 @@ namespace Tests\Fakes;
 
 use App\Contracts\ListingSource;
 use App\Enums\SourceName;
-use App\Sources\FoundListing;
-use App\Sources\RawListing;
+use App\Services\Sources\FoundListing;
+use App\Services\Sources\RawListing;
 use Generator;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;

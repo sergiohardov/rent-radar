@@ -1,11 +1,11 @@
 <?php
 
+use App\Ai\ModelAnswer;
+use App\Ai\Reading;
 use App\Contracts\ListingReader;
 use App\Enums\Answer;
 use App\Exceptions\ModelFailed;
 use App\Models\Listing;
-use App\Questions\ModelAnswer;
-use App\Questions\Reading;
 use Tests\Fakes\FakeListingReader;
 
 it('prints the answers, the quotes and the price', function () {

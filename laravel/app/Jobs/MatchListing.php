@@ -3,11 +3,11 @@
 namespace App\Jobs;
 
 use App\Enums\Condition;
-use App\Matching\FieldFilter;
-use App\Matching\FilterResult;
 use App\Models\Decision;
 use App\Models\Listing;
 use App\Models\Search;
+use App\Services\Matching\FieldFilter;
+use App\Services\Matching\FilterResult;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
