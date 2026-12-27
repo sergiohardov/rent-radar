@@ -1,6 +1,6 @@
 <?php
 
-use App\Filament\Settings\ManageSettings;
+use App\Filament\Pages\ManageSettings;
 use App\Models\Admin;
 use App\Models\Invite;
 use App\Models\ModelCall;

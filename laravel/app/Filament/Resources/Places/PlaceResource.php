@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Places;
 
 use App\Enums\PlaceKind;
+use App\Filament\Resources\Places\Pages\ListPlaces;
 use App\Models\City;
 use App\Models\Place;
 use App\Places\FindPlaces;

@@ -1,8 +1,10 @@
 <?php
 
-namespace App\Filament\Settings;
+namespace App\Filament\Pages;
 
 use App\Enums\DailyLimit;
+use App\Filament\Actions\EditBot;
+use App\Filament\Actions\EditOpenAiKey;
 use App\Models\Settings;
 use App\Questions\ModelSpending;
 use App\Questions\OpenAiKey;

@@ -1,7 +1,7 @@
 <?php
 
 use App\Enums\PlaceKind;
-use App\Filament\Resources\PlaceRequests\ListPlaceRequests;
+use App\Filament\Resources\PlaceRequests\Pages\ListPlaceRequests;
 use App\Filament\Resources\PlaceRequests\PlaceRequestResource;
 use App\Jobs\TellPlaceAdded;
 use App\Models\Admin;

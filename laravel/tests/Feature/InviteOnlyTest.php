@@ -1,7 +1,7 @@
 <?php
 
 use App\Contracts\ExchangeRates;
-use App\Filament\Resources\Invites\ListInvites;
+use App\Filament\Resources\Invites\Pages\ListInvites;
 use App\Models\Admin;
 use App\Models\Invite;
 use App\Models\Listing;

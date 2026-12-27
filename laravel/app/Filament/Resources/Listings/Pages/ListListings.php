@@ -1,7 +1,8 @@
 <?php
 
-namespace App\Filament\Resources\Listings;
+namespace App\Filament\Resources\Listings\Pages;
 
+use App\Filament\Resources\Listings\ListingResource;
 use Filament\Resources\Pages\ListRecords;
 
 class ListListings extends ListRecords

@@ -1,7 +1,7 @@
 <?php
 
 use App\Auth\LoginCodes;
-use App\Filament\Login;
+use App\Filament\Pages\Auth\Login;
 use App\Mail\LoginCodeMail;
 use App\Models\Admin;
 use Illuminate\Support\Facades\Cache;

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\PlaceRequests;
 
+use App\Filament\Resources\PlaceRequests\Pages\ListPlaceRequests;
 use App\Filament\Resources\Places\PlaceResource;
 use App\Models\Place;
 use App\Models\PlaceRequest;

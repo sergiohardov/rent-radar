@@ -5,7 +5,7 @@ use App\Enums\FeedbackReason;
 use App\Enums\FeedbackStatus;
 use App\Feedback\ModelMistakes;
 use App\Filament\Resources\Feedback\FeedbackResource;
-use App\Filament\Resources\Feedback\ListFeedback;
+use App\Filament\Resources\Feedback\Pages\ListFeedback;
 use App\Models\Admin;
 use App\Models\Criterion;
 use App\Models\Decision;

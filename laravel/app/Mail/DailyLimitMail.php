@@ -3,7 +3,7 @@
 namespace App\Mail;
 
 use App\Enums\DailyLimit;
-use App\Filament\Settings\ManageSettings;
+use App\Filament\Pages\ManageSettings;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;

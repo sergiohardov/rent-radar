@@ -3,11 +3,11 @@
 use App\Enums\Answer;
 use App\Enums\DecisionStatus;
 use App\Enums\SourceName;
-use App\Filament\Resources\Criteria\ListCriteria;
+use App\Filament\Resources\Criteria\Pages\ListCriteria;
 use App\Filament\Resources\Feeds\FeedResource;
-use App\Filament\Resources\Feeds\ListFeeds;
-use App\Filament\Resources\Listings\ListListings;
-use App\Filament\Resources\Users\ListUsers;
+use App\Filament\Resources\Feeds\Pages\ListFeeds;
+use App\Filament\Resources\Listings\Pages\ListListings;
+use App\Filament\Resources\Users\Pages\ListUsers;
 use App\Filament\Widgets\TodayWidget;
 use App\Models\Admin;
 use App\Models\City;

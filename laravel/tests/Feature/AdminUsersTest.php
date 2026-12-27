@@ -1,6 +1,6 @@
 <?php
 
-use App\Filament\Resources\Users\ListUsers;
+use App\Filament\Resources\Users\Pages\ListUsers;
 use App\Models\Admin;
 use App\Models\ModelCall;
 use App\Models\User;

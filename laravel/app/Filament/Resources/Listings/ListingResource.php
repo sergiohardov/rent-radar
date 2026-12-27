@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Listings;
 use App\Enums\Condition;
 use App\Enums\DecisionStatus;
 use App\Enums\SourceName;
+use App\Filament\Resources\Listings\Pages\ListListings;
 use App\Matching\Verdicts;
 use App\Models\Decision;
 use App\Models\Listing;

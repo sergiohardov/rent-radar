@@ -1,7 +1,8 @@
 <?php
 
-namespace App\Filament\Resources\Invites;
+namespace App\Filament\Resources\Invites\Pages;
 
+use App\Filament\Resources\Invites\InviteResource;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Support\Enums\Width;

@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament;
+namespace App\Filament\Pages\Auth;
 
 use App\Auth\LoginCodes;
 use DanHarrin\LivewireRateLimiting\Exceptions\TooManyRequestsException;

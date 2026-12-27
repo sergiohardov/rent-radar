@@ -1,8 +1,9 @@
 <?php
 
-namespace App\Filament\Resources\Feedback;
+namespace App\Filament\Resources\Feedback\Pages;
 
 use App\Feedback\ModelMistakes;
+use App\Filament\Resources\Feedback\FeedbackResource;
 use Filament\Actions\Action;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Support\Icons\Heroicon;

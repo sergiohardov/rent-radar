@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament\Settings;
+namespace App\Filament\Actions;
 
 use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;

@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Feeds;
 
 use App\Enums\SourceName;
+use App\Filament\Resources\Feeds\Pages\ListFeeds;
 use App\Models\Feed;
 use BackedEnum;
 use Filament\Actions\Action;

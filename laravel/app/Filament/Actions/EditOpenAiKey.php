@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament\Settings;
+namespace App\Filament\Actions;
 
 use App\Models\Settings;
 use App\Questions\OpenAiKey;

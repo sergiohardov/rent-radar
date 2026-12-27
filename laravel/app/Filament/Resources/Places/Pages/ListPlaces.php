@@ -1,7 +1,8 @@
 <?php
 
-namespace App\Filament\Resources\Places;
+namespace App\Filament\Resources\Places\Pages;
 
+use App\Filament\Resources\Places\PlaceResource;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Support\Enums\Width;
