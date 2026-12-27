@@ -1,7 +1,7 @@
 <?php
 
+use App\Contracts\ExchangeRates;
 use App\Enums\Currency;
-use App\Money\ExchangeRates;
 use App\Money\NbuExchangeRates;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;

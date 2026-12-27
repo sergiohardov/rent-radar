@@ -1,14 +1,14 @@
 <?php
 
+use App\Contracts\CardSender;
+use App\Exceptions\BotBlocked;
+use App\Exceptions\TooManyMessages;
 use App\Jobs\SendCard;
 use App\Models\Decision;
 use App\Models\Listing;
 use App\Models\Search;
 use App\Models\SearchDraft;
 use App\Models\User;
-use App\Telegram\BotBlocked;
-use App\Telegram\CardSender;
-use App\Telegram\TooManyMessages;
 use Tests\Fakes\FakeCardSender;
 
 it('sends a card and remembers the message', function () {

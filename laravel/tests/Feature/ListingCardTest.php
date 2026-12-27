@@ -1,5 +1,6 @@
 <?php
 
+use App\Contracts\ExchangeRates;
 use App\Enums\Answer;
 use App\Enums\Condition;
 use App\Enums\Currency;
@@ -9,7 +10,6 @@ use App\Models\Decision;
 use App\Models\Listing;
 use App\Models\ListingAnswer;
 use App\Models\SearchCriterion;
-use App\Money\ExchangeRates;
 use App\Telegram\ListingCard;
 use Tests\Fakes\FakeExchangeRates;
 

@@ -4,6 +4,7 @@
 
 /** @var Nutgram $bot */
 
+use App\Exceptions\OutdatedButton;
 use App\Telegram\BotBlockHandler;
 use App\Telegram\DraftHandler;
 use App\Telegram\EditDraftHandler;
@@ -12,7 +13,6 @@ use App\Telegram\MorePhotosHandler;
 use App\Telegram\MySearchHandler;
 use App\Telegram\OnlyPeopleInside;
 use App\Telegram\OtherMessageHandler;
-use App\Telegram\OutdatedButton;
 use App\Telegram\RejectBlockedUsers;
 use App\Telegram\StartHandler;
 use SergiX44\Nutgram\Nutgram;

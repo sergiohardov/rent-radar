@@ -1,11 +1,12 @@
 <?php
 
-use App\Ai\ModelFailed;
 use App\Ai\ModelUsage;
+use App\Contracts\ListingReader;
 use App\Enums\Answer;
 use App\Enums\DailyLimit;
 use App\Enums\DecisionStatus;
 use App\Enums\SearchStatus;
+use App\Exceptions\ModelFailed;
 use App\Jobs\AnswerWishes;
 use App\Jobs\MatchListing;
 use App\Jobs\SendCard;
@@ -21,7 +22,6 @@ use App\Models\Search;
 use App\Models\SearchCriterion;
 use App\Models\Settings;
 use App\Models\User;
-use App\Questions\ListingReader;
 use App\Questions\ModelAnswer;
 use App\Questions\Reading;
 use Illuminate\Support\Facades\Mail;

@@ -1,8 +1,9 @@
 <?php
 
-use App\Ai\ModelFailed;
+use App\Contracts\CardSender;
 use App\Enums\Condition;
 use App\Enums\PlaceKind;
+use App\Exceptions\ModelFailed;
 use App\Jobs\MatchListing;
 use App\Jobs\ReadListingPlaces;
 use App\Models\Decision;
@@ -11,7 +12,6 @@ use App\Models\ModelCall;
 use App\Models\Place;
 use App\Models\Search;
 use App\Models\Settings;
-use App\Telegram\CardSender;
 use App\Telegram\ListingCard;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;

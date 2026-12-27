@@ -1,11 +1,11 @@
 <?php
 
+use App\Contracts\ExchangeRates;
 use App\Filament\Resources\Invites\ListInvites;
 use App\Models\Admin;
 use App\Models\Invite;
 use App\Models\Listing;
 use App\Models\User;
-use App\Money\ExchangeRates;
 use Livewire\Livewire;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Testing\FakeNutgram;

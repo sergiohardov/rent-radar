@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Telegram;
+namespace App\Exceptions;
 
 use RuntimeException;
 

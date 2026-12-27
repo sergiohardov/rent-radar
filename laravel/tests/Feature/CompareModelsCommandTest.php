@@ -1,8 +1,8 @@
 <?php
 
-use App\Ai\ModelFailed;
+use App\Contracts\ListingReader;
 use App\Enums\Answer;
-use App\Questions\ListingReader;
+use App\Exceptions\ModelFailed;
 use App\Questions\ModelAnswer;
 use App\Questions\Reading;
 use Tests\Fakes\FakeListingReader;

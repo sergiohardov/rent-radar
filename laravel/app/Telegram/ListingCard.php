@@ -2,6 +2,7 @@
 
 namespace App\Telegram;
 
+use App\Contracts\ExchangeRates;
 use App\Enums\Answer;
 use App\Enums\Condition;
 use App\Enums\Currency;
@@ -10,7 +11,6 @@ use App\Listings\RentalTerm;
 use App\Models\Decision;
 use App\Models\Listing;
 use App\Models\SearchCriterion;
-use App\Money\ExchangeRates;
 use Illuminate\Support\Str;
 
 /**

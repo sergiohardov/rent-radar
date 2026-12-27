@@ -1,9 +1,9 @@
 <?php
 
-use App\Ai\ModelFailed;
 use App\Descriptions\ReadingLimits;
 use App\Enums\DraftStep;
 use App\Enums\SearchStatus;
+use App\Exceptions\ModelFailed;
 use App\Mail\DailyLimitMail;
 use App\Models\ModelCall;
 use App\Models\Search;

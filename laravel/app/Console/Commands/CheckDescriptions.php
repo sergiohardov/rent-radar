@@ -2,11 +2,11 @@
 
 namespace App\Console\Commands;
 
-use App\Ai\ModelFailed;
+use App\Contracts\DescriptionReader;
 use App\Descriptions\DescribedWish;
 use App\Descriptions\Description;
-use App\Descriptions\DescriptionReader;
 use App\Descriptions\MentionedPlace;
+use App\Exceptions\ModelFailed;
 use App\Models\SearchDraft;
 use BackedEnum;
 use Illuminate\Console\Command;

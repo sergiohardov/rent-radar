@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Money;
+namespace App\Contracts;
 
 use App\Enums\Currency;
 

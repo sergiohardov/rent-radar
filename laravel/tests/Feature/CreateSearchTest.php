@@ -1,6 +1,5 @@
 <?php
 
-use App\Ai\ModelFailed;
 use App\Descriptions\DescribedWish;
 use App\Descriptions\MentionedPlace;
 use App\Enums\Answer;
@@ -8,6 +7,7 @@ use App\Enums\DraftStep;
 use App\Enums\EuroTwoRoomChoice;
 use App\Enums\Housing;
 use App\Enums\PlaceKind;
+use App\Exceptions\ModelFailed;
 use App\Models\City;
 use App\Models\Criterion;
 use App\Models\Place;

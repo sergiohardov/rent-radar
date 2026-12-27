@@ -1,7 +1,9 @@
 <?php
 
-namespace App\Telegram;
+namespace App\Contracts;
 
+use App\Exceptions\BotBlocked;
+use App\Exceptions\TooManyMessages;
 use App\Models\Decision;
 
 interface CardSender

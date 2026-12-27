@@ -1,8 +1,9 @@
 <?php
 
-namespace App\Descriptions;
+namespace App\Contracts;
 
-use App\Ai\ModelFailed;
+use App\Descriptions\Description;
+use App\Exceptions\ModelFailed;
 use App\Models\User;
 
 /**

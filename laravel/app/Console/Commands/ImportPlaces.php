@@ -3,9 +3,9 @@
 namespace App\Console\Commands;
 
 use App\Enums\PlaceKind;
+use App\Exceptions\MapFailed;
 use App\Models\City;
 use App\Places\ImportFromMap;
-use App\Places\MapFailed;
 use Illuminate\Console\Command;
 
 /**

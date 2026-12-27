@@ -1,8 +1,11 @@
 <?php
 
-namespace App\Descriptions;
+namespace App\Casts;
 
 use App\Ai\ModelUsage;
+use App\Descriptions\DescribedWish;
+use App\Descriptions\Description;
+use App\Descriptions\MentionedPlace;
 use App\Enums\Answer;
 use App\Enums\Currency;
 use App\Enums\EuroTwoRoomChoice;

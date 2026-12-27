@@ -1,5 +1,6 @@
 <?php
 
+use App\Contracts\CardSender;
 use App\Enums\Condition;
 use App\Enums\PlaceKind;
 use App\Jobs\MatchListing;
@@ -8,7 +9,6 @@ use App\Models\Listing;
 use App\Models\Place;
 use App\Models\Search;
 use App\Places\Shape;
-use App\Telegram\CardSender;
 use Tests\Fakes\FakeCardSender;
 
 // "Up to a kilometre from the park", "between these streets", a point on the map

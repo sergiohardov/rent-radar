@@ -2,14 +2,14 @@
 
 namespace App\Providers;
 
+use App\Contracts\CardSender;
+use App\Contracts\DescriptionReader;
+use App\Contracts\ExchangeRates;
+use App\Contracts\ListingReader;
 use App\Descriptions\AiDescriptionReader;
-use App\Descriptions\DescriptionReader;
-use App\Money\ExchangeRates;
 use App\Money\NbuExchangeRates;
 use App\Questions\AiListingReader;
-use App\Questions\ListingReader;
 use App\Telegram\BotAccount;
-use App\Telegram\CardSender;
 use App\Telegram\NutgramCardSender;
 use Illuminate\Support\ServiceProvider;
 use SergiX44\Nutgram\Nutgram;

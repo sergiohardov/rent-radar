@@ -1,12 +1,12 @@
 <?php
 
+use App\Contracts\CardSender;
+use App\Contracts\ListingReader;
 use App\Enums\SearchStatus;
 use App\Jobs\AnswerWishes;
 use App\Jobs\SendCard;
 use App\Models\Decision;
 use App\Models\SearchCriterion;
-use App\Questions\ListingReader;
-use App\Telegram\CardSender;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Fakes\FakeCardSender;

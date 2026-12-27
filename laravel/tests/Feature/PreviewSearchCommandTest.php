@@ -1,5 +1,6 @@
 <?php
 
+use App\Contracts\ExchangeRates;
 use App\Enums\Answer;
 use App\Enums\Currency;
 use App\Enums\EuroTwoRoomChoice;
@@ -10,7 +11,6 @@ use App\Models\Listing;
 use App\Models\ListingAnswer;
 use App\Models\Search;
 use App\Models\SearchCriterion;
-use App\Money\ExchangeRates;
 use Tests\Fakes\FakeExchangeRates;
 
 /**

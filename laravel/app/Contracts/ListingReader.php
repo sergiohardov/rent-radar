@@ -1,8 +1,9 @@
 <?php
 
-namespace App\Questions;
+namespace App\Contracts;
 
-use App\Ai\ModelFailed;
+use App\Exceptions\ModelFailed;
+use App\Questions\Reading;
 
 /**
  * A language model that answers questions about the text of a listing.

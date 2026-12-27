@@ -2,7 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Ai\ModelFailed;
+use App\Exceptions\ModelFailed;
 use App\Models\Listing;
 use App\Questions\AskListing;
 use Illuminate\Console\Command;

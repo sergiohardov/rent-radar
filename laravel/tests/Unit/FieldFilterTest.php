@@ -1,5 +1,6 @@
 <?php
 
+use App\Contracts\ExchangeRates;
 use App\Enums\Condition;
 use App\Enums\Currency;
 use App\Enums\EuroTwoRoomChoice;
@@ -9,7 +10,6 @@ use App\Matching\FilterResult;
 use App\Matching\PlaceFilter;
 use App\Models\Listing;
 use App\Models\Search;
-use App\Money\ExchangeRates;
 use App\Places\FindPlaces;
 use App\Places\Whereabouts;
 use Illuminate\Database\Eloquent\Collection;

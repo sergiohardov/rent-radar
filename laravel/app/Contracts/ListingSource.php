@@ -1,6 +1,8 @@
 <?php
 
-namespace App\Sources;
+namespace App\Contracts;
+
+use App\Sources\FoundListing;
 
 /**
  * A listing site. Each site is one class; adding a site does not change how listings are processed.

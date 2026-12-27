@@ -3,6 +3,7 @@
 namespace App\Telegram;
 
 use App\Enums\FeedbackReason;
+use App\Exceptions\OutdatedButton;
 use App\Models\Decision;
 use App\Models\Feedback;
 use App\Models\SearchCriterion;

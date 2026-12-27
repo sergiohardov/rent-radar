@@ -1,7 +1,8 @@
 <?php
 
-namespace App\Ai;
+namespace App\Exceptions;
 
+use App\Ai\ModelUsage;
 use RuntimeException;
 use Throwable;
 

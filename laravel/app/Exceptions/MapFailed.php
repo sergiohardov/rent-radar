@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Places;
+namespace App\Exceptions;
 
 use RuntimeException;
 

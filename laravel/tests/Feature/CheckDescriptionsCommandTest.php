@@ -1,8 +1,8 @@
 <?php
 
-use App\Ai\ModelFailed;
 use App\Descriptions\MentionedPlace;
 use App\Enums\PlaceKind;
+use App\Exceptions\ModelFailed;
 use Tests\Fakes\FakeDescriptionReader;
 
 it('says what the model has read wrong', function () {

@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
+use App\Casts\AsShape;
 use App\Descriptions\MentionedPlace;
 use App\Enums\PlaceKind;
-use App\Places\AsShape;
 use App\Places\Shape;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;

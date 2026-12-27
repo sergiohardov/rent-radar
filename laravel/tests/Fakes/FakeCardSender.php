@@ -2,8 +2,8 @@
 
 namespace Tests\Fakes;
 
+use App\Contracts\CardSender;
 use App\Models\Decision;
-use App\Telegram\CardSender;
 use Throwable;
 
 /**

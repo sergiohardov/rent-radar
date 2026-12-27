@@ -1,11 +1,11 @@
 <?php
 
-use App\Ai\ModelFailed;
 use App\Descriptions\DescribedWish;
 use App\Descriptions\Description;
 use App\Enums\Answer;
 use App\Enums\DecisionStatus;
 use App\Enums\SearchStatus;
+use App\Exceptions\ModelFailed;
 use App\Jobs\MatchListing;
 use App\Models\Decision;
 use App\Models\Listing;

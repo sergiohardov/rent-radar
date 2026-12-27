@@ -1,5 +1,6 @@
 <?php
 
+use App\Contracts\CardSender;
 use App\Enums\Answer;
 use App\Enums\Currency;
 use App\Enums\DecisionStatus;
@@ -13,7 +14,6 @@ use App\Models\Listing;
 use App\Models\ListingAnswer;
 use App\Models\Search;
 use App\Sources\RawListing;
-use App\Telegram\CardSender;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;

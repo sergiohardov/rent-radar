@@ -1,5 +1,6 @@
 <?php
 
+use App\Contracts\CardSender;
 use App\Enums\Condition;
 use App\Enums\Currency;
 use App\Enums\SearchStatus;
@@ -11,7 +12,6 @@ use App\Models\Decision;
 use App\Models\Listing;
 use App\Models\Search;
 use App\Sources\RawListing;
-use App\Telegram\CardSender;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;

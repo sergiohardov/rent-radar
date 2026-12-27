@@ -2,13 +2,13 @@
 
 namespace Tests\Fakes;
 
-use App\Ai\ModelFailed;
 use App\Ai\ModelUsage;
+use App\Contracts\DescriptionReader;
 use App\Descriptions\Description;
-use App\Descriptions\DescriptionReader;
 use App\Enums\Currency;
 use App\Enums\EuroTwoRoomChoice;
 use App\Enums\Housing;
+use App\Exceptions\ModelFailed;
 use App\Models\ModelCall;
 use App\Models\User;
 

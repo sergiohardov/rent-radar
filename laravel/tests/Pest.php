@@ -1,9 +1,9 @@
 <?php
 
-use App\Ai\ModelFailed;
+use App\Contracts\DescriptionReader;
 use App\Descriptions\Description;
-use App\Descriptions\DescriptionReader;
 use App\Enums\SourceName;
+use App\Exceptions\ModelFailed;
 use App\Models\City;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Foundation\Testing\RefreshDatabase;

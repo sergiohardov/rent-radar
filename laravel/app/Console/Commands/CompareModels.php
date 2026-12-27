@@ -2,8 +2,8 @@
 
 namespace App\Console\Commands;
 
-use App\Ai\ModelFailed;
 use App\Enums\Answer;
+use App\Exceptions\ModelFailed;
 use App\Models\Listing;
 use App\Questions\AskListing;
 use App\Questions\ModelScore;

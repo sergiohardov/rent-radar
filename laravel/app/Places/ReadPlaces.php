@@ -3,10 +3,10 @@
 namespace App\Places;
 
 use App\Ai\LanguageModel;
-use App\Ai\ModelFailed;
 use App\Ai\ModelUsage;
 use App\Ai\Quote;
 use App\Ai\UntrustedText;
+use App\Exceptions\ModelFailed;
 use App\Models\Listing;
 use App\Models\ModelCall;
 

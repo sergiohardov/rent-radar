@@ -3,6 +3,7 @@
 namespace App\Telegram;
 
 use App\Enums\SearchStatus;
+use App\Exceptions\OutdatedButton;
 use App\Models\Search;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Properties\ParseMode;

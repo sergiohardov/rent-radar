@@ -2,11 +2,11 @@
 
 namespace App\Sources\Olx;
 
+use App\Contracts\ListingSource;
 use App\Enums\SourceName;
+use App\Exceptions\UnexpectedResponse;
 use App\Sources\FoundListing;
-use App\Sources\ListingSource;
 use App\Sources\SourceHttp;
-use App\Sources\UnexpectedResponse;
 use Generator;
 use InvalidArgumentException;
 

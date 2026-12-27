@@ -2,10 +2,10 @@
 
 namespace App\Jobs;
 
+use App\Contracts\CardSender;
+use App\Exceptions\BotBlocked;
+use App\Exceptions\TooManyMessages;
 use App\Models\Decision;
-use App\Telegram\BotBlocked;
-use App\Telegram\CardSender;
-use App\Telegram\TooManyMessages;
 use DateTimeInterface;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;

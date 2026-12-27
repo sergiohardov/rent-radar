@@ -3,6 +3,7 @@
 namespace App\Places;
 
 use App\Enums\PlaceKind;
+use App\Exceptions\MapFailed;
 use App\Models\City;
 use App\Models\Place;
 use App\Models\PlaceAlias;

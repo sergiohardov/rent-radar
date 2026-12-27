@@ -1,14 +1,14 @@
 <?php
 
-use App\Ai\ModelFailed;
+use App\Contracts\DescriptionReader;
 use App\Descriptions\ConfirmDraft;
 use App\Descriptions\DescribedWish;
 use App\Descriptions\Description;
-use App\Descriptions\DescriptionReader;
 use App\Enums\Answer;
 use App\Enums\Currency;
 use App\Enums\EuroTwoRoomChoice;
 use App\Enums\Housing;
+use App\Exceptions\ModelFailed;
 use App\Models\Criterion;
 use App\Models\Search;
 use App\Models\SearchDraft;

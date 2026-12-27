@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Sources;
+namespace App\Exceptions;
 
 use App\Enums\SourceName;
 use Illuminate\Http\Client\Response;
