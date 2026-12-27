@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Enums\Condition;
 use App\Models\Decision;
+use App\Models\Feed;
 use App\Models\Listing;
 use App\Models\Search;
 use App\Services\Matching\FieldFilter;
@@ -22,6 +23,12 @@ class MatchListing implements ShouldQueue
 {
     use Queueable;
 
+    public bool $deleteWhenMissingModels = true;
+
+    public ?int $searchId = null;
+
+    public ?int $started = null;
+
     public int $tries = 3;
 
     /** Seconds before another try after a failure */
@@ -29,14 +36,36 @@ class MatchListing implements ShouldQueue
 
     public function __construct(
         public readonly Listing $listing,
-    ) {}
+        ?int $searchId = null,
+        ?int $started = null,
+    ) {
+        $this->searchId = $searchId;
+        $this->started = $started;
+    }
 
     public function handle(FieldFilter $filter): void
     {
+        $baseline = null;
+        if ($this->listing->status !== null) {
+            $baseline = Feed::where('city_id', $this->listing->city_id)->where('source', $this->listing->source)
+                ->where('enabled', true)->first()?->baseline_at;
+            if (! $baseline || $this->listing->status !== 'active' || ! $this->listing->last_checked_at?->gte(now()->subHours(48))) {
+                return;
+            }
+        }
         $suits = [];
         $askForPlace = [];
 
-        foreach (Search::active()->with('places.place.city', 'places.place.names')->where('city_id', $this->listing->city_id)->lazyById() as $search) {
+        foreach (Search::active()->when($this->searchId, fn ($query) => $query->whereKey($this->searchId))->with('places.place.city', 'places.place.names')->where('city_id', $this->listing->city_id)->lazyById() as $search) {
+            $start = $search->started_at ?? $search->created_at ?? now();
+            if ($this->searchId !== null && $this->started !== $search->started_at?->getTimestamp()) {
+                continue;
+            }
+            if ($this->searchId === null && $baseline
+                && ! ($this->listing->created_at?->gt($baseline) && $this->listing->created_at->gt($start))
+                && ! $this->listing->last_changed_at?->gt(max($baseline, $start))) {
+                continue;
+            }
             $result = $filter->check($search, $this->listing);
             if (! $result->passes() || $this->isKnownFromAnotherSite($search)) {
                 continue;
@@ -54,7 +83,7 @@ class MatchListing implements ShouldQueue
         }
 
         if ($askForPlace !== []) {
-            ReadListingPlaces::dispatch($this->listing, array_values(array_unique($askForPlace)));
+            ReadListingPlaces::dispatch($this->listing, array_values(array_unique($askForPlace)), $this->searchId, $this->started);
         }
 
         if ($suits !== []) {

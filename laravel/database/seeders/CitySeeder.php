@@ -41,6 +41,9 @@ class CitySeeder extends Seeder
             // The hosting is abroad: without the relay these sites refuse it every time
             $isReachable = $source === SourceName::DimRia || ! app()->isProduction() || filled(config('sources.relay.url'));
             $feed->enabled = $isReachable;
+            if ($source === SourceName::DimRia) {
+                $feed->interval_minutes = 10;
+            }
         }
 
         $feed->save();

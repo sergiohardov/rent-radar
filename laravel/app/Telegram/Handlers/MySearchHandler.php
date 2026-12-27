@@ -4,11 +4,13 @@ namespace App\Telegram\Handlers;
 
 use App\Enums\SearchStatus;
 use App\Exceptions\OutdatedButton;
+use App\Jobs\ShowResults;
 use App\Models\Search;
 use App\Telegram\CurrentUser;
 use App\Telegram\Menu;
 use App\Telegram\PressedMessage;
 use App\Telegram\SearchSummary;
+use Illuminate\Support\Facades\DB;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Properties\ParseMode;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
@@ -36,6 +38,15 @@ class MySearchHandler
         }
 
         $bot->sendMessage($this->summary->text($search), parse_mode: ParseMode::HTML, reply_markup: $this->buttons($search));
+    }
+
+    public function more(Nutgram $bot, string $id): void
+    {
+        $search = $this->pressed($bot, $id);
+        if (! $search->isPaused()) {
+            Search::whereKey($search->id)->where('remaining', 0)->update(['remaining' => ShowResults::PAGE]);
+            $bot->sendMessage(__('search.wait'));
+        }
     }
 
     public function pause(Nutgram $bot, string $id): void
@@ -80,7 +91,14 @@ class MySearchHandler
     {
         $search = $this->pressed($bot, $id);
 
-        $search->update(['status' => $status]);
+        if ($search->status !== $status) {
+            DB::transaction(function () use ($search, $status) {
+                $search->update($status === SearchStatus::Active
+                    ? ['status' => $status, 'started_at' => now(), 'remaining' => ShowResults::PAGE]
+                    : ['status' => $status, 'remaining' => 0]);
+                $search->decisions()->whereNull('sent_at')->whereHas('listing', fn ($query) => $query->whereNotNull('status'))->delete();
+            });
+        }
         $this->show($bot, $search);
     }
 
@@ -112,7 +130,12 @@ class MySearchHandler
     {
         $switch = $search->isPaused() ? 'resume' : 'pause';
 
-        return (new InlineKeyboardMarkup)
+        $buttons = new InlineKeyboardMarkup;
+        if (! $search->isPaused() && $search->started_at) {
+            $buttons->addRow($this->button('more', $search));
+        }
+
+        return $buttons
             ->addRow($this->button('change', $search), $this->button($switch, $search))
             ->addRow($this->button('delete', $search));
     }

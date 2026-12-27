@@ -35,9 +35,12 @@ class PruneListings extends Command
         );
 
         $listings = $this->byParts(
-            fn () => Listing::where('created_at', '<', now()->subDays(self::LISTING_DAYS))
+            fn () => Listing::where(fn (Builder $rows) => $rows
+                ->where(fn (Builder $inactive) => $inactive->where('status', 'inactive')->where('inactive_at', '<', now()->subDays(30))
+                    ->whereDoesntHave('decisions', fn (Builder $decision) => $decision->whereNotNull('sent_at')))
+                ->orWhere(fn (Builder $legacy) => $legacy->whereNull('status')->where('created_at', '<', now()->subDays(self::LISTING_DAYS))
                 // Its owner still raises it: without it here it would come as a new one, with one more card
-                ->where(fn (Builder $query) => $query->whereNull('published_at')->orWhere('published_at', '<', now()->subDays(self::LISTING_DAYS)))
+                    ->where(fn (Builder $query) => $query->whereNull('published_at')->orWhere('published_at', '<', now()->subDays(self::LISTING_DAYS)))))
                 // An admin may still look at the complaint
                 ->whereNotIn('id', Feedback::select('listing_id')->whereNotNull('listing_id')),
             fn (Builder $listings) => $listings->delete(),

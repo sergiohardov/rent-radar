@@ -16,6 +16,12 @@ use Illuminate\Support\Carbon;
 /**
  * A listing from a site, saved once and shared by every search.
  *
+ * @property Carbon|null $actualized_at
+ * @property Carbon|null $last_changed_at
+ * @property Carbon|null $inactive_at
+ * @property Carbon|null $last_checked_at
+ * @property Carbon|null $next_check_at
+ * @property Carbon|null $requested_at
  * @property SourceName $source
  * @property Currency|null $currency
  * @property float|null $area
@@ -32,6 +38,7 @@ use Illuminate\Support\Carbon;
  * @property-read City $city city_id is required
  */
 #[Fillable([
+    'status', 'last_checked_at', 'last_changed_at', 'next_check_at', 'inactive_at', 'requested_at', 'actualized_at', 'missing', 'check_failures', 'last_error',
     'source', 'external_id', 'original_key', 'city_id', 'url', 'title', 'description', 'address', 'street', 'district', 'complex', 'text_places', 'details',
     'price', 'currency', 'rooms', 'floor', 'floors_total', 'area', 'is_owner', 'photo_urls', 'raw', 'published_at',
 ])]
@@ -115,6 +122,14 @@ class Listing extends Model
     protected function casts(): array
     {
         return [
+            'actualized_at' => 'datetime',
+            'last_changed_at' => 'datetime',
+            'inactive_at' => 'datetime',
+            'last_checked_at' => 'datetime',
+            'next_check_at' => 'datetime',
+            'requested_at' => 'datetime',
+
+            'missing' => 'boolean',
             'source' => SourceName::class,
             'currency' => Currency::class,
             'area' => 'float',

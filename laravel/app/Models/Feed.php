@@ -13,6 +13,8 @@ use Illuminate\Support\Carbon;
 /**
  * One site in one city: what to read, how the site names the city and how its polling goes.
  *
+ * @property Carbon|null $baseline_at
+ * @property Carbon|null $paused_until
  * @property SourceName $source
  * @property array<string, mixed> $params
  * @property bool $enabled
@@ -68,6 +70,9 @@ class Feed extends Model
     protected function casts(): array
     {
         return [
+            'baseline_at' => 'datetime',
+            'paused_until' => 'datetime',
+
             'source' => SourceName::class,
             'params' => 'array',
             'enabled' => 'boolean',

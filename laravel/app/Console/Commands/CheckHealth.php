@@ -56,6 +56,11 @@ class CheckHealth extends Command
     private function silentFeeds(): array
     {
         return array_values(Feed::inUse()->with('city')->get()->map(function (Feed $feed): ?string {
+            $late = Listing::where('source', $feed->source)->where('city_id', $feed->city_id)
+                ->where('status', 'active')->where('last_checked_at', '<', now()->subDay())->exists();
+            if ($late || $feed->card_failures >= 5) {
+                return $this->isNews("cards:{$feed->id}") ? (string) __('admin.health_mail.cards', ['site' => $feed->source->label(), 'city' => $feed->city->name, 'count' => $feed->card_failures]) : null;
+            }
             $isFailing = $feed->failures >= self::FAILURES && ($feed->last_success_at?->lt(now()->subHours(self::SILENT_HOURS)) ?? true);
             $last = Listing::where('source', $feed->source)->where('city_id', $feed->city_id)->latest('id')->value('created_at');
             $isEmpty = ! $isFailing && $last !== null && $last->lt(now()->subHours(self::NOTHING_NEW_HOURS));

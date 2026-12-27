@@ -3,13 +3,16 @@
 namespace App\Jobs;
 
 use App\Contracts\CardSender;
+use App\Enums\DecisionStatus;
 use App\Exceptions\BotBlocked;
 use App\Exceptions\TooManyMessages;
 use App\Models\Decision;
+use App\Models\Feed;
 use DateTimeInterface;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Sends one card to the owner of the search. It is apart from the matching, so
@@ -42,6 +45,25 @@ class SendCard implements ShouldQueue
 
     public function handle(CardSender $sender): void
     {
+        $lock = Cache::lock("delivery:{$this->decision->search_id}:{$this->decision->listing_id}", 90);
+        if (! $lock->get()) {
+            $this->release(30);
+
+            return;
+        }
+        try {
+            if (! Decision::whereKey($this->decision->id)->exists()) {
+                return;
+            }
+            $this->decision->refresh()->unsetRelations();
+            $this->deliver($sender);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    private function deliver(CardSender $sender): void
+    {
         $search = $this->decision->search;
         $user = $search->user;
 
@@ -58,6 +80,24 @@ class SendCard implements ShouldQueue
             return;
         }
 
+        if ($this->decision->status !== DecisionStatus::Approved) {
+            return;
+        }
+        $listing = $this->decision->listing;
+        if ($listing->status !== null) {
+            if ($listing->status !== 'active' || $listing->city_id !== $search->city_id
+                || ! Feed::where('source', $listing->source)->where('city_id', $listing->city_id)->where('enabled', true)->exists()) {
+                return;
+            }
+            if (! $listing->last_checked_at?->gte(now()->subMinutes(10))) {
+                if (! $listing->requested_at) {
+                    $listing->update(['requested_at' => now(), 'next_check_at' => $listing->check_failures ? $listing->next_check_at : now()]);
+                }
+                $this->release(self::WAIT_SECONDS);
+
+                return;
+            }
+        }
         $sameFlat = $this->sentForAnotherSearch();
         if ($sameFlat !== null) {
             $this->decision->update($sameFlat->only('sent_at', 'telegram_message_id'));

@@ -16,6 +16,12 @@ class ReadListingPlaces implements ShouldQueue
 {
     use Queueable;
 
+    public bool $deleteWhenMissingModels = true;
+
+    public ?int $searchId = null;
+
+    public ?int $started = null;
+
     public int $tries = 3;
 
     /** Seconds before another try after a failure */
@@ -27,12 +33,21 @@ class ReadListingPlaces implements ShouldQueue
     public function __construct(
         public readonly Listing $listing,
         public readonly array $forUsers = [],
-    ) {}
+        ?int $searchId = null,
+        ?int $started = null,
+    ) {
+        $this->searchId = $searchId;
+        $this->started = $started;
+    }
 
     public function handle(ReadPlaces $reader): void
     {
         // The job may run twice, and the second reading would be paid again
         if (! $this->listing->shouldReadPlaces()) {
+            if ($this->searchId !== null) {
+                MatchListing::dispatch($this->listing, $this->searchId, $this->started);
+            }
+
             return;
         }
 
@@ -60,6 +75,6 @@ class ReadListingPlaces implements ShouldQueue
     private function keep(array $places): void
     {
         $this->listing->update(['text_places' => $places]);
-        MatchListing::dispatch($this->listing);
+        MatchListing::dispatch($this->listing, $this->searchId, $this->started);
     }
 }

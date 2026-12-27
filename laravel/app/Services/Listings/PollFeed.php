@@ -3,11 +3,14 @@
 namespace App\Services\Listings;
 
 use App\Enums\PollOutcome;
+use App\Enums\SourceName;
 use App\Models\Feed;
 use App\Services\Sources\FoundListing;
+use App\Services\Sources\Lun\LunSource;
 use App\Services\Sources\RawListing;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Throwable;
@@ -53,6 +56,10 @@ final class PollFeed
     public function poll(Feed $feed, Carbon $deadline): PollResult
     {
         $startedAt = now();
+        if ($feed->source === SourceName::Lun) {
+            $feed->baseline_at ??= $startedAt->copy()->startOfSecond();
+            $feed->save();
+        }
         $mark = $feed->read_until_ids ?? [];
         $limit = $mark === [] ? self::FIRST_POLL_LIMIT : self::LIMIT;
         $top = [];
@@ -93,6 +100,21 @@ final class PollFeed
                     $outcome = PollOutcome::OutOfTime;
                     break;
                 }
+            }
+            // ЛУН sometimes inserts new listings below the mark. Sweep one older page
+            // per poll as well. Its first pass fills the catalogue without a burst of alerts.
+            if ($feed->source === SourceName::Lun && $deadline->getTimestamp() - now()->getTimestamp() >= 9) {
+                $key = "lun-sweep:{$feed->id}:".$feed->baseline_at->getTimestamp();
+                [$page,$initial] = Cache::get($key, [2, true]);
+                $items = app(LunSource::class)->page($feed->params['geo_id'], $page);
+                foreach ($items as $found) {
+                    $raw = $found->read();
+                    if ($raw) {
+                        $new += (int) $this->store->fromList($feed, $raw, $initial);
+                        $read++;
+                    }
+                }
+                Cache::put($key, ! $items || $page >= 99 ? [2, false] : [$page + 1, $initial], now()->addDay());
             }
         } catch (Throwable $e) {
             // One broken site or feed must not stop the others; the log keeps the whole trace
@@ -146,6 +168,9 @@ final class PollFeed
     private function save(RawListing $listing, Feed $feed, bool $isSaved): bool
     {
         try {
+            if ($feed->source === SourceName::Lun) {
+                return $this->store->fromList($feed, $listing);
+            }
             if ($isSaved) {
                 $this->store->update($listing);
 

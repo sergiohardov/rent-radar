@@ -5,7 +5,7 @@ use App\Enums\SourceName;
 use App\Models\City;
 use App\Models\Feed;
 use App\Models\Search;
-use App\Services\Sources\DimRia\DimRiaSource;
+use App\Services\Sources\Olx\OlxSource;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Log;
@@ -21,7 +21,7 @@ function cityFeed(string $city, array $attributes = []): Feed
 {
     $city = City::factory()->create(['name' => $city]);
     Search::factory()->for($city)->create();
-    $feed = $city->feeds()->create(['source' => SourceName::DimRia, 'params' => []]);
+    $feed = $city->feeds()->create(['source' => SourceName::Olx, 'params' => []]);
     $feed->forceFill($attributes)->save();
 
     return $feed;
@@ -35,13 +35,13 @@ beforeEach(function () {
 
 it('polls the feeds whose time has come and leaves the rest', function () {
     Log::spy();
-    app()->instance(DimRiaSource::class, FakeListingSource::newestFrom(3));
+    app()->instance(OlxSource::class, FakeListingSource::newestFrom(3));
     $due = cityFeed('Одеса');
     $later = cityFeed('Київ', ['next_poll_at' => now()->addMinutes(3)]);
     $off = cityFeed('Львів', ['enabled' => false]);
 
     $this->artisan('feeds:poll')
-        ->expectsOutputToContain('Одеса, dimria: 3 read, 3 new, complete')
+        ->expectsOutputToContain('Одеса, olx: 3 read, 3 new, complete')
         ->doesntExpectOutputToContain('Київ')
         ->doesntExpectOutputToContain('Львів')
         ->assertSuccessful();
@@ -51,17 +51,17 @@ it('polls the feeds whose time has come and leaves the rest', function () {
         ->and($off->refresh()->next_poll_at)->toBeNull();
 
     // the scheduler throws the command output away, the log keeps it
-    Log::shouldHaveReceived('info')->with('Poll Одеса, dimria: 3 read, 3 new, complete')->once();
+    Log::shouldHaveReceived('info')->with('Poll Одеса, olx: 3 read, 3 new, complete')->once();
 });
 
 it('polls the most overdue first and leaves the rest for the next minute when time runs out', function () {
     // one listing takes the whole 30-second budget
-    app()->instance(DimRiaSource::class, FakeListingSource::newestFrom(3, secondsEach: 31));
+    app()->instance(OlxSource::class, FakeListingSource::newestFrom(3, secondsEach: 31));
     $lately = cityFeed('Київ', ['next_poll_at' => now()->subMinute()]);
     $longAgo = cityFeed('Одеса', ['next_poll_at' => now()->subMinutes(10)]);
 
     $this->artisan('feeds:poll')
-        ->expectsOutputToContain('Одеса, dimria: 1 read, 1 new, out of time')
+        ->expectsOutputToContain('Одеса, olx: 1 read, 1 new, out of time')
         ->expectsOutputToContain('Out of time, left for the next minute: 1 feed')
         ->assertSuccessful();
 
@@ -70,26 +70,26 @@ it('polls the most overdue first and leaves the rest for the next minute when ti
 });
 
 it('goes on with the other feeds when one fails', function () {
-    app()->instance(DimRiaSource::class, FakeListingSource::newestFrom(3));
+    app()->instance(OlxSource::class, FakeListingSource::newestFrom(3));
     $broken = cityFeed('Одеса', ['params' => ['fail_at' => 0]]);
     $working = cityFeed('Київ');
 
     Log::spy();
 
     $this->artisan('feeds:poll')
-        ->expectsOutputToContain('Одеса, dimria: 0 read, 0 new, failed: ConnectionException: cURL error 28')
-        ->expectsOutputToContain('Київ, dimria: 3 read, 3 new, complete')
+        ->expectsOutputToContain('Одеса, olx: 0 read, 0 new, failed: ConnectionException: cURL error 28')
+        ->expectsOutputToContain('Київ, olx: 3 read, 3 new, complete')
         ->assertFailed();
 
     expect($broken->refresh()->failures)->toBe(1)
         ->and($working->refresh()->failures)->toBe(0);
 
-    Log::shouldHaveReceived('error')->withArgs(fn (string $message) => str_starts_with($message, 'Poll Одеса, dimria: 0 read, 0 new, failed: ConnectionException'))->once();
+    Log::shouldHaveReceived('error')->withArgs(fn (string $message) => str_starts_with($message, 'Poll Одеса, olx: 0 read, 0 new, failed: ConnectionException'))->once();
 });
 
 it('does not read a city without active searches', function () {
     $site = FakeListingSource::newestFrom(3);
-    app()->instance(DimRiaSource::class, $site);
+    app()->instance(OlxSource::class, $site);
     cityFeed('Одеса')->city->searches()->update(['status' => SearchStatus::Paused]);
     cityFeed('Київ')->city->searches()->delete();
     cityFeed('Львів')->city->searches()->sole()->user->markBotBlocked();
@@ -102,11 +102,11 @@ it('does not read a city without active searches', function () {
 });
 
 it('reads a city while at least one of its searches is active', function () {
-    app()->instance(DimRiaSource::class, FakeListingSource::newestFrom(3));
+    app()->instance(OlxSource::class, FakeListingSource::newestFrom(3));
     Search::factory()->for(cityFeed('Одеса')->city)->create(['status' => SearchStatus::Paused]);
 
     $this->artisan('feeds:poll')
-        ->expectsOutputToContain('Одеса, dimria: 3 read')
+        ->expectsOutputToContain('Одеса, olx: 3 read')
         ->assertSuccessful();
 });
 

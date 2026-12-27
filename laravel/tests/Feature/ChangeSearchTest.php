@@ -40,7 +40,7 @@ it('resumes the search', function () {
 
     press("search:resume:{$this->id}")
         ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), '<b>Шукаю для вас квартиру</b>')
-            && array_keys(buttonsIn($request)) === ['Змінити', 'Поставити на паузу', 'Видалити'], 1);
+            && array_keys(buttonsIn($request)) === ['Ще', 'Змінити', 'Поставити на паузу', 'Видалити'], 1);
 
     expect($this->search->refresh()->status)->toBe(SearchStatus::Active);
 });
@@ -108,4 +108,13 @@ it('takes a second quick press calmly', function () {
 
     Exceptions::assertNothingReported();
     expect($this->search->refresh()->status)->toBe(SearchStatus::Paused);
+});
+
+it('queues one page for the owner and ignores repeated presses', function () {
+    press("search:more:{$this->id}");
+    press("search:more:{$this->id}");
+    expect($this->search->refresh()->remaining)->toBe(5);
+    press("search:pause:{$this->id}");
+    press("search:more:{$this->id}");
+    expect($this->search->refresh()->remaining)->toBe(0);
 });
