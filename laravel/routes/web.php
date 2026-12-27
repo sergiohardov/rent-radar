@@ -14,7 +14,7 @@ Route::post('/telegram/webhook', fn (Nutgram $bot) => $bot->run())
 
 // Reading the status never contacts a third party.
 Route::get('/up/sources', fn () => response()->json(
-    Cache::get(SourceCheck::KEY, ['checked_at' => null]),
+    Cache::get(SourceCheck::key(), ['checked_at' => null]),
 ))->withoutMiddleware('web');
 
 Route::get('/', function () {

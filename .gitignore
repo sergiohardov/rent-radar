@@ -3,6 +3,7 @@
 .env.*
 !.env.example
 /deploy/config
+/deploy/relay/relay-config.php
 
 # OS / IDE
 .DS_Store
