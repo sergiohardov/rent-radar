@@ -63,6 +63,14 @@ docker compose up -d
    docker compose exec php php artisan telegram:tunnel
    ```
 
+4. Заполните профиль бота: логотип, описание до старта и команды. Повторите, когда меняются тексты или открылся новый город.
+
+   ```bash
+   docker compose exec php php artisan telegram:profile
+   ```
+
+   Картинку над описанием можно поставить только вручную: BotFather, «Edit Description Picture», файл `laravel/resources/images/bot-cover.png`.
+
 Отправьте боту `/start`: он ответит, что пускает только по приглашению, и покажет пример карточки. Приглашение создайте в админке и откройте его ссылку. При каждом запуске туннеля адрес новый, поэтому шаг 3 нужно повторить. Состояние подключения показывает `php artisan nutgram:hook:info`.
 
 ## Админка
