@@ -96,7 +96,8 @@ final class DimRiaSource implements ListingSource
         $first = $this->page($city, 0, $deadline);
         $total = $first['count'];
         $ids = [];
-        $groups = $total > 10000 ? [['to' => 1], ['from' => 2]] : [[]];
+        // In Kyiv, 28.12.2026: 5301, 4602 and 4438
+        $groups = $total > 10000 ? [['to' => 1], ['from' => 2, 'to' => 2], ['from' => 3]] : [[]];
         foreach ($groups as $rooms) {
             $query = $rooms ? $city + ['characteristic' => [209 => $rooms]] : $city;
             $batch = $rooms ? $this->page($query, 0, $deadline) : $first;

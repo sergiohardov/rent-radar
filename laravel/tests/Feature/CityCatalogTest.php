@@ -255,16 +255,18 @@ it('keeps the first LUN sweep quiet and finds a new listing below the old mark',
 });
 
 it('validates a large city against the total of the disjoint room groups', function () {
-    Http::fake(function ($request) {
-        $filter = $request['characteristic'][209] ?? null;
-        $first = isset($filter['from']) ? 5001 : 1;
-        $count = $filter ? ($first === 1 ? 5000 : 5001) : 10001;
-        $start = $first + 1000 * $request['page'];
+    // As in Kyiv, but there are more than 10,000 with two rooms or more
+    $flats = [...array_fill(0, 5300, 1), ...array_fill(0, 5200, 2), ...array_fill(0, 4000, 3), ...array_fill(0, 1000, 4)];
+    Http::fake(function ($request) use ($flats) {
+        $rooms = $request['characteristic'][209] ?? [];
+        $found = array_keys(array_filter($flats, fn (int $has) => $has >= ($rooms['from'] ?? 0) && $has <= ($rooms['to'] ?? 99)));
 
-        return Http::response(['count' => $count, 'items' => range($start, min($start + 999, $first + $count - 1))]);
+        return Http::response(['count' => count($found), 'items' => array_map(fn (int $flat) => $flat + 1, array_slice($found, 1000 * $request['page'], 1000))]);
     });
+
     $result = app(CitySnapshot::class)->poll($this->feed, now()->addSeconds(30));
-    expect($result->new)->toBe(10001)->and(Listing::count())->toBe(10001);
+
+    expect($result->new)->toBe(15500)->and(Listing::count())->toBe(15500);
 });
 
 it('does not offer a copy already delivered from another site', function () {
