@@ -12,10 +12,12 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
 
 /**
- * Notices what nobody would: a site that does not answer or gives nothing new, and jobs that have
- * failed for good. Tries the jobs once more and writes to the admin, once a day about each trouble.
+ * Notices what nobody would: a site that does not answer or gives nothing new, jobs that have failed
+ * for good and jobs nobody takes. Tries the failed ones once more and writes to the admin, once a day
+ * about each trouble.
  */
 class CheckHealth extends Command
 {
@@ -30,13 +32,17 @@ class CheckHealth extends Command
     /** Every card is read once a day, a little later when there is much to read. After 48 hours it is not shown to people */
     private const LATE_CARD_HOURS = 36;
 
+    /** The queue is emptied every minute. Such a wait means too many jobs, or that nobody takes them */
+    private const LATE_JOB_MINUTES = 10;
+
     protected $signature = 'health:check';
 
-    protected $description = 'Write to the admin about sites that are silent and jobs that have failed';
+    protected $description = 'Write to the admin about sites that are silent and jobs that have failed or wait too long';
 
     public function handle(): int
     {
-        $troubles = array_values(array_filter([...$this->silentFeeds(), $this->failedJobs()]));
+        $lateQueue = $this->lateQueue();
+        $troubles = array_values(array_filter([...$this->silentFeeds(), $this->failedJobs(), $lateQueue]));
         if ($troubles === []) {
             return self::SUCCESS;
         }
@@ -48,7 +54,10 @@ class CheckHealth extends Command
 
         $email = Settings::current()->technical_email;
         if ($email !== null) {
-            Mail::to($email)->queue(new HealthMail($troubles));
+            // A letter about the queue must not wait in it
+            $lateQueue === null
+                ? Mail::to($email)->queue(new HealthMail($troubles))
+                : Mail::to($email)->send(new HealthMail($troubles));
         }
 
         return self::SUCCESS;
@@ -138,6 +147,19 @@ class CheckHealth extends Command
         }
 
         return $lost > 0 && $this->isNews('failed-jobs') ? (string) __('admin.health_mail.jobs', ['count' => $lost]) : null;
+    }
+
+    /**
+     * People wait for the cards and the answers behind these jobs.
+     */
+    private function lateQueue(): ?string
+    {
+        $since = Queue::connection()->creationTimeOfOldestPendingJob();
+        $minutes = $since === null ? 0 : intdiv(now()->getTimestamp() - $since, 60);
+
+        return $minutes >= self::LATE_JOB_MINUTES && $this->isNews('late-queue')
+            ? (string) __('admin.health_mail.queue', ['minutes' => $minutes])
+            : null;
     }
 
     private function isNews(string $trouble): bool

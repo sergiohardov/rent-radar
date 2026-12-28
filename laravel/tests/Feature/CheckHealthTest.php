@@ -158,3 +158,34 @@ it('says in the letter where to look', function () {
     $letter->assertSeeInText('OLX: сайт не відповідає <403>');
     $letter->assertSeeInText('/admin/feeds');
 });
+
+describe('the queue', function () {
+    beforeEach(function () {
+        config(['queue.default' => 'database']);
+        $this->sentAtOnce = fn () => Mail::sent(HealthMail::class)->map(fn (HealthMail $mail) => implode("\n", $mail->troubles))->all();
+        MatchListing::dispatch($this->listing);
+    });
+
+    it('writes at once, past the queue, when a job waits too long', function () {
+        $this->travel(12)->minutes();
+
+        $this->artisan('health:check');
+        $this->artisan('health:check');
+
+        expect(($this->sentAtOnce)())->toBe(['Черга не встигає: найстаріша задача чекає вже 12 хв. Картки й відповіді приходять із запізненням.']);
+        Mail::assertNothingQueued();
+    });
+
+    it('is quiet while the jobs wait a little, are being done or have their time later', function (Closure $change) {
+        $this->travel(12)->minutes();
+        DB::table('jobs')->update($change());
+
+        $this->artisan('health:check');
+
+        Mail::assertNothingOutgoing();
+    })->with([
+        'a little' => [fn () => ['available_at' => now()->subMinutes(9)->getTimestamp()]],
+        'being done' => [fn () => ['reserved_at' => now()->getTimestamp()]],
+        'later' => [fn () => ['available_at' => now()->addMinute()->getTimestamp()]],
+    ]);
+});
