@@ -50,7 +50,7 @@ final class DimRiaListingMapper
     }
 
     /**
-     * "вул. Генуезька, 1Ж корпус 1 · Аркадія"
+     * "вул. Генуезька, 1 · Аркадія"
      *
      * @param  array<string, mixed>  $card
      */
