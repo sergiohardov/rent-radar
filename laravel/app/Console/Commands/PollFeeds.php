@@ -4,11 +4,13 @@ namespace App\Console\Commands;
 
 use App\Enums\PollOutcome;
 use App\Enums\SourceName;
+use App\Models\City;
 use App\Models\Feed;
 use App\Services\Listings\CheckCards;
 use App\Services\Listings\CitySnapshot;
 use App\Services\Listings\PollFeed;
 use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -29,6 +31,10 @@ class PollFeeds extends Command
         $deadline = now()->addSeconds(self::BUDGET_SECONDS);
         $source = $this->argument('source');
         $sites = $source === null ? SourceName::cases() : [SourceName::from($source)];
+        // Once an hour is enough to count the days
+        City::whereHas('searches', fn (Builder $search) => $search->active())
+            ->where(fn (Builder $city) => $city->whereNull('last_searched_at')->orWhere('last_searched_at', '<', now()->subHour()))
+            ->update(['last_searched_at' => now()]);
         Feed::whereIn('source', $sites)->whereNotNull('baseline_at')->whereNotIn('id', Feed::inUse()->select('id'))
             ->update(['baseline_at' => null, 'next_poll_at' => null, 'read_until_ids' => null]);
         $feeds = Feed::due()->whereIn('source', $sites)->where(fn ($query) => $query->whereNull('paused_until')->orWhere('paused_until', '<=', now()))->with('city')->get();
