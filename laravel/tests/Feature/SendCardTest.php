@@ -5,6 +5,7 @@ use App\Exceptions\BotBlocked;
 use App\Exceptions\TooManyMessages;
 use App\Jobs\SendCard;
 use App\Models\Decision;
+use App\Models\Feed;
 use App\Models\Listing;
 use App\Models\Search;
 use App\Models\SearchDraft;
@@ -117,6 +118,43 @@ it('remembers that the bot is blocked and does not try again', function () {
     $job->assertNotReleased();
     expect($decision->search->user->refresh()->bot_blocked_at)->not->toBeNull()
         ->and($decision->refresh()->sent_at)->toBeNull();
+});
+
+it('lets a flat be shown again when its card cannot be sent', function (Closure $trouble) {
+    $listing = Listing::factory()->create(['status' => 'active', 'last_checked_at' => now()]);
+    $feed = $listing->city->feeds()->create(['source' => $listing->source, 'params' => []]);
+    $decision = Decision::factory()->for($listing)->for(Search::factory()->for($listing->city))->create();
+    app()->instance(CardSender::class, $trouble($decision, $feed) ?? new FakeCardSender);
+
+    SendCard::dispatch($decision);
+
+    expect($decision->fresh())->toBeNull();
+})->with([
+    'the site is off' => [function (Decision $decision, Feed $feed) {
+        $feed->update(['enabled' => false]);
+    }],
+    'the bot was blocked before' => [function (Decision $decision) {
+        $decision->search->user->markBotBlocked();
+    }],
+    'the bot is blocked' => [fn () => new FakeCardSender(new BotBlocked)],
+]);
+
+it('does not send a flat twice when the search is paused during the sending', function () {
+    $listing = Listing::factory()->create(['status' => 'active', 'last_checked_at' => now()]);
+    $listing->city->feeds()->create(['source' => $listing->source, 'params' => []]);
+    $decision = Decision::factory()->for($listing)->for(Search::factory()->for($listing->city))->create();
+    $sender = Mockery::mock(CardSender::class);
+    $sender->shouldReceive('send')->once()->andReturnUsing(function (Decision $decision) {
+        $decision->search->clearUnsentCatalogDecisions();
+
+        return 1001;
+    });
+    app()->instance(CardSender::class, $sender);
+
+    SendCard::dispatch($decision);
+
+    // the buttons under the card lead to the same decision
+    expect($decision->fresh())->sent_at->not->toBeNull()->telegram_message_id->toBe(1001);
 });
 
 it('waits as long as Telegram asks', function () {
