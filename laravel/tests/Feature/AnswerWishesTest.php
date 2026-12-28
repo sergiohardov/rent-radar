@@ -37,6 +37,8 @@ function agreeingReader(?int $failsAfter = null): ListingReader
         /** @var list<array<int, string>> */
         public array $calls = [];
 
+        public ?Closure $meanwhile = null;
+
         public function __construct(private ?int $failsAfter) {}
 
         public function ask(string $text, array $questions, ?string $model = null): Reading
@@ -45,6 +47,7 @@ function agreeingReader(?int $failsAfter = null): ListingReader
                 throw new ModelFailed('The model is overloaded.');
             }
             $this->calls[] = $questions;
+            ($this->meanwhile ?? fn () => null)();
 
             return new Reading(array_map(fn (int $id) => new ModelAnswer($id, Answer::Yes, 'Можна'), array_keys($questions)), new ModelUsage('gpt-6-luna', 1000, 200));
         }
@@ -278,4 +281,18 @@ it('divides the cost of a call among those whose questions were in it', function
     $call = ModelCall::sole();
     expect($call->users->pluck('pivot.cost', 'id')->sum())->toBe($call->cost)
         ->and($call->users->pluck('id')->sort()->values()->all())->toBe([$first->search->user_id, $second->search->user_id]);
+});
+
+it('does not keep answers about a text that has changed while the model was reading it', function () {
+    $decision = decisionWithWishes($this->listing, Criterion::factory()->create());
+    // The bot reads the card again at the same time
+    $this->reader->meanwhile = fn () => Listing::whereKey($this->listing->id)->update(['description' => 'Можна, але без тварин']);
+
+    app()->call([new AnswerWishes($decision), 'handle']);
+
+    expect(ListingAnswer::count())->toBe(0)
+        // it is paid for all the same
+        ->and(ModelCall::count())->toBe(1);
+    // A changed listing is matched anew, and that asks about the new text
+    Queue::assertNothingPushed();
 });

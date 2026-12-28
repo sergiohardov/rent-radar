@@ -73,7 +73,8 @@ class ReadListingPlaces implements ShouldQueue
      */
     private function keep(array $places): void
     {
-        $this->listing->update(['text_places' => $places]);
+        $this->listing->saveIfSameText(fn () => $this->listing->update(['text_places' => $places]));
+        // With a new text it comes back here and reads that one
         MatchListing::dispatch($this->listing, $this->searchId, $this->started);
     }
 }

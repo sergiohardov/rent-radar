@@ -62,11 +62,18 @@ class AnswerWishes implements ShouldQueue
             $asked = $questions->all();
 
             // Saved after every call: a failure of the next one must not make us pay again
-            foreach ($ask->ask($listing, $asked, forUsers: $this->usersOf(array_keys($asked)))->answers as $answer) {
-                ListingAnswer::createOrFirst(
-                    ['listing_id' => $listing->id, 'criterion_id' => $answer->question],
-                    ['answer' => $answer->answer, 'quote' => $answer->quote],
-                );
+            $answers = $ask->ask($listing, $asked, forUsers: $this->usersOf(array_keys($asked)))->answers;
+            $isSaved = $listing->saveIfSameText(function () use ($listing, $answers) {
+                foreach ($answers as $answer) {
+                    ListingAnswer::createOrFirst(
+                        ['listing_id' => $listing->id, 'criterion_id' => $answer->question],
+                        ['answer' => $answer->answer, 'quote' => $answer->quote],
+                    );
+                }
+            });
+            if (! $isSaved) {
+                // The change has dropped this decision too, and the listing is matched anew
+                return;
             }
         }
 
