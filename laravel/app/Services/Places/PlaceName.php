@@ -71,9 +71,10 @@ final readonly class PlaceName
      */
     public static function isInText(string $name, string $text, bool $includeNearby = false): bool
     {
-        // A nearby complex is a landmark, not necessarily the building itself.
+        // A nearby complex is a landmark, not necessarily the building itself. Only the name right after the
+        // word: "Школа поруч. ЖК Родос" is about the building
         if (! $includeNearby) {
-            $text = (string) preg_replace('/\b(?:поруч(?: з| із| зі)?|біля|поблизу|рядом(?: с| со)?|возле|около)\W+(?:ЖК\W+)?[\p{L}\p{N}-]+/iu', ' ', $text);
+            $text = (string) preg_replace('/\b(?:поруч(?: з| із| зі)?|біля|поблизу|рядом(?: с| со)?|возле|около)[\h"«“„\']+(?:ЖК[\h"«“„\']+)?[\p{L}\p{N}-]+/iu', ' ', $text);
         }
         $words = array_filter(self::split($name), fn (string $word) => self::kind($word) === null);
         $name = implode(' ', self::simple(array_values($words)));
