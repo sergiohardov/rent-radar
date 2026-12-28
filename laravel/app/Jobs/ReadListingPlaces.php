@@ -44,9 +44,8 @@ class ReadListingPlaces implements ShouldQueue
     {
         // The job may run twice, and the second reading would be paid again
         if (! $this->listing->shouldReadPlaces()) {
-            if ($this->searchId !== null) {
-                MatchListing::dispatch($this->listing, $this->searchId, $this->started);
-            }
+            // Another job has read it, perhaps for one search only: those of this job still wait
+            MatchListing::dispatch($this->listing, $this->searchId, $this->started);
 
             return;
         }

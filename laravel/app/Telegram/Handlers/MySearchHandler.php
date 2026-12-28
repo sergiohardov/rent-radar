@@ -45,7 +45,7 @@ class MySearchHandler
         $search = $this->pressed($bot, $id);
         if (! $search->isPaused()) {
             Search::whereKey($search->id)->where('remaining', 0)->update(['remaining' => ShowResults::PAGE]);
-            $bot->sendMessage(__('search.wait'));
+            $bot->sendMessage(__($search->city->isCollecting() ? 'search.collecting' : 'search.wait'));
         }
     }
 
@@ -56,7 +56,10 @@ class MySearchHandler
 
     public function resume(Nutgram $bot, string $id): void
     {
-        $this->switchTo(SearchStatus::Active, $bot, $id);
+        $search = $this->switchTo(SearchStatus::Active, $bot, $id);
+        if ($search->city->isCollecting()) {
+            $bot->sendMessage(__('search.collecting'));
+        }
     }
 
     public function askToDelete(Nutgram $bot, string $id): void
@@ -87,7 +90,7 @@ class MySearchHandler
         $this->show($bot, $this->pressed($bot, $id));
     }
 
-    private function switchTo(SearchStatus $status, Nutgram $bot, string $id): void
+    private function switchTo(SearchStatus $status, Nutgram $bot, string $id): Search
     {
         $search = $this->pressed($bot, $id);
 
@@ -100,6 +103,8 @@ class MySearchHandler
             });
         }
         $this->show($bot, $search);
+
+        return $search;
     }
 
     /**

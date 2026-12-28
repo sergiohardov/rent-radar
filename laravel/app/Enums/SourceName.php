@@ -29,6 +29,15 @@ enum SourceName: string
     }
 
     /**
+     * Whether the bot keeps all the listings of a city from this site, so that a search can look
+     * through them. OLX is read from the top only: it gives what is new.
+     */
+    public function hasCatalogue(): bool
+    {
+        return $this !== self::Olx;
+    }
+
+    /**
      * The adapter that reads this site.
      *
      * @return class-string<ListingSource>

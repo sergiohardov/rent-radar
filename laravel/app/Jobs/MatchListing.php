@@ -65,7 +65,7 @@ class MatchListing implements ShouldQueue
         if ($this->listing->status !== null) {
             $baseline = Feed::where('city_id', $this->listing->city_id)->where('source', $this->listing->source)
                 ->where('enabled', true)->first()?->baseline_at;
-            if (! $baseline || $this->listing->status !== 'active' || ! $this->listing->last_checked_at?->gte(now()->subHours(48))) {
+            if (! $baseline || $this->listing->status !== 'active' || ! $this->listing->last_checked_at?->gte(now()->subHours(Listing::SHOWN_HOURS))) {
                 return;
             }
             if ($this->searchId === null && ! self::hasEventAfter($this->listing, $baseline)) {

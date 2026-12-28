@@ -8,6 +8,7 @@ use App\Exceptions\BotBlocked;
 use App\Exceptions\TooManyMessages;
 use App\Models\Decision;
 use App\Models\Feed;
+use App\Models\Search;
 use DateTimeInterface;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
@@ -69,7 +70,12 @@ class SendCard implements ShouldQueue
 
         // The job may run twice, the card must not come twice. And meanwhile the search
         // may have been paused or the chat closed
-        if ($this->decision->sent_at !== null || $search->isPaused() || ! $user->isReachable()) {
+        if ($this->decision->sent_at !== null) {
+            return;
+        }
+        if ($search->isPaused() || ! $user->isReachable()) {
+            $this->letGo();
+
             return;
         }
 
@@ -87,6 +93,8 @@ class SendCard implements ShouldQueue
         if ($listing->status !== null) {
             if ($listing->status !== 'active' || $listing->city_id !== $search->city_id
                 || ! Feed::where('source', $listing->source)->where('city_id', $listing->city_id)->where('enabled', true)->exists()) {
+                $this->letGo();
+
                 return;
             }
             if (! $listing->last_checked_at?->gte(now()->subMinutes(10))) {
@@ -109,6 +117,7 @@ class SendCard implements ShouldQueue
             $messageId = $sender->send($this->decision);
         } catch (BotBlocked) {
             $user->markBotBlocked();
+            $this->letGo();
 
             return;
         } catch (TooManyMessages $e) {
@@ -117,7 +126,33 @@ class SendCard implements ShouldQueue
             return;
         }
 
-        $this->decision->update(['sent_at' => now(), 'telegram_message_id' => $messageId]);
+        $this->remember($messageId);
+    }
+
+    /**
+     * The card is not sent and will not be. Without the decision the search may show the flat again,
+     * with it the person would never see it. The flats of the old feeds are not shown again anyway.
+     */
+    private function letGo(): void
+    {
+        if ($this->decision->listing->status !== null) {
+            $this->decision->delete();
+        }
+    }
+
+    /**
+     * While Telegram was taking the card, the person may have paused or changed the search, and that
+     * deletes all that is not sent. This one is, so it comes back: its buttons lead to it.
+     */
+    private function remember(int $messageId): void
+    {
+        $sent = ['sent_at' => now(), 'telegram_message_id' => $messageId];
+        if (Decision::whereKey($this->decision->id)->update($sent) > 0 || ! Search::whereKey($this->decision->search_id)->exists()) {
+            return;
+        }
+
+        $this->decision->exists = false;
+        $this->decision->fill($sent)->save();
     }
 
     /**

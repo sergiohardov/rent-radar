@@ -6,6 +6,7 @@ use Database\Factories\CityFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -43,6 +44,33 @@ class City extends Model
     public function places(): HasMany
     {
         return $this->hasMany(Place::class);
+    }
+
+    /**
+     * The sites whose listings in this city are kept all together.
+     *
+     * @return Collection<int, Feed>
+     */
+    public function catalogues(): Collection
+    {
+        return $this->feeds()->where('enabled', true)->get()->filter(fn (Feed $feed) => $feed->source->hasCatalogue());
+    }
+
+    /**
+     * Whether the listings of the city are not all read yet: it takes hours after somebody has begun
+     * to search here, and after a break too. Until then a search sees only a part of them.
+     */
+    public function isCollecting(): bool
+    {
+        $feeds = $this->catalogues();
+
+        return $feeds->whereNull('baseline_at')->isNotEmpty() || Listing::where('city_id', $this->id)
+            ->whereIn('source', $feeds->pluck('source'))
+            // One that cannot be read must not keep the whole city waiting
+            ->where('check_failures', 0)
+            ->where(fn (Builder $unread) => $unread->where('status', 'pending')
+                ->orWhere(fn (Builder $old) => $old->where('status', 'active')->where('last_checked_at', '<', now()->subHours(Listing::SHOWN_HOURS))))
+            ->exists();
     }
 
     /**
