@@ -135,6 +135,33 @@ it('tells why a listing has not come to each person', function () {
         ->assertMountedActionModalDontSee('На паузі');
 });
 
+it('does not say that an unread or a withdrawn listing was sent', function (string $status, string $verdict) {
+    $listing = Listing::factory()->for($this->city)->create(['status' => $status]);
+    Search::factory()->for($this->city)->for(User::factory()->state(['name' => 'Ганна']))->create();
+
+    Livewire::test(ListListings::class)
+        ->mountAction(TestAction::make('why')->table($listing))
+        ->assertMountedActionModalSee("Ганна: {$verdict}");
+})->with([
+    ['pending', 'бот ще не прочитав це оголошення'],
+    ['inactive', 'підходить, але оголошення вже зняли'],
+    ['active', 'підходить, але саме не прийде'],
+]);
+
+it('shows the answers of the model in words', function () {
+    $listing = Listing::factory()->for($this->city)->create();
+    $answer = fn (string $question, Answer $answer, ?string $quote) => ListingAnswer::create([
+        'listing_id' => $listing->id, 'criterion_id' => Criterion::factory()->create(['question' => $question])->id, 'answer' => $answer, 'quote' => $quote,
+    ]);
+    $answer('Чи можна з котом?', Answer::Conditional, 'за домовленістю');
+    $answer('Чи є ліфт?', Answer::Unknown, null);
+
+    Livewire::test(ListListings::class)
+        ->mountAction(TestAction::make('why')->table($listing))
+        ->assertMountedActionModalSee(['Чи можна з котом? На умовах «за домовленістю»', 'Чи є ліфт? Не сказано'])
+        ->assertMountedActionModalDontSee('unknown');
+});
+
 it('finds listings by what became of them', function () {
     [$sent, $rejected, $nobody] = Listing::factory(3)->for($this->city)->create();
     Decision::factory()->for($sent)->create(['sent_at' => now()]);
