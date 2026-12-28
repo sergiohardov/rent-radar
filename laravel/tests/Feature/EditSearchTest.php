@@ -141,9 +141,9 @@ it('goes with the search when it is deleted', function () {
     expect(SearchDraft::count())->toBe(0);
 });
 
-it('checks the flats that waited for the end of the change by the new conditions', function () {
+it('checks the flats that waited for the end of the change by the new conditions', function (?string $status) {
     Queue::fake();
-    $waiting = Decision::factory()->for($this->search)->for(Listing::factory()->for($this->odesa))->create();
+    $waiting = Decision::factory()->for($this->search)->for(Listing::factory()->for($this->odesa)->state(['status' => $status]))->create();
     $sent = Decision::factory()->for($this->search)->create(['sent_at' => now()]);
     $rejected = Decision::factory()->for($this->search)->create(['status' => DecisionStatus::Rejected]);
     $fromPause = Decision::factory()->for($this->search)->create();
@@ -155,9 +155,10 @@ it('checks the flats that waited for the end of the change by the new conditions
     confirmChange();
 
     Queue::assertPushed(MatchListing::class, 1);
-    Queue::assertPushed(MatchListing::class, fn (MatchListing $job) => $job->listing->is($waiting->listing));
+    Queue::assertPushed(MatchListing::class, fn (MatchListing $job) => $job->listing->is($waiting->listing)
+        && $job->searchId === $this->search->id && $job->started === $this->search->refresh()->started_at->getTimestamp());
     expect(Decision::orderBy('id')->pluck('id')->all())->toBe([$sent->id, $rejected->id, $fromPause->id]);
-});
+})->with(['from the catalogue' => 'active', 'from an old feed' => null]);
 
 it('keeps cards waiting while the person goes on, and lets them go after', function () {
     modelUnderstands(FakeDescriptionReader::description(priceMax: 16000), FakeDescriptionReader::description(priceMax: 17000));

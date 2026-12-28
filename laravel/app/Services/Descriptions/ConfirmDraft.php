@@ -49,8 +49,8 @@ final class ConfirmDraft
             $this->saveWishes($search, $draft->description);
             $search->places()->delete();
             $search->places()->saveMany($draft->description->search($draft->city)->places);
-            $search->clearUnsentCatalogDecisions();
             $this->matchWaitingAgain($search);
+            $search->clearUnsentCatalogDecisions();
             $draft->delete();
 
             return $search->refresh();
@@ -88,7 +88,8 @@ final class ConfirmDraft
 
         foreach ($waiting as $decision) {
             $decision->delete();
-            MatchListing::dispatch($decision->listing);
+            // For this search only, and with its time: a general check looks for what is newer than the change
+            MatchListing::dispatch($decision->listing, $search->id, $search->started_at?->getTimestamp());
         }
     }
 }
