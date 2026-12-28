@@ -27,17 +27,17 @@ class DemoSeeder extends Seeder
 {
     private const QUESTIONS = ['cat' => 'Чи можна жити з котом?', 'dishwasher' => 'Чи є посудомийна машина?', 'water' => 'Чи є вода, коли немає світла?'];
 
-    /** Site, street, district, price, currency, rooms, floor, of floors, area, text, minutes ago, answers */
+    /** Site, street, district, price, currency, rooms, floor, of floors, area, text, minutes ago, answers, marks of the site */
     private const LISTINGS = [
-        [SourceName::DimRia, 'вул. Генуезька', 'Аркадія', 14500, Currency::Uah, 2, 7, 16, 54, 'Світла двокімнатна біля моря. Можна з котом. Є посудомийна машина, вода від генератора.', 20,
-            ['cat' => [Answer::Yes, 'Можна з котом'], 'dishwasher' => [Answer::Yes, 'Є посудомийна машина'], 'water' => [Answer::Yes, 'вода від генератора']]],
+        [SourceName::DimRia, 'вул. Генуезька', 'Аркадія', 14500, Currency::Uah, 2, 7, 16, 54, 'Світла двокімнатна біля моря. З котиком можна, на кухні посудомийка. Вода є й без світла: у будинку генератор.', 20,
+            ['cat' => [Answer::Yes, 'З котиком можна'], 'dishwasher' => [Answer::Yes, 'на кухні посудомийка'], 'water' => [Answer::Yes, 'Вода є й без світла']], []],
         [SourceName::Olx, null, 'Приморський', 13000, Currency::Uah, 2, 4, 9, 48, 'Здам квартиру на Канатній. Тварини за домовленістю.', 55,
-            ['cat' => [Answer::Conditional, 'Тварини за домовленістю'], 'dishwasher' => [Answer::Unknown, null], 'water' => [Answer::Unknown, null]]],
-        [SourceName::Lun, 'вулиця Академіка Сахарова', 'Селище Котовського', 11000, Currency::Uah, 2, 3, 10, 60, 'Двокімнатна, без тварин. Новий ремонт.', 130,
-            ['cat' => [Answer::No, 'без тварин'], 'dishwasher' => [Answer::Unknown, null], 'water' => [Answer::Unknown, null]]],
-        [SourceName::DimRia, 'вул. Канатна', 'Центр', 700, Currency::Usd, 2, 5, 5, 70, 'Простора квартира в центрі, висока стеля.', 180, []],
-        [SourceName::Olx, null, 'Київський', 9000, Currency::Uah, 1, 2, 9, 34, 'Однокімнатна на Таїрова, поруч ринок.', 240, []],
-        [SourceName::Lun, 'Люстдорфська дорога', 'Таїрова', 12000, Currency::Uah, 2, 14, 24, 58, 'Квартира в новобудові, закрита територія.', 300, []],
+            ['cat' => [Answer::Conditional, 'Тварини за домовленістю'], 'dishwasher' => [Answer::Unknown, null], 'water' => [Answer::Unknown, null]], []],
+        [SourceName::Lun, 'вулиця Академіка Сахарова', 'Селище Котовського', 11000, Currency::Uah, 2, 3, 10, 60, 'Двокімнатна після ремонту, поруч школа і парк.', 130,
+            ['cat' => [Answer::No, 'Без тварин'], 'dishwasher' => [Answer::Unknown, null], 'water' => [Answer::Unknown, null]], ['Без тварин', 'Працює без світла: опалення, інтернет']],
+        [SourceName::DimRia, 'вул. Канатна', 'Центр', 700, Currency::Usd, 2, 5, 5, 70, 'Простора квартира в центрі, висока стеля.', 180, [], []],
+        [SourceName::Olx, null, 'Київський', 9000, Currency::Uah, 1, 2, 9, 34, 'Однокімнатна на Таїрова, поруч ринок.', 240, [], []],
+        [SourceName::Lun, 'Люстдорфська дорога', 'Таїрова', 12000, Currency::Uah, 2, 14, 24, 58, 'Квартира в новобудові, закрита територія.', 300, [], []],
     ];
 
     public function run(): void
@@ -60,13 +60,13 @@ class DemoSeeder extends Seeder
         }
 
         // The newest has the largest id, as in life
-        foreach (array_reverse(self::LISTINGS) as $number => [$source, $street, $district, $price, $currency, $rooms, $floor, $floors, $area, $text, $minutes, $answers]) {
+        foreach (array_reverse(self::LISTINGS) as $number => [$source, $street, $district, $price, $currency, $rooms, $floor, $floors, $area, $text, $minutes, $answers, $details]) {
             $time = now()->subMinutes($minutes);
             $listing = Listing::updateOrCreate(['source' => $source, 'external_id' => "demo-{$number}"], [
                 'city_id' => $odesa->id, 'original_key' => "demo:{$number}", 'url' => $source === SourceName::Lun ? 'https://rieltor.ua/' : 'https://example.com/',
-                'description' => $text, 'street' => $street, 'district' => $district, 'address' => implode(' · ', array_filter([$street, $district])),
+                'description' => $text, 'details' => $details, 'street' => $street, 'district' => $district, 'address' => implode(' · ', array_filter([$street, $district])),
                 'price' => $price, 'currency' => $currency, 'rooms' => $rooms, 'floor' => $floor, 'floors_total' => $floors, 'area' => $area,
-                'photo_urls' => [], 'raw' => [], 'published_at' => $time,
+                'photo_urls' => [], 'raw' => [], 'published_at' => $time, 'last_checked_at' => $time,
             ]);
             $listing->forceFill(['created_at' => $time])->save();
 

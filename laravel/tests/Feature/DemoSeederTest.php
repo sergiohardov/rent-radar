@@ -14,7 +14,11 @@ it('has invented flats to look at', function () {
 
     expect(Listing::count())->toBe(6)
         ->and(Decision::whereNotNull('sent_at')->count())->toBe(2)
-        ->and(Decision::where('status', DecisionStatus::Rejected)->sole()->reason)->toBe('Можна з котом: «без тварин»')
+        ->and(Decision::where('status', DecisionStatus::Rejected)->sole()->reason)->toBe('Можна з котом: «Без тварин»')
+        // the quote is from a mark of the site, not from the description
+        ->and(Decision::where('status', DecisionStatus::Rejected)->sole()->listing->details)->toContain('Без тварин')
+        // nobody gets them, whoever looks in Odesa
+        ->and(Listing::where('status', 'active')->count())->toBe(0)
         ->and(Feedback::count())->toBe(1)
         // the bot does not look for them
         ->and(Search::active()->count())->toBe(0)
