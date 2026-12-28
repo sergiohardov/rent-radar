@@ -82,7 +82,7 @@ final class LunListingMapper
     }
 
     /**
-     * "вулиця Краснова, 1-Б · ЖК KADORR City · Суднобудівний сел."
+     * "вулиця Краснова, 1 · ЖК KADORR City · Суднобудівний сел."
      *
      * @param  array<string, string>  $places
      */
