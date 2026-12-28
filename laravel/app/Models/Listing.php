@@ -47,6 +47,9 @@ class Listing extends Model
     /** @use HasFactory<ListingFactory> */
     use HasFactory;
 
+    /** After so many hours without a check nobody can say that the flat is still free, and people do not see it */
+    public const SHOWN_HOURS = 48;
+
     /**
      * The same default as the column, before it is saved too.
      *

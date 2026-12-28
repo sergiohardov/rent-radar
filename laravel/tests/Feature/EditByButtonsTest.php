@@ -17,6 +17,8 @@ const WORDS = 'Двушка в Одессе возле парка, до 15к, б
 beforeEach(function () {
     $this->user = User::factory()->create(['telegram_id' => 1]);
     $this->odesa = cityWithFeed('Одеса');
+    // The bot has already read this city
+    $this->odesa->feeds()->update(['baseline_at' => now()]);
     $this->search = Search::factory()->for($this->user)->for($this->odesa)->create([
         'text' => WORDS, 'price_max' => 15000, 'rooms_min' => 2, 'rooms_max' => 2,
     ]);

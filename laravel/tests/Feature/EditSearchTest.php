@@ -62,6 +62,7 @@ it('works as before until the change is confirmed', function () {
 });
 
 it('changes the same search when the person confirms', function (SearchStatus $status) {
+    $this->odesa->feeds()->update(['baseline_at' => now()]);
     $this->search->update(['status' => $status]);
     $sent = Decision::factory()->for($this->search)->create(['sent_at' => now()]);
     modelUnderstands(FakeDescriptionReader::description(priceMax: 17000, wishes: [
