@@ -29,7 +29,8 @@ final class CheckCards
         }
         $due = Listing::where('next_check_at', '<=', now())->where(function (Builder $sites) use ($feeds) {
             foreach ($feeds as $feed) {
-                $sites->orWhere(['source' => $feed->source->value, 'city_id' => $feed->city_id]);
+                // Not an array: orWhere() joins the keys of an array with OR as well
+                $sites->orWhere(fn (Builder $site) => $site->where('source', $feed->source)->where('city_id', $feed->city_id));
             }
         });
         $urgent = (clone $due)->where(fn (Builder $q) => $q->whereNotNull('requested_at')->orWhere('missing', true)->orWhere('status', '!=', 'active'))
