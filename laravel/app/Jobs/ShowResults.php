@@ -11,7 +11,9 @@ use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /** Read from the catalogue in the worker. The webhook only records a page request. */
@@ -22,6 +24,13 @@ class ShowResults implements ShouldBeUnique, ShouldQueue
     public const PAGE = 5;
 
     private const AT_ONCE = 100;
+
+    /**
+     * While the city is being read, the search comes back every minute. It looks at all the listings once
+     * in so long, as the exchange rates or the known places may have changed, and in between only at the
+     * cards read since then
+     */
+    private const WHOLE_PASS_HOURS = 1;
 
     /** What the filter looks at */
     private const COLUMNS = [
@@ -54,9 +63,17 @@ class ShowResults implements ShouldBeUnique, ShouldQueue
             // The list of the city has not been read yet
             return;
         }
+        $isCollecting = $search->city->isCollecting();
+        // A change of the search moves its start, and then all the listings are new to it
+        $wholePass = "whole-pass:{$search->id}:{$search->started_at?->getTimestamp()}";
+        // The pass that ends the page is always a whole one
+        $since = $isCollecting ? Cache::get($wholePass) : null;
+        // A minute earlier: a card may be saved a moment after it was read
+        $startedAt = now()->subMinute()->getTimestamp();
         $query = Listing::query()
             ->where('city_id', $search->city_id)->whereIn('source', $sources)
-            ->where('status', 'active')->where('last_checked_at', '>=', now()->subHours(Listing::SHOWN_HOURS))
+            ->where('status', 'active')
+            ->where('last_checked_at', '>=', $since === null ? now()->subHours(Listing::SHOWN_HOURS) : Carbon::createFromTimestamp($since))
             ->whereDoesntHave('decisions', fn (Builder $q) => $q->where('search_id', $search->id))
             ->orderByDesc('published_at')->orderByDesc('id');
         // Only narrow the candidates when SQL cannot discard an unknown field or a different currency.
@@ -95,13 +112,14 @@ class ShowResults implements ShouldBeUnique, ShouldQueue
                 $selected[] = $listing;
             }
         }
-        $isCollecting = $search->city->isCollecting();
         if ($selected === [] && $isCollecting) {
             // The person knows it since they started the search
+            Cache::add($wholePass, $startedAt, now()->addHours(self::WHOLE_PASS_HOURS));
+
             return;
         }
 
-        DB::transaction(function () use ($search, $selected, $count, $isCollecting) {
+        DB::transaction(function () use ($search, $selected, $count, $isCollecting, $wholePass, $startedAt) {
             $current = Search::active()->lockForUpdate()->find($search->id);
             if (! $current || $current->remaining !== $search->remaining || $current->started_at != $search->started_at) {
                 return;
@@ -114,6 +132,10 @@ class ShowResults implements ShouldBeUnique, ShouldQueue
                 MatchListing::dispatch($listing->refresh(), $search->id, $search->started_at?->getTimestamp());
             }
             $current->update(['remaining' => $isCollecting ? $current->remaining - count($selected) : 0]);
+            // After a full page some of the listings it has looked at are left for the next one
+            if ($current->remaining > 0) {
+                Cache::add($wholePass, $startedAt, now()->addHours(self::WHOLE_PASS_HOURS));
+            }
         });
     }
 

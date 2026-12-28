@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\Currency;
 use App\Enums\PlaceKind;
 use App\Enums\SourceName;
+use Closure;
 use Database\Factories\ListingFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * A listing from a site, saved once and shared by every search.
@@ -49,6 +51,9 @@ class Listing extends Model
 
     /** After so many hours without a check nobody can say that the flat is still free, and people do not see it */
     public const SHOWN_HOURS = 48;
+
+    /** What the model reads: when it changes, the answers of the model are old */
+    public const TEXT = ['title', 'description', 'address', 'details'];
 
     /**
      * The same default as the column, before it is saved too.
@@ -98,6 +103,24 @@ class Listing extends Model
             && $this->street === null
             && $this->complex === null
             && trim($this->title.$this->description) !== '';
+    }
+
+    /**
+     * Saves what the model has told about the listing, unless the text has changed while the model was
+     * reading it: the cards are read at the same time, and what was said about the old text is not true.
+     *
+     * @return bool whether it is saved
+     */
+    public function saveIfSameText(Closure $save): bool
+    {
+        return DB::transaction(function () use ($save) {
+            if (self::lockForUpdate()->find($this->id)?->only(self::TEXT) !== $this->only(self::TEXT)) {
+                return false;
+            }
+            $save();
+
+            return true;
+        });
     }
 
     /**

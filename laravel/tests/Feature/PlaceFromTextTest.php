@@ -183,3 +183,18 @@ it('does not ask over the daily limit', function () {
     expect(($this->comes)('Сдам на Канатной')->unknown->all())->toBe([Condition::Place]);
     Http::assertNothingSent();
 });
+
+it('reads the text again when it has changed while the model was reading it', function () {
+    ($this->wants)($this->kanatna);
+    modelReadsPlaces(['Канатній', 'Канатна', 'street', 'in']);
+    $listing = Listing::factory()->for($this->search->city)->create(['address' => 'Приморський район', 'district' => null, 'description' => 'Здам на Канатній']);
+    Queue::fake();
+    $job = new ReadListingPlaces($listing);
+    // The bot reads the card again at the same time
+    Listing::whereKey($listing->id)->update(['description' => 'Здам на Базарній']);
+
+    app()->call([$job, 'handle']);
+
+    expect($listing->fresh()->text_places)->toBeNull();
+    Queue::assertPushed(MatchListing::class, 1);
+});

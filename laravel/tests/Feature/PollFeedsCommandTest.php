@@ -118,13 +118,16 @@ it('says when no feed is due', function () {
         ->assertSuccessful();
 });
 
-it('runs every minute and the queue right after it, one run of each at a time', function () {
-    $everyMinute = collect(app(Schedule::class)->events())
-        ->filter(fn (Event $event) => $event->expression === '* * * * *')
-        ->values();
+it('runs every minute at the same time as the queue, one run of each at a time', function () {
+    $events = collect(app(Schedule::class)->events());
+    $everyMinute = $events->filter(fn (Event $event) => $event->expression === '* * * * *')->values();
 
     expect($everyMinute)->toHaveCount(2)
         ->and($everyMinute[0]->command)->toEndWith('feeds:poll')
-        ->and($everyMinute[1]->command)->toEndWith('queue:work --stop-when-empty --max-time=25')
-        ->and($everyMinute->every(fn (Event $event) => $event->withoutOverlapping && ! $event->runInBackground))->toBeTrue();
+        ->and($everyMinute[0]->runInBackground)->toBeTrue()
+        ->and($everyMinute[1]->command)->toEndWith('queue:work --max-time=50')
+        ->and($everyMinute->every(fn (Event $event) => $event->withoutOverlapping))->toBeTrue()
+        // cron waits for the worker, so nothing may come after it
+        ->and($everyMinute[1]->runInBackground)->toBeFalse()
+        ->and($events->last())->toBe($everyMinute[1]);
 });

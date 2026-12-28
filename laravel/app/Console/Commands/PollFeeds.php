@@ -19,10 +19,7 @@ use Illuminate\Support\Facades\Log;
  */
 class PollFeeds extends Command
 {
-    /**
-     * Cron starts a new run every 60 seconds, and in the same run the queue
-     * checks what this command has saved: routes/console.php splits the minute.
-     */
+    /** Cron starts a new run every 60 seconds, and one slow answer of a site may come on top of this */
     private const BUDGET_SECONDS = 30;
 
     protected $signature = 'feeds:poll';

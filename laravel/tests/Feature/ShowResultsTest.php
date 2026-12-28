@@ -76,6 +76,79 @@ it('does not wait for a card that cannot be read', function () {
     expect(($this->show)())->toBe([NOTHING]);
 });
 
+describe('while the city is being read', function () {
+    beforeEach(function () {
+        ($this->site)();
+        // One card is always left to read
+        $this->unread = ($this->flats)(1, ['status' => 'pending', 'last_checked_at' => null])->sole();
+        $this->search->update(['price_max' => 10000]);
+        // It is too expensive on the first pass
+        $this->old = ($this->flats)(1, ['price' => 20000, 'last_checked_at' => now()->subHour()])->sole();
+        ($this->show)();
+        $this->travel(1)->minutes();
+        // An old card is read once more before it is sent, so not the cards but what the search has chosen
+        $this->chosen = fn (): array => $this->search->decisions()->pluck('listing_id')->all();
+    });
+
+    it('looks only at the cards read since it has looked at all of them', function () {
+        // Nobody has read the card again, so the search does not look at it: this shows that the pass is short
+        $this->old->update(['price' => 5000]);
+        [$new] = ($this->flats)(1, ['price' => 5000]);
+
+        ($this->show)();
+
+        expect(($this->chosen)())->toBe([$new->id])
+            ->and($this->search->refresh()->remaining)->toBe(4);
+    });
+
+    it('does not miss a card that was being saved at that moment', function () {
+        [$new] = ($this->flats)(1, ['price' => 5000, 'last_checked_at' => now()->subSeconds(90)]);
+
+        ($this->show)();
+
+        expect(($this->chosen)())->toBe([$new->id]);
+    });
+
+    it('looks at all of them once an hour', function () {
+        $this->old->update(['price' => 5000]);
+        $this->travel(1)->hours();
+
+        ($this->show)();
+
+        expect(($this->chosen)())->toBe([$this->old->id]);
+    });
+
+    it('looks at all of them before it says that there is nothing', function () {
+        $this->old->update(['price' => 5000]);
+        $this->unread->update(['status' => 'inactive']);
+
+        expect(($this->show)()[0])->toContain('знайдено квартир — 1')
+            ->and(($this->chosen)())->toBe([$this->old->id])
+            ->and($this->search->refresh()->remaining)->toBe(0);
+    });
+
+    it('looks at all of them for the next page', function () {
+        $this->travel(1)->hours();
+        ($this->flats)(7, ['price' => 5000, 'last_checked_at' => now()->subMinutes(30)]);
+        ($this->show)();
+        expect($this->search->refresh()->remaining)->toBe(0);
+
+        $this->travel(5)->minutes();
+        $this->search->update(['remaining' => ShowResults::PAGE]);
+        ($this->show)();
+
+        expect(($this->chosen)())->toHaveCount(7);
+    });
+
+    it('looks at all of them when the search has changed', function () {
+        $this->search->update(['price_max' => 30000, 'started_at' => now()]);
+
+        ($this->show)();
+
+        expect(($this->chosen)())->toBe([$this->old->id]);
+    });
+});
+
 it('ends the page where the bot keeps no listings of the city', function () {
     ($this->site)(SourceName::Olx, isRead: false);
 

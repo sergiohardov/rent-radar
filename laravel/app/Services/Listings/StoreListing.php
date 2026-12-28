@@ -17,9 +17,6 @@ use Illuminate\Support\Facades\DB;
  */
 final class StoreListing
 {
-    /** The model has read these: when they change, its answers are old */
-    private const TEXT = ['title', 'description', 'address', 'details'];
-
     /** A complete listing from the second site is already a successful check. */
     public function fromList(Feed $feed, RawListing $raw, bool $initial = false): bool
     {
@@ -140,7 +137,7 @@ final class StoreListing
 
     private function forgetReadingIfTextChanged(Listing $listing): void
     {
-        if ($listing->isDirty(self::TEXT)) {
+        if ($listing->isDirty(Listing::TEXT)) {
             $listing->text_places = null;
             $listing->answers()->delete();
         }
