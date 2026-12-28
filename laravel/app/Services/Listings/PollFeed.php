@@ -101,27 +101,19 @@ final class PollFeed
                     break;
                 }
             }
-            // ЛУН sometimes inserts new listings below the mark. Sweep one older page
-            // per poll as well. Its first pass fills the catalogue without a burst of alerts.
-            if ($feed->source === SourceName::Lun && $deadline->getTimestamp() - now()->getTimestamp() >= 9) {
-                $key = "lun-sweep:{$feed->id}:".$feed->baseline_at->getTimestamp();
-                [$page,$initial] = Cache::get($key, [2, true]);
-                $items = app(LunSource::class)->page($feed->params['geo_id'], $page);
-                foreach ($items as $found) {
-                    $raw = $found->read();
-                    if ($raw) {
-                        $new += (int) $this->store->fromList($feed, $raw, $initial);
-                        $read++;
-                    }
-                }
-                Cache::put($key, ! $items || $page >= 99 ? [2, false] : [$page + 1, $initial], now()->addDay());
-            }
         } catch (Throwable $e) {
             // One broken site or feed must not stop the others; the log keeps the whole trace
             report($e);
             $feed->last_error = Str::limit(class_basename($e).': '.$e->getMessage(), self::ERROR_LENGTH, end: '');
             $feed->failures++;
             $outcome = PollOutcome::Failed;
+        }
+
+        // A failure of this page is not a failure of the poll: what is new has been read
+        if ($feed->source === SourceName::Lun && $outcome !== PollOutcome::Failed && $deadline->getTimestamp() - now()->getTimestamp() >= 9) {
+            $sweep = rescue(fn (): PollResult => $this->sweep($feed));
+            $read += $sweep->read ?? 0;
+            $new += $sweep->new ?? 0;
         }
 
         if ($outcome->movesMark() && $top !== []) {
@@ -139,6 +131,27 @@ final class PollFeed
         $feed->save();
 
         return new PollResult($outcome, $read, $new);
+    }
+
+    /**
+     * ЛУН sometimes inserts new listings below the mark, so every poll reads one older page as well.
+     * The first pass fills the catalogue without a burst of alerts.
+     */
+    private function sweep(Feed $feed): PollResult
+    {
+        // Its first pass comes once after somebody has begun to search in the city
+        $key = "lun-sweep:{$feed->id}:".$feed->baseline_at?->getTimestamp();
+        [$page, $isFirstPass] = Cache::get($key, [2, true]);
+        $items = app(LunSource::class)->page($feed->params['geo_id'], $page);
+        $new = 0;
+        foreach ($items as $found) {
+            $listing = $found->read();
+            $new += (int) ($listing !== null && $this->save($listing, $feed, isSaved: false, isFirstPass: $isFirstPass));
+        }
+        // Longer than the site may be down: without this a new listing would be taken for an old one
+        Cache::put($key, $items === [] || $page >= 99 ? [2, false] : [$page + 1, $isFirstPass], now()->addMonth());
+
+        return new PollResult(PollOutcome::Complete, count($items), $new);
     }
 
     /**
@@ -167,11 +180,11 @@ final class PollFeed
      *
      * @return bool whether the listing is new
      */
-    private function save(RawListing $listing, Feed $feed, bool $isSaved): bool
+    private function save(RawListing $listing, Feed $feed, bool $isSaved, bool $isFirstPass = false): bool
     {
         try {
             if ($feed->source === SourceName::Lun) {
-                return $this->store->fromList($feed, $listing);
+                return $this->store->fromList($feed, $listing, $isFirstPass);
             }
             if ($isSaved) {
                 $this->store->update($listing);
