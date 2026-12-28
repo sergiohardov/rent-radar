@@ -15,6 +15,7 @@ use App\Models\Settings;
 use App\Telegram\ListingCard;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
 use Tests\Fakes\FakeCardSender;
 
 // OLX names only a large district: the street and the complex are read from the text by a model
@@ -162,6 +163,15 @@ it('sends the card with a mark when the model does not work', function () {
 
     expect(Decision::sole()->unknown->all())->toBe([Condition::Place])
         ->and($listing->refresh()->text_places)->toBe([]);
+});
+
+it('goes on for every search when another job has read the text first', function () {
+    Queue::fake();
+    $listing = Listing::factory()->for($this->search->city)->create(['description' => 'Сдам квартиру', 'text_places' => []]);
+
+    app()->call([new ReadListingPlaces($listing, [$this->search->user_id]), 'handle']);
+
+    Queue::assertPushed(MatchListing::class, fn (MatchListing $job) => $job->listing->is($listing) && $job->searchId === null);
 });
 
 it('does not ask over the daily limit', function () {
