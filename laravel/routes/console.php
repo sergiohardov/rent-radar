@@ -3,21 +3,15 @@
 use App\Services\Sources\SourceCheck;
 use Illuminate\Support\Facades\Schedule;
 
-// Cron runs schedule:run every minute, in development as on the hosting, and it runs
-// the commands one after another. The poll takes up to 30 seconds, then the queue up to 25
-// checks what the poll has saved, so a new listing does not wait for the next minute.
-// A run may still last longer when a site is slow: then the lock keeps the next one from
+// Cron runs schedule:run every minute, in development as on the hosting, and it runs the commands one
+// after another. Only the poll goes in the background: it takes up to 30 seconds, and the queue does
+// its jobs meanwhile. A run may last longer when a site is slow: then the lock keeps the next one from
 // starting the same command twice. A command that hangs holds it for five minutes at most.
-Schedule::command('feeds:poll')->everyMinute()->withoutOverlapping(5);
-
-// The hosting has no permanent processes: the worker empties the queue and exits.
-// What it has no time for waits in the database
-Schedule::command('queue:work --stop-when-empty --max-time=25')->everyMinute()->withoutOverlapping(5);
+Schedule::command('feeds:poll')->everyMinute()->withoutOverlapping(5)->runInBackground();
 
 // The bank sets a rate once a day; asking more often picks it up soon after a failure
 Schedule::command('rates:refresh')->hourly();
 
-// After the poll and the queue, so that it sees what they have come to
 Schedule::command('health:check')->everyTenMinutes()->withoutOverlapping(5);
 
 // They are kept to be looked at, but not for good
@@ -30,3 +24,9 @@ if (app()->isProduction()) {
     Schedule::call(app(SourceCheck::class))->name('sources:availability')
         ->everyMinute()->withoutOverlapping(5);
 }
+
+// The hosting has no permanent processes: the worker leaves before the next minute, and cron starts it
+// again. It does not stop when the queue is empty, as the poll adds jobs all the time. The last one here,
+// so that the rest do not wait for it, and there is one worker: two could pay the model for the same
+// listing twice and write to one chat faster than Telegram allows
+Schedule::command('queue:work --max-time=50')->everyMinute()->withoutOverlapping(5);
