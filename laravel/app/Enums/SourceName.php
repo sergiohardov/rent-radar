@@ -38,6 +38,14 @@ enum SourceName: string
     }
 
     /**
+     * The hosting is abroad: without the relay the other sites refuse it every time.
+     */
+    public function isReachable(): bool
+    {
+        return $this === self::DimRia || ! app()->isProduction() || filled(config('sources.relay.url'));
+    }
+
+    /**
      * The adapter that reads this site.
      *
      * @return class-string<ListingSource>

@@ -19,17 +19,15 @@ it('adds the cities with their sites', function () {
         ]);
 });
 
-it('does not turn on the sites that refuse the hosting until there is a relay', function (?string $relay, array $enabled) {
+it('keeps a new city closed on the hosting, and leaves an open one as it is', function () {
     app()->detectEnvironment(fn () => 'production');
-    config(['sources.relay.url' => $relay]);
+    $odesa = City::factory()->create(['name' => 'Одеса', 'region' => 'Одеська область']);
+    $odesa->feeds()->create(['source' => SourceName::DimRia, 'params' => [], 'enabled' => true]);
 
     app(CitySeeder::class)->run();
 
-    expect(City::firstWhere('name', 'Київ')->feeds->where('enabled', true)->pluck('source')->all())->toBe($enabled);
-})->with([
-    'none' => [null, [SourceName::DimRia]],
-    'with a relay' => ['https://relay.test/relay.php', [SourceName::DimRia, SourceName::Lun, SourceName::Olx]],
-]);
+    expect(City::searchable()->pluck('name')->all())->toBe(['Одеса']);
+});
 
 it('can run again without duplicates and keeps what an admin has turned off', function () {
     $this->seed(CitySeeder::class);

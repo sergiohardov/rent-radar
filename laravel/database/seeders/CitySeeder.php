@@ -38,9 +38,8 @@ class CitySeeder extends Seeder
 
         // An admin may have turned it on or off since then
         if (! $feed->exists) {
-            // The hosting is abroad: without the relay these sites refuse it every time
-            $isReachable = $source === SourceName::DimRia || ! app()->isProduction() || filled(config('sources.relay.url'));
-            $feed->enabled = $isReachable;
+            // On the hosting cities:open does it, when the bot knows the places of the city
+            $feed->enabled = ! app()->isProduction();
             if ($source === SourceName::DimRia) {
                 $feed->interval_minutes = 10;
             }

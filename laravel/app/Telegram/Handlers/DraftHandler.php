@@ -31,6 +31,9 @@ use SergiX44\Nutgram\Telegram\Properties\ParseMode;
  */
 class DraftHandler
 {
+    /** A point so far from a street of the city is in another place */
+    private const FAR_METRES = 50000;
+
     public function __construct(
         private readonly FeedbackHandler $feedback,
         private readonly MySearchHandler $mySearch,
@@ -119,13 +122,9 @@ class DraftHandler
             return;
         }
 
-        // Reject obvious wrong-city pins even before the map directory is imported.
-        $centre = match (($draft->city ?? $draft->search?->city)?->name) {
-            'Одеса' => Shape::point(46.48, 30.73),
-            'Київ' => Shape::point(50.45, 30.52),
-            default => null,
-        };
-        if ($centre && $shape->distanceTo($centre) > 50000) {
+        // A pin in another city. Any street will do: a city is smaller than this
+        $street = ($draft->city ?? $draft->search?->city)?->places()->where('kind', PlaceKind::Street)->whereNotNull('shape')->first();
+        if ($street?->shape !== null && $shape->distanceTo($street->shape) > self::FAR_METRES) {
             $this->send($bot, $draft, __('draft.place.far'));
 
             return;
