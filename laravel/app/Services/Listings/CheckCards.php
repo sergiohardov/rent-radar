@@ -33,8 +33,10 @@ final class CheckCards
                 $sites->orWhere(fn (Builder $site) => $site->where('source', $feed->source)->where('city_id', $feed->city_id));
             }
         });
+        // New ones before those gone from the list: after a break in the city there are hundreds of the
+        // latter, and a sent card is read once more anyway
         $urgent = (clone $due)->where(fn (Builder $q) => $q->whereNotNull('requested_at')->orWhere('missing', true)->orWhere('status', '!=', 'active'))
-            ->orderByRaw('requested_at IS NULL')->orderByDesc('missing')->orderByDesc('created_at')->orderBy('next_check_at')->orderBy('id')->limit(20)->get();
+            ->orderByRaw('requested_at IS NULL')->orderBy('missing')->orderByDesc('created_at')->orderBy('next_check_at')->orderBy('id')->limit(20)->get();
         $planned = (clone $due)->whereNull('requested_at')->where('missing', false)->where('status', 'active')
             ->orderBy('next_check_at')->orderBy('id')->limit(20)->get();
 

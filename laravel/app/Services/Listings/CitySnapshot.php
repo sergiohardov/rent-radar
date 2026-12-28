@@ -37,6 +37,9 @@ final class CitySnapshot
                     ->update(['city_id' => $feed->city_id, 'next_check_at' => $at]);
                 $known = Listing::where('source', $feed->source)->whereIn('external_id', $ids)->pluck('external_id')->all();
                 $new = array_diff($ids, $known);
+                // The cards are read in this order. A large city comes by the number of rooms, and without
+                // sorting all its two-room flats would wait for hours: the newer a listing, the greater its id
+                rsort($new);
                 foreach (array_chunk($new, 500) as $chunk) {
                     $rows = [];
                     foreach ($chunk as $id) {

@@ -59,3 +59,23 @@ it('does not spend its reads on a city nobody searches in', function () {
 
     expect($this->read)->toBe([11]);
 });
+
+it('reads the newest of a city first, whatever group of rooms the site gives it in', function () {
+    $this->list = [31, 33, 35, 32, 34, 36];
+
+    ($this->poll)();
+
+    expect($this->read)->toBe([36, 35, 34, 33, 32, 31]);
+});
+
+it('reads new listings before those gone from the list during a break', function () {
+    foreach (range(1, 40) as $id) {
+        ($this->overdue)($id);
+    }
+    // half of them are still there, so the regular checks have work as well
+    $this->list = [101, ...range(1, 20)];
+
+    ($this->poll)();
+
+    expect($this->read)->toContain(101);
+});
