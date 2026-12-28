@@ -38,7 +38,8 @@ class Feed extends Model
     }
 
     /**
-     * A city nobody searches in now is not read: its listings would suit no one.
+     * A city nobody searches in is not read: its listings would suit no one. But not at once after the
+     * last search, see City::KEPT_DAYS.
      *
      * @param  Builder<self>  $query
      */
@@ -46,7 +47,9 @@ class Feed extends Model
     protected function inUse(Builder $query): void
     {
         $query->where('enabled', true)
-            ->whereHas('city', fn (Builder $city) => $city->whereHas('searches', fn (Builder $search) => $search->active()));
+            ->whereHas('city', fn (Builder $city) => $city->where(fn (Builder $wanted) => $wanted
+                ->whereHas('searches', fn (Builder $search) => $search->active())
+                ->orWhere('last_searched_at', '>=', now()->subDays(City::KEPT_DAYS))));
     }
 
     /**

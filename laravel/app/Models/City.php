@@ -10,17 +10,22 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * A city people search in. Its sites are its feeds.
  *
  * @property int|null $osm_id the boundary of the city in OpenStreetMap, its places are read inside
+ * @property Carbon|null $last_searched_at when there was an active search here, to the hour
  */
 #[Fillable(['name', 'region', 'osm_id'])]
 class City extends Model
 {
     /** @use HasFactory<CityFactory> */
     use HasFactory;
+
+    /** A person comes back in some days, and to read a city anew takes hours: 12 for Kyiv */
+    public const KEPT_DAYS = 14;
 
     /**
      * @return HasMany<Feed, $this>
@@ -82,5 +87,13 @@ class City extends Model
     protected function searchable(Builder $query): void
     {
         $query->whereHas('feeds', fn (Builder $feed) => $feed->where('enabled', true));
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return ['last_searched_at' => 'datetime'];
     }
 }

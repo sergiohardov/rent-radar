@@ -103,6 +103,23 @@ it('does not read a city without active searches', function () {
     expect($site->served)->toBe(0);
 });
 
+it('reads a city for two weeks after its last search, so that it does not begin anew when the person comes back', function () {
+    $site = FakeListingSource::newestFrom(3);
+    app()->instance(OlxSource::class, $site);
+    $feed = cityFeed('Одеса');
+    $feed->forceFill(['baseline_at' => $since = now()])->save();
+    $this->artisan('feeds:poll')->assertSuccessful();
+    $feed->city->searches()->delete();
+
+    $this->travel(13)->days();
+    $this->artisan('feeds:poll')->expectsOutputToContain('Одеса, olx: 3 read');
+    expect($feed->refresh()->baseline_at->equalTo($since))->toBeTrue();
+
+    $this->travel(2)->days();
+    $this->artisan('feeds:poll')->expectsOutputToContain('No feed is due.');
+    expect($feed->refresh()->baseline_at)->toBeNull();
+});
+
 it('reads a city while at least one of its searches is active', function () {
     app()->instance(OlxSource::class, FakeListingSource::newestFrom(3));
     Search::factory()->for(cityFeed('Одеса')->city)->create(['status' => SearchStatus::Paused]);
