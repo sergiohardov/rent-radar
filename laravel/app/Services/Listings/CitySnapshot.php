@@ -5,7 +5,10 @@ namespace App\Services\Listings;
 use App\Enums\PollOutcome;
 use App\Models\Feed;
 use App\Models\Listing;
+use App\Services\Logging\MaskSecrets;
 use App\Services\Sources\DimRia\DimRiaSource;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -54,10 +57,13 @@ final class CitySnapshot
 
                 // The list schedules a read. Only a card can change availability.
                 (clone $city)->whereNull('status')->update(['status' => 'pending', 'next_check_at' => $at]);
-                (clone $city)->whereNotIn('external_id', $ids)->where('missing', false)
-                    ->where('status', '!=', 'inactive')->where('check_failures', 0)->update(['missing' => true, 'next_check_at' => $at]);
-                (clone $city)->whereIn('external_id', $ids)->where('missing', true)
-                    ->where('check_failures', 0)->update(['missing' => false, 'next_check_at' => $at]);
+                $gone = (clone $city)->whereNotIn('external_id', $ids)->where('missing', false)->where('status', '!=', 'inactive');
+                $back = (clone $city)->whereIn('external_id', $ids)->where('missing', true);
+                foreach ([[$gone, true], [$back, false]] as [$listings, $missing]) {
+                    // A card that cannot be read keeps the time of its next try
+                    (clone $listings)->where('check_failures', 0)->update(['missing' => $missing, 'next_check_at' => $at]);
+                    $listings->update(['missing' => $missing]);
+                }
                 (clone $city)->whereIn('external_id', $ids)->where('status', 'inactive')
                     ->whereNull('next_check_at')->update(['next_check_at' => $at]);
 
@@ -67,8 +73,11 @@ final class CitySnapshot
             report($e);
             $feed->refresh();
             $feed->failures++;
-            $feed->last_error = Str::limit($e->getMessage(), 950);
-            $feed->next_poll_at = now()->addMinutes(1);
+            $feed->last_error = Str::limit(MaskSecrets::in(class_basename($e).': '.$e->getMessage()), 950);
+            // The list has changed while it was read: once more at once. A site that refuses or does not
+            // answer is asked on the usual interval, not every minute
+            $isRefused = $e instanceof RequestException || $e instanceof ConnectionException;
+            $feed->next_poll_at = now()->addMinutes($isRefused ? $feed->interval_minutes : 1);
             $feed->save();
 
             return new PollResult(PollOutcome::Failed, 0, 0);

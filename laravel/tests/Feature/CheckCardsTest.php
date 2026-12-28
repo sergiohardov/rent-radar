@@ -23,15 +23,22 @@ beforeEach(function () {
     $this->feed = $this->city->feeds()->create(['source' => SourceName::DimRia, 'params' => ['city_id' => 12, 'state_id' => 12], 'interval_minutes' => 10]);
     Search::factory()->for($this->city)->create(['started_at' => now()]);
 
-    // The site: what is in its list, and what is special about a card
+    // The site: what is in its list, and what is special about a card. A number is the code of a refusal
     $this->list = [];
     $this->cards = [];
     $this->read = [];
     Http::fake(function (Request $request) {
         if (str_contains($request->url(), 'searchEngine')) {
+            if (is_int($this->list)) {
+                return Http::response('', $this->list);
+            }
+
             return Http::response(['items' => $this->list, 'count' => count($this->list)]);
         }
         $this->read[] = $id = (int) basename((string) parse_url($request->url(), PHP_URL_PATH));
+        if (is_int($this->cards[$id] ?? null)) {
+            return Http::response('', $this->cards[$id]);
+        }
 
         return Http::response(($this->cards[$id] ?? []) + [
             'realty_id' => $id, 'city_id' => 12, 'realty_type_id' => 2, 'advert_type_id' => 3,
@@ -132,3 +139,32 @@ it('says why the cards are not read', function () {
     Livewire::test(ListFeeds::class)->assertSee('RuntimeException: Missing or unexpected DIM.RIA card id');
     expect(FeedResource::getNavigationBadge())->toBe('1');
 });
+
+it('gives up a listing that is neither in the list nor by its link', function () {
+    ($this->overdue)(11);
+    ($this->overdue)(12);
+    $this->list = [12, 13];
+    $this->cards = [11 => 404, 12 => 404];
+
+    foreach (range(1, 20) as $hour) {
+        ($this->poll)();
+        $this->travel(59)->minutes();
+    }
+
+    // the one still in the list may be hidden by an error of the site
+    expect(Listing::firstWhere('external_id', '11')->status)->toBe('inactive')
+        ->and(Listing::firstWhere('external_id', '12')->status)->toBe('active');
+});
+
+it('asks a site that refuses on the usual interval', function (int|array $list, int $minutes) {
+    Exceptions::fake();
+    $this->list = $list;
+
+    $this->artisan('feeds:poll');
+
+    expect($this->feed->refresh())->failures->toBe(1)
+        ->and($this->feed->next_poll_at->eq(now()->addMinutes($minutes)))->toBeTrue();
+})->with([
+    'refused' => [403, 10],
+    'the list has changed while it was read' => [[11, 11], 1],
+]);

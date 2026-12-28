@@ -19,6 +19,9 @@ final class CheckCards
     /** So many cards in a row that cannot be read mean the site, not the cards */
     public const FAILURES_TO_PAUSE = 5;
 
+    /** Each try is later than the one before, so this many take half a day */
+    private const TRIES_OF_MISSING = 8;
+
     public function __construct(
         private readonly StoreListing $store,
     ) {}
@@ -74,6 +77,12 @@ final class CheckCards
             } catch (Throwable $e) {
                 report($e);
                 $failures = $card->check_failures + 1;
+                if ($card->missing && $failures >= self::TRIES_OF_MISSING) {
+                    // Neither in the list nor by its own link: there is no such flat any more
+                    $this->store->checked($feed, $card, null);
+
+                    continue;
+                }
                 $card->update(['check_failures' => $failures, 'last_error' => Str::limit(MaskSecrets::in($e->getMessage()), 200),
                     'next_check_at' => now()->addMinutes(min(360, 5 * 2 ** min(7, $failures - 1)))]);
                 $feed->card_failures++;
