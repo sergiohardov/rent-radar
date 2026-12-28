@@ -1,13 +1,18 @@
 <?php
 
 use App\Enums\SourceName;
+use App\Filament\Resources\Feeds\FeedResource;
+use App\Filament\Resources\Feeds\Pages\ListFeeds;
 use App\Jobs\MatchListing;
+use App\Models\Admin;
 use App\Models\City;
 use App\Models\Listing;
 use App\Models\Search;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Livewire\Livewire;
 
 // The bot reads the cards of a city again and again: 20 a minute for all the cities together
 
@@ -113,4 +118,17 @@ it('gives a site all its tries again after a pause', function () {
     ($this->poll)();
 
     expect($this->read)->toHaveCount(10);
+});
+
+it('says why the cards are not read', function () {
+    Exceptions::fake();
+    $this->list = range(1, 5);
+    $this->cards = array_fill_keys($this->list, ['realty_id' => 0]);
+
+    ($this->poll)();
+
+    Exceptions::assertReportedCount(5);
+    $this->actingAs(Admin::factory()->create());
+    Livewire::test(ListFeeds::class)->assertSee('RuntimeException: Missing or unexpected DIM.RIA card id');
+    expect(FeedResource::getNavigationBadge())->toBe('1');
 });

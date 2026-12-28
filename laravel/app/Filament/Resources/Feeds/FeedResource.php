@@ -68,11 +68,10 @@ class FeedResource extends Resource
                     ->label(__('admin.feeds.failures'))
                     ->badge()
                     ->color(fn (int $state): string => $state > 0 ? 'danger' : 'gray')
-                    // Kept after the site works again, but then it is of no interest
-                    ->tooltip(fn (Feed $record): ?string => $record->failures > 0 ? $record->last_error : null),
+                    ->tooltip(self::error(...)),
                 TextColumn::make('last_error')
                     ->label(__('admin.feeds.error'))
-                    ->state(fn (Feed $record): ?string => $record->failures > 0 ? $record->last_error : null)
+                    ->state(self::error(...))
                     ->limit(80)
                     ->placeholder('-')
                     ->wrap(),
@@ -104,11 +103,21 @@ class FeedResource extends Resource
     }
 
     /**
+     * The last error stays after the site works again, but then it is of no interest.
+     */
+    private static function error(Feed $record): ?string
+    {
+        return $record->failures > 0 || $record->paused_until?->isFuture() ? $record->last_error : null;
+    }
+
+    /**
      * How many sites do not answer.
      */
     public static function getNavigationBadge(): ?string
     {
-        return (string) Feed::where('enabled', true)->where('failures', '>', 0)->count() ?: null;
+        return (string) Feed::where('enabled', true)
+            ->where(fn (Builder $query) => $query->where('failures', '>', 0)->orWhere('paused_until', '>', now()))
+            ->count() ?: null;
     }
 
     public static function getNavigationBadgeColor(): string

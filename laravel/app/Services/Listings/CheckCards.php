@@ -16,6 +16,9 @@ use Throwable;
 
 final class CheckCards
 {
+    /** So many cards in a row that cannot be read mean the site, not the cards */
+    public const FAILURES_TO_PAUSE = 5;
+
     public function __construct(
         private readonly StoreListing $store,
     ) {}
@@ -69,11 +72,13 @@ final class CheckCards
                     $feed->forceFill(['card_failures' => 0, 'paused_until' => null])->save();
                 }
             } catch (Throwable $e) {
+                report($e);
                 $failures = $card->check_failures + 1;
                 $card->update(['check_failures' => $failures, 'last_error' => Str::limit(MaskSecrets::in($e->getMessage()), 200),
                     'next_check_at' => now()->addMinutes(min(360, 5 * 2 ** min(7, $failures - 1)))]);
                 $feed->card_failures++;
-                if ($feed->card_failures >= 5) {
+                $feed->last_error = Str::limit(MaskSecrets::in(class_basename($e).': '.$e->getMessage()), 950);
+                if ($feed->card_failures >= self::FAILURES_TO_PAUSE) {
                     $feed->paused_until = now()->addMinutes(15);
                 }
                 $feed->save();
