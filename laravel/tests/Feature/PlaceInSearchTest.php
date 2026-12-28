@@ -319,6 +319,16 @@ it('takes a point from the map', function () {
     expect(Search::sole()->places->sole())->radius->toBe(500)->kind->toBe(PlaceKind::Point)->shape->toEqual(Shape::point(46.5, 30.7));
 });
 
+it('does not take a point far from the streets of the city', function () {
+    ($this->describe)(named('Сахарова'));
+
+    // Lviv
+    say(['location' => ['latitude' => 49.84, 'longitude' => 24.03]])
+        ->assertReplyText(__('draft.place.far'));
+
+    expect(SearchDraft::sole()->description->places)->toHaveCount(1);
+});
+
 it('takes a point in place of a name it does not know', function () {
     ($this->describe)(named('Сезам'));
 
