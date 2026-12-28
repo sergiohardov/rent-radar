@@ -30,7 +30,6 @@ final class CitySnapshot
                 $feed->failures = 0;
                 $feed->last_error = null;
                 $feed->next_poll_at = $at->copy()->addMinutes($feed->interval_minutes);
-                $feed->save();
 
                 $city = Listing::where('source', $feed->source)->where('city_id', $feed->city_id);
                 // An owner may correct the city of an existing listing. Keep the same
@@ -66,9 +65,12 @@ final class CitySnapshot
                 }
                 (clone $city)->whereIn('external_id', $ids)->where('status', 'inactive')
                     ->whereNull('next_check_at')->update(['next_check_at' => $at]);
+                // The last: a model that is saved already would not be saved again on the second try
+                $feed->save();
 
                 return new PollResult(PollOutcome::Complete, count($ids), count($new));
-            });
+                // Another site saves its listings at the same time, and the database may stop one of the two
+            }, attempts: 3);
         } catch (Throwable $e) {
             report($e);
             $feed->refresh();

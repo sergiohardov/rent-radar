@@ -4,9 +4,7 @@ namespace App\Console\Commands;
 
 use App\Enums\PollOutcome;
 use App\Enums\SourceName;
-use App\Jobs\ShowResults;
 use App\Models\Feed;
-use App\Models\Search;
 use App\Services\Listings\CheckCards;
 use App\Services\Listings\CitySnapshot;
 use App\Services\Listings\PollFeed;
@@ -14,24 +12,26 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 
 /**
- * The scheduler runs it every minute: polls the feeds whose time has come,
- * the most overdue first, while the time budget lasts.
+ * The scheduler runs it every minute for every site: polls the feeds whose time has come,
+ * the most overdue first, then reads the cards while the time budget lasts.
  */
 class PollFeeds extends Command
 {
     /** Cron starts a new run every 60 seconds, and one slow answer of a site may come on top of this */
     private const BUDGET_SECONDS = 30;
 
-    protected $signature = 'feeds:poll';
+    protected $signature = 'feeds:poll {source? : one site, e.g. dimria, all of them without it}';
 
     protected $description = 'Save new listings from the feeds whose time has come';
 
     public function handle(PollFeed $poll): int
     {
         $deadline = now()->addSeconds(self::BUDGET_SECONDS);
-        Feed::whereNotNull('baseline_at')->whereNotIn('id', Feed::inUse()->select('id'))
+        $source = $this->argument('source');
+        $sites = $source === null ? SourceName::cases() : [SourceName::from($source)];
+        Feed::whereIn('source', $sites)->whereNotNull('baseline_at')->whereNotIn('id', Feed::inUse()->select('id'))
             ->update(['baseline_at' => null, 'next_poll_at' => null, 'read_until_ids' => null]);
-        $feeds = Feed::due()->where(fn ($query) => $query->whereNull('paused_until')->orWhere('paused_until', '<=', now()))->with('city')->get();
+        $feeds = Feed::due()->whereIn('source', $sites)->where(fn ($query) => $query->whereNull('paused_until')->orWhere('paused_until', '<=', now()))->with('city')->get();
 
         if ($feeds->isEmpty()) {
             $this->info('No feed is due.');
@@ -61,10 +61,8 @@ class PollFeeds extends Command
             }
         }
 
-        app(CheckCards::class)->run($deadline);
-
-        foreach (Search::active()->where('remaining', '>', 0)->pluck('id') as $id) {
-            ShowResults::dispatch($id);
+        foreach ($sites as $site) {
+            app(CheckCards::class)->run($site, $deadline);
         }
 
         return $failed ? self::FAILURE : self::SUCCESS;
