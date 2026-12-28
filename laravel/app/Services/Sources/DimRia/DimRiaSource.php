@@ -147,7 +147,7 @@ final class DimRiaSource implements ListingSource
         return compact('count', 'items');
     }
 
-    /** Null means a confirmed withdrawal. An unreadable card must be retried. */
+    /** Null means that people do not see the flat on the site now. An unreadable card must be retried. */
     public function check(int $id, int $cityId, int $seconds): ?RawListing
     {
         $card = $this->http->request()->timeout($seconds)->get(self::CARD_URL.$id, ['lang_id' => 4])->throw()->json();
@@ -157,12 +157,17 @@ final class DimRiaSource implements ListingSource
         if (is_numeric($card['is_delete'] ?? null) && (int) $card['is_delete'] > 0) {
             return null;
         }
+        // Its owner is still filling it in. While it is in the list, every snapshot has it read again,
+        // and once it is ready it comes back as a returned one
+        if (! empty($card['is_not_ready_to_publish'])) {
+            return null;
+        }
         foreach (['city_id', 'realty_type_id', 'advert_type_id'] as $key) {
             if (! is_int($card[$key] ?? null) || $card[$key] < 1) {
                 throw new RuntimeException('Incomplete DIM.RIA card');
             }
         }
-        if (! empty($card['is_delete']) || ! empty($card['is_not_ready_to_publish'])) {
+        if (! empty($card['is_delete'])) {
             throw new RuntimeException('Unconfirmed DIM.RIA card');
         }
         if ($card['city_id'] !== $cityId || $card['realty_type_id'] !== 2 || $card['advert_type_id'] !== 3) {

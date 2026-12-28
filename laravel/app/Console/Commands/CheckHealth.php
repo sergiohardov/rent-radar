@@ -6,6 +6,7 @@ use App\Mail\HealthMail;
 use App\Models\Feed;
 use App\Models\Listing;
 use App\Models\Settings;
+use App\Services\Listings\CheckCards;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +26,9 @@ class CheckHealth extends Command
 
     /** Even at night there is something new in a city, so the format of the site has changed */
     private const NOTHING_NEW_HOURS = 24;
+
+    /** Every card is read once a day, a little later when there is much to read. After 48 hours it is not shown to people */
+    private const LATE_CARD_HOURS = 36;
 
     protected $signature = 'health:check';
 
@@ -55,30 +59,63 @@ class CheckHealth extends Command
      */
     private function silentFeeds(): array
     {
-        return array_values(Feed::inUse()->with('city')->get()->map(function (Feed $feed): ?string {
-            $late = Listing::where('source', $feed->source)->where('city_id', $feed->city_id)
-                ->where('status', 'active')->where('last_checked_at', '<', now()->subDay())->exists();
-            if ($late || $feed->card_failures >= 5) {
-                return $this->isNews("cards:{$feed->id}") ? (string) __('admin.health_mail.cards', ['site' => $feed->source->label(), 'city' => $feed->city->name, 'count' => $feed->card_failures]) : null;
-            }
-            $isFailing = $feed->failures >= self::FAILURES && ($feed->last_success_at?->lt(now()->subHours(self::SILENT_HOURS)) ?? true);
-            $last = Listing::where('source', $feed->source)->where('city_id', $feed->city_id)->latest('id')->value('created_at');
-            $isEmpty = ! $isFailing && $last !== null && $last->lt(now()->subHours(self::NOTHING_NEW_HOURS));
+        return array_values(Feed::inUse()->with('city')->get()
+            ->flatMap(fn (Feed $feed): array => [$this->silence($feed), $this->unreadCards($feed)])
+            ->all());
+    }
 
-            if (! $isFailing && ! $isEmpty) {
-                // The next trouble is a new one
-                Cache::forget("silent-feed:{$feed->id}");
+    /**
+     * The list of a site: it does not answer, or there is nothing new in it.
+     */
+    private function silence(Feed $feed): ?string
+    {
+        $isFailing = $feed->failures >= self::FAILURES && ($feed->last_success_at?->lt(now()->subHours(self::SILENT_HOURS)) ?? true);
+        $last = Listing::where('source', $feed->source)->where('city_id', $feed->city_id)->latest('id')->value('created_at');
+        $isEmpty = ! $isFailing && $last !== null && $last->lt(now()->subHours(self::NOTHING_NEW_HOURS));
 
-                return null;
-            }
+        return $this->news("silent-feed:{$feed->id}", match (true) {
+            $isFailing => 'fails',
+            $isEmpty => 'empty',
+            default => null,
+        }, $feed, $feed->failures);
+    }
 
-            return $this->isNews("silent-feed:{$feed->id}") ? (string) __($isFailing ? 'admin.health_mail.fails' : 'admin.health_mail.empty', [
-                'site' => "{$feed->source->label()}, {$feed->city->name}",
-                'count' => $feed->failures,
-                'error' => $feed->last_error,
-                'hours' => self::NOTHING_NEW_HOURS,
-            ]) : null;
-        })->all());
+    /**
+     * The cards are read apart from the list: they fail one after another, or there are too many
+     * of them for a day. A single card that cannot be read is not a trouble of the site.
+     */
+    private function unreadCards(Feed $feed): ?string
+    {
+        $since = now()->subHours(self::LATE_CARD_HOURS);
+        // After a break in the city all the cards are old, and reading them again takes most of a day
+        $isLate = $feed->baseline_at?->lt($since) && Listing::where('source', $feed->source)->where('city_id', $feed->city_id)
+            ->where('status', 'active')->where('check_failures', 0)->where('last_checked_at', '<', $since)->exists();
+
+        return $this->news("cards:{$feed->id}", match (true) {
+            $feed->card_failures >= CheckCards::FAILURES_TO_PAUSE => 'cards',
+            $isLate => 'cards_late',
+            default => null,
+        }, $feed, $feed->card_failures);
+    }
+
+    /**
+     * @param  string|null  $trouble  a key in admin.health_mail, null when all is well
+     */
+    private function news(string $key, ?string $trouble, Feed $feed, int $failures): ?string
+    {
+        if ($trouble === null) {
+            // The next trouble is a new one
+            Cache::forget($key);
+
+            return null;
+        }
+
+        return $this->isNews($key) ? (string) __("admin.health_mail.{$trouble}", [
+            'site' => "{$feed->source->label()}, {$feed->city->name}",
+            'count' => $failures,
+            'error' => $feed->last_error,
+            'hours' => $trouble === 'empty' ? self::NOTHING_NEW_HOURS : self::LATE_CARD_HOURS,
+        ]) : null;
     }
 
     /**

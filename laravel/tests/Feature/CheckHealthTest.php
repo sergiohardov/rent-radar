@@ -72,6 +72,46 @@ it('notices a site that answers but gives nothing new', function () {
     expect(($this->letters)()[0])->toContain('нових оголошень немає вже 24 годин');
 });
 
+it('does not worry about a card whose turn has just come', function () {
+    ($this->state)(['baseline_at' => now()->subDays(5)]);
+    Listing::factory()->for($this->city)->create(['source' => SourceName::Olx, 'status' => 'active', 'last_checked_at' => now()->subHours(25)]);
+
+    $this->artisan('health:check');
+
+    Mail::assertNothingQueued();
+});
+
+it('notices that the cards are not read in time', function (array $feed, array $card, int $letters) {
+    ($this->state)(['baseline_at' => now()->subDays(5), ...$feed]);
+    Listing::factory()->for($this->city)->create(['source' => SourceName::Olx, 'status' => 'active', 'last_checked_at' => now()->subHours(37), ...$card]);
+
+    $this->artisan('health:check');
+
+    expect(($this->letters)())->toHaveCount($letters);
+})->with([
+    'the queue is too long' => [[], [], 1],
+    'after a break in the city everything is old' => [fn () => ['baseline_at' => now()->subHours(3)], [], 0],
+    'one card is broken' => [[], ['check_failures' => 8], 0],
+]);
+
+it('writes about the cards and the list of one site apart', function () {
+    ($this->state)(['card_failures' => 5, 'last_error' => 'RuntimeException: Incomplete card']);
+    $this->artisan('health:check');
+    expect(($this->letters)())->toBe(['OLX, Одеса: оголошення не читаються, збоїв поспіль: 5. Остання помилка: RuntimeException: Incomplete card']);
+
+    // the list stops working too
+    ($this->state)(['failures' => 12, 'last_error' => 'RequestException: 403', 'last_success_at' => now()->subHours(2)]);
+    $this->artisan('health:check');
+    expect(($this->letters)()[1])->toContain('сайт не відповідає');
+
+    // the cards work again, so the next trouble with them is a new one
+    ($this->state)(['card_failures' => 0]);
+    $this->artisan('health:check');
+    ($this->state)(['card_failures' => 5]);
+    $this->artisan('health:check');
+    expect(($this->letters)())->toHaveCount(3);
+});
+
 it('does not worry about a site nobody needs now', function (Closure $change) {
     ($this->state)(['failures' => 12, 'last_success_at' => null]);
     $change->call($this);

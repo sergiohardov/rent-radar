@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\DecisionStatus;
+use App\Models\Decision;
 use App\Models\Feedback;
 use App\Models\Listing;
 use Illuminate\Console\Command;
@@ -20,6 +22,9 @@ class PruneListings extends Command
 
     private const LISTING_DAYS = 90;
 
+    /** A card is tried for a day, and once more for a day after a failure */
+    private const UNSENT_DAYS = 3;
+
     /** By parts: one long query would hold the table while the poll wants to write */
     private const AT_ONCE = 500;
 
@@ -34,10 +39,19 @@ class PruneListings extends Command
             fn (Builder $listings) => $listings->update(['raw' => '[]']),
         );
 
+        // Nobody will send these any more, and while they are here the flat is not offered again
+        Decision::where('status', DecisionStatus::Approved)->whereNull('sent_at')->where('updated_at', '<', now()->subDays(self::UNSENT_DAYS))
+            ->whereHas('listing', fn (Builder $listing) => $listing->whereNotNull('status'))->delete();
+
+        $isSent = fn (Builder $decision) => $decision->whereNotNull('sent_at');
         $listings = $this->byParts(
             fn () => Listing::where(fn (Builder $rows) => $rows
                 ->where(fn (Builder $inactive) => $inactive->where('status', 'inactive')->where('inactive_at', '<', now()->subDays(30))
-                    ->whereDoesntHave('decisions', fn (Builder $decision) => $decision->whereNotNull('sent_at')))
+                    ->whereDoesntHave('decisions', $isSent))
+                // In a city nobody searches in the cards are not read, so nothing there becomes inactive
+                ->orWhere(fn (Builder $forgotten) => $forgotten->whereIn('status', ['active', 'pending'])
+                    ->whereRaw('COALESCE(last_checked_at, created_at) < ?', [now()->subDays(self::LISTING_DAYS)])
+                    ->whereDoesntHave('decisions', $isSent))
                 ->orWhere(fn (Builder $legacy) => $legacy->whereNull('status')->where('created_at', '<', now()->subDays(self::LISTING_DAYS))
                 // Its owner still raises it: without it here it would come as a new one, with one more card
                     ->where(fn (Builder $query) => $query->whereNull('published_at')->orWhere('published_at', '<', now()->subDays(self::LISTING_DAYS)))))

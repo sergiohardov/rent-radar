@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Answer;
+use App\Enums\DecisionStatus;
 use App\Enums\FeedbackReason;
 use App\Models\City;
 use App\Models\Criterion;
@@ -40,6 +41,35 @@ it('keeps an old listing that is still needed', function (Closure $need) {
     'its owner has raised it' => [fn (Listing $listing) => $listing->update(['published_at' => now()->subDay()])],
     'a complaint is about it' => [fn (Listing $listing) => Feedback::give(Decision::factory()->for($listing)->create(), FeedbackReason::Place)],
 ]);
+
+it('deletes what is left of a city nobody searches in', function (array $columns, bool $isSent, int $left) {
+    $listing = Listing::factory()->create(['created_at' => now()->subDays(200), 'published_at' => now()->subDays(200), ...$columns]);
+    if ($isSent) {
+        Decision::factory()->for($listing)->create(['sent_at' => now()->subDays(95)]);
+    }
+
+    $this->artisan('listings:prune');
+
+    expect(Listing::count())->toBe($left);
+})->with([
+    'read long ago' => [fn () => ['status' => 'active', 'last_checked_at' => now()->subDays(91)], false, 0],
+    'never read' => [['status' => 'pending'], false, 0],
+    'an old one, but read every day' => [fn () => ['status' => 'active', 'last_checked_at' => now()->subDay()], false, 1],
+    'sent to somebody' => [fn () => ['status' => 'active', 'last_checked_at' => now()->subDays(91)], true, 1],
+]);
+
+it('lets a flat be offered again when its card has got stuck', function () {
+    $listing = Listing::factory()->create(['status' => 'active', 'last_checked_at' => now()]);
+    $decide = fn (array $columns, int $days = 4) => Decision::factory()->for($listing)->create($columns)->forceFill(['updated_at' => now()->subDays($days)])->save();
+    $decide([]);
+    $decide([], days: 1);
+    $decide(['sent_at' => now()->subDays(4)]);
+    $decide(['status' => DecisionStatus::Rejected]);
+
+    $this->artisan('listings:prune');
+
+    expect(Decision::count())->toBe(3);
+});
 
 it('goes through more than one part', function () {
     Listing::factory(501)->create(['created_at' => now()->subDays(100), 'published_at' => null, 'city_id' => City::factory()]);
