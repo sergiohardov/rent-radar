@@ -6,6 +6,7 @@ use App\Filament\Resources\Feeds\Pages\ListFeeds;
 use App\Jobs\MatchListing;
 use App\Models\Admin;
 use App\Models\City;
+use App\Models\Feed;
 use App\Models\Listing;
 use App\Models\Search;
 use Illuminate\Http\Client\Request;
@@ -72,6 +73,24 @@ it('does not spend its reads on a city nobody searches in', function () {
 
     expect($this->read)->toBe([11]);
 });
+
+it('reads the cards of all the cities in turn', function (?string $status) {
+    // The other city has come later, and it is much larger
+    ($this->overdue)(11)->update(['status' => $status]);
+    ($this->overdue)(12)->update(['status' => $status]);
+    $this->travel(1)->minutes();
+    $large = City::factory()->create();
+    $large->feeds()->create(['source' => SourceName::DimRia, 'params' => ['city_id' => 12, 'state_id' => 12]]);
+    Search::factory()->for($large)->create();
+    foreach (range(1001, 1040) as $id) {
+        ($this->overdue)($id, $large)->update(['status' => $status]);
+    }
+    Feed::query()->update(['baseline_at' => now(), 'next_poll_at' => now()->addHour()]);
+
+    ($this->poll)();
+
+    expect($this->read)->toHaveCount(20)->toContain(11, 12);
+})->with(['new' => 'pending', 'read before' => 'active']);
 
 it('reads the newest of a city first, whatever group of rooms the site gives it in', function () {
     $this->list = [31, 33, 35, 32, 34, 36];

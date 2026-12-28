@@ -9,13 +9,18 @@ use App\Services\Logging\MaskSecrets;
 use App\Services\Sources\DimRia\DimRiaSource;
 use App\Services\Sources\Lun\LunSource;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Throwable;
 
 final class CheckCards
 {
+    /** For all the cities together */
+    private const PER_MINUTE = 20;
+
     /** So many cards in a row that cannot be read mean the site, not the cards */
     public const FAILURES_TO_PAUSE = 5;
 
@@ -35,18 +40,18 @@ final class CheckCards
         if ($feeds->isEmpty()) {
             return;
         }
-        $due = Listing::where('next_check_at', '<=', now())->where(function (Builder $sites) use ($feeds) {
-            foreach ($feeds as $feed) {
-                // Not an array: orWhere() joins the keys of an array with OR as well
-                $sites->orWhere(fn (Builder $site) => $site->where('source', $feed->source)->where('city_id', $feed->city_id));
-            }
-        });
+        $due = $feeds->map(fn (Feed $feed) => Listing::where('source', $feed->source)->where('city_id', $feed->city_id)
+            ->where('next_check_at', '<=', now())->limit(self::PER_MINUTE));
         // New ones before those gone from the list: after a break in the city there are hundreds of the
         // latter, and a sent card is read once more anyway
-        $urgent = (clone $due)->where(fn (Builder $q) => $q->whereNotNull('requested_at')->orWhere('missing', true)->orWhere('status', '!=', 'active'))
-            ->orderByRaw('requested_at IS NULL')->orderBy('missing')->orderByDesc('created_at')->orderBy('next_check_at')->orderBy('id')->limit(20)->get();
-        $planned = (clone $due)->whereNull('requested_at')->where('missing', false)->where('status', 'active')
-            ->orderBy('next_check_at')->orderBy('id')->limit(20)->get();
+        $urgent = $this->inTurn($due->map(fn (Builder $cards) => (clone $cards)
+            ->where(fn (Builder $q) => $q->whereNotNull('requested_at')->orWhere('missing', true)->orWhere('status', '!=', 'active'))
+            ->orderByRaw('requested_at IS NULL')->orderBy('missing')->orderByDesc('created_at')->orderBy('next_check_at')->orderBy('id')->get()))
+            // Somebody waits for these
+            ->sortBy(fn (Listing $card) => $card->requested_at === null)->values();
+        $planned = $this->inTurn($due->map(fn (Builder $cards) => (clone $cards)
+            ->whereNull('requested_at')->where('missing', false)->where('status', 'active')
+            ->orderBy('next_check_at')->orderBy('id')->get()));
 
         // Six urgent, fourteen regular. Either may use the other's spare slots.
         $cards = $urgent->take(6)->concat($planned)->concat($urgent->skip(6));
@@ -62,7 +67,7 @@ final class CheckCards
             }
             $budget = 'card-reads:'.$minute;
             Cache::add($budget, 0, 120);
-            if (Cache::increment($budget) > 20) {
+            if (Cache::increment($budget) > self::PER_MINUTE) {
                 break;
             }
             try {
@@ -93,5 +98,21 @@ final class CheckCards
                 $feed->save();
             }
         }
+    }
+
+    /**
+     * The first card of every city, then the second one: a city that has just been added has thousands
+     * of them, and the others must not wait for it.
+     *
+     * @param  Collection<string, EloquentCollection<int, Listing>>  $cities
+     * @return Collection<int, Listing>
+     */
+    private function inTurn(Collection $cities): Collection
+    {
+        return $cities
+            ->flatMap(fn (EloquentCollection $cards) => $cards->map(fn (Listing $card, int $turn) => ['turn' => $turn, 'card' => $card])->all())
+            ->sortBy('turn')
+            ->pluck('card')
+            ->values();
     }
 }
