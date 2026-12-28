@@ -6,10 +6,12 @@ use App\Enums\EuroTwoRoomChoice;
 use App\Models\Listing;
 use App\Models\Search;
 use App\Services\Matching\FieldFilter;
+use Generator;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /** Read from the catalogue in the worker. The webhook only records a page request. */
@@ -18,6 +20,14 @@ class ShowResults implements ShouldBeUnique, ShouldQueue
     use Queueable;
 
     public const PAGE = 5;
+
+    private const AT_ONCE = 100;
+
+    /** What the filter looks at */
+    private const COLUMNS = [
+        'id', 'city_id', 'original_key', 'title', 'description', 'street', 'district', 'complex', 'text_places',
+        'price', 'currency', 'rooms', 'area', 'floor', 'floors_total',
+    ];
 
     public int $uniqueFor = 180;
 
@@ -44,7 +54,7 @@ class ShowResults implements ShouldBeUnique, ShouldQueue
             // The list of the city has not been read yet
             return;
         }
-        $query = Listing::select(['id', 'city_id', 'original_key', 'title', 'description', 'street', 'district', 'complex', 'text_places', 'price', 'currency', 'rooms', 'area', 'floor', 'floors_total'])
+        $query = Listing::query()
             ->where('city_id', $search->city_id)->whereIn('source', $sources)
             ->where('status', 'active')->where('last_checked_at', '>=', now()->subHours(Listing::SHOWN_HOURS))
             ->whereDoesntHave('decisions', fn (Builder $q) => $q->where('search_id', $search->id))
@@ -68,7 +78,7 @@ class ShowResults implements ShouldBeUnique, ShouldQueue
         $count = 0;
         $seen = [];
         $filter = $filter->forPass();
-        foreach ($query->lazy(100) as $listing) {
+        foreach ($this->read($query->pluck('id')) as $listing) {
             $listing->setRelation('city', $search->city);
             if ($listing->original_key && isset($seen[$listing->original_key])) {
                 continue;
@@ -105,5 +115,24 @@ class ShowResults implements ShouldBeUnique, ShouldQueue
             }
             $current->update(['remaining' => $isCollecting ? $current->remaining - count($selected) : 0]);
         });
+    }
+
+    /**
+     * In the given order and by parts. The ids are found once: asking for every next part by its offset
+     * would walk through all the listings before it again.
+     *
+     * @param  Collection<int, int>  $ids
+     * @return Generator<int, Listing>
+     */
+    private function read(Collection $ids): Generator
+    {
+        foreach ($ids->chunk(self::AT_ONCE) as $part) {
+            $listings = Listing::select(self::COLUMNS)->findMany($part)->keyBy('id');
+            foreach ($part as $id) {
+                if ($listing = $listings->get($id)) {
+                    yield $listing;
+                }
+            }
+        }
     }
 }
