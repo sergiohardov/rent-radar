@@ -102,6 +102,7 @@ class AuthLogin extends SimplePage
                 ->hidden($this->codeSent(...)),
             OneTimeCodeInput::make('code')
                 ->label(__('admin.login.code'))
+                ->length(LoginCodes::LENGTH)
                 ->required()
                 // Spread the boxes to the width of the button, by default they stick to the left
                 ->extraAttributes(['style' => 'width: 100%; justify-content: space-between'])

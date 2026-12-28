@@ -114,7 +114,8 @@ class ListingResource extends Resource
                             TextEntry::make('last_checked_at')->label(__('admin.listings.checked'))->dateTime('d.m.Y H:i'),
                             TextEntry::make('description')->label(__('admin.listings.description'))->state($listing->description),
                             TextEntry::make('answers')->label(__('admin.listings.answers'))->listWithLineBreaks()
-                                ->state($listing->answers->map(fn (ListingAnswer $answer): string => $answer->criterion->question.' '.$answer->answer->value.' '.$answer->quote)->all()),
+                                ->state($listing->answers->map(fn (ListingAnswer $answer): string => "{$answer->criterion->question} ".__("admin.feedback.is.{$answer->answer->value}")
+                                    .($answer->quote !== null ? " «{$answer->quote}»" : ''))->all()),
                             TextEntry::make('verdicts')
                                 ->label(__('admin.listings.why'))
                                 ->state(self::verdicts($listing) ?: [__('admin.listings.no_searches')])
@@ -145,7 +146,7 @@ class ListingResource extends Resource
     private static function verdicts(Listing $listing): array
     {
         return array_map(
-            fn (array $verdict): string => "{$verdict['search']->user->name}: ".self::verdict($verdict['decision'], $verdict['failed']),
+            fn (array $verdict): string => "{$verdict['search']->user->name}: ".self::verdict($listing, $verdict['decision'], $verdict['failed']),
             app(Verdicts::class)->of($listing),
         );
     }
@@ -153,15 +154,19 @@ class ListingResource extends Resource
     /**
      * @param  list<Condition>  $failed
      */
-    private static function verdict(?Decision $decision, array $failed): string
+    private static function verdict(Listing $listing, ?Decision $decision, array $failed): string
     {
         return match (true) {
             $decision?->sent_at !== null => __('admin.listings.verdicts.sent', ['time' => $decision->sent_at->timezone(FilamentTimezone::get())->format('d.m H:i')]),
             $decision?->status === DecisionStatus::Rejected => __('admin.listings.verdicts.rejected', ['reason' => $decision->reason]),
             $decision !== null => __('admin.listings.verdicts.waiting'),
+            // Only its number is known, so the conditions have nothing to look at
+            $listing->status === 'pending' => __('admin.listings.verdicts.unread'),
             $failed !== [] => __('admin.listings.verdicts.failed', [
                 'conditions' => implode(', ', array_map(fn (Condition $condition): string => __("admin.listings.conditions.{$condition->value}"), $failed)),
             ]),
+            $listing->status === 'inactive' => __('admin.listings.verdicts.withdrawn'),
+            $listing->status === 'active' => __('admin.listings.verdicts.more'),
             default => __('admin.listings.verdicts.copy'),
         };
     }

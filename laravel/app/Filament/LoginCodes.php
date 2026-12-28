@@ -17,6 +17,9 @@ class LoginCodes
 {
     public const int LIFETIME_MINUTES = 10;
 
+    /** Anyone may ask for a code every minute from many addresses, five tries each. Six digits would be guessed in months, eight in decades */
+    public const int LENGTH = 8;
+
     private const int ATTEMPTS_PER_CODE = 5;
 
     private const int CODES_PER_DAY = 10;
@@ -45,7 +48,7 @@ class LoginCodes
             }
 
             try {
-                $code = sprintf('%06d', random_int(0, 999_999));
+                $code = str_pad((string) random_int(0, 10 ** self::LENGTH - 1), self::LENGTH, '0', STR_PAD_LEFT);
                 Cache::put($this->codeKey($admin), $this->hash($code), now()->addMinutes(self::LIFETIME_MINUTES));
                 RateLimiter::clear($this->attemptsKey($admin));
             } finally {
@@ -96,27 +99,29 @@ class LoginCodes
     }
 
     /**
-     * One code a minute per address. The daily budget is shared by requests from the same IP:
-     * without it five attempts a minute would add up to thousands a day.
+     * One code a minute for an address, whoever asks. And ten a day from one IP: a limit for the address
+     * would let a stranger who knows it keep the admin out for a day.
      */
     private function secondsToWait(string $address): int
     {
         $address = hash('sha256', Str::lower($address));
+        $minute = "admin-login:60:{$address}";
+        $day = "admin-login:86400:{$address}:".request()->ip();
 
-        // The daily quota belongs to the requester, not everyone who knows the email.
-        foreach ([60 => 1, 86400 => self::CODES_PER_DAY] as $seconds => $limit) {
-            $key = "admin-login:{$seconds}:{$address}".($seconds === 60 ? '' : ':'.request()->ip());
-
-            if (RateLimiter::hit($key, $seconds) > $limit) {
-                return max(1, RateLimiter::availableIn($key));
-            }
+        // Before the minute is counted: otherwise a stranger without codes would still take it from the admin
+        if (RateLimiter::tooManyAttempts($day, self::CODES_PER_DAY)) {
+            return max(1, RateLimiter::availableIn($day));
         }
+        if (RateLimiter::hit($minute, 60) > 1) {
+            return max(1, RateLimiter::availableIn($minute));
+        }
+        RateLimiter::hit($day, 86400);
 
         return 0;
     }
 
     /**
-     * There are only a million codes, so a plain hash is easy to reverse. This one needs APP_KEY.
+     * There are not so many codes, so a plain hash is easy to reverse. This one needs APP_KEY.
      */
     private function hash(string $code): string
     {

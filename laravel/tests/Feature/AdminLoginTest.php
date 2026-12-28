@@ -31,7 +31,7 @@ function codeFromEmail(): string
 
 function wrongCode(): string
 {
-    return codeFromEmail() === '000000' ? '111111' : '000000';
+    return codeFromEmail() === '00000000' ? '11111111' : '00000000';
 }
 
 it('sends guests of the admin panel to the login page', function () {
@@ -43,7 +43,7 @@ it('lets an admin in with the code from the email', function () {
     $page = requestCode();
 
     Mail::assertSent(LoginCodeMail::class, 'admin@example.com');
-    expect(codeFromEmail())->toMatch('/^\d{6}$/');
+    expect(codeFromEmail())->toMatch('/^\d{8}$/');
 
     $page->set('data.code', codeFromEmail())->call('logIn')
         ->assertHasNoErrors()
@@ -55,9 +55,9 @@ it('lets an admin in with the code from the email', function () {
 
 it('writes the code in the letter and how long it lives', function () {
     // The words themselves: a wrong key of a translation would be sent as it is
-    (new LoginCodeMail('012345'))
+    (new LoginCodeMail('01234567'))
         ->assertHasSubject('Код для входу в '.config('app.name'))
-        ->assertSeeInText('Ваш код: 012345')
+        ->assertSeeInText('Ваш код: 01234567')
         ->assertSeeInText('Він діє 10 хвилин');
 });
 
@@ -149,7 +149,7 @@ it('does not reveal who is an admin', function () {
     expect($unknown->instance()->getSubheading())
         ->toBe(str_replace('admin@', 'stranger@', $known->instance()->getSubheading()));
 
-    $unknown->set('data.code', '123456')->call('logIn')->assertHasErrors('data.code');
+    $unknown->set('data.code', '12345678')->call('logIn')->assertHasErrors('data.code');
 });
 
 it('sends one code a minute to an address', function () {
@@ -163,7 +163,7 @@ it('sends one code a minute to an address', function () {
     Mail::assertSentCount(2);
 });
 
-it('sends ten codes a day to an address, so nobody can guess for months', function () {
+it('sends ten codes a day to one who asks', function () {
     foreach (range(1, 10) as $time) {
         requestCode()->assertHasNoErrors();
         $this->travel(61)->seconds();
@@ -171,6 +171,23 @@ it('sends ten codes a day to an address, so nobody can guess for months', functi
 
     requestCode()->assertHasErrors('data.email');
     Mail::assertSentCount(10);
+});
+
+it('lets the admin in while a stranger asks for codes all day', function () {
+    $codes = app(LoginCodes::class);
+    $ask = function (string $ip) use ($codes): int {
+        request()->server->set('REMOTE_ADDR', $ip);
+
+        return $codes->send('admin@example.com');
+    };
+    foreach (range(1, 10) as $time) {
+        expect($ask('203.0.113.1'))->toBe(0);
+        $this->travel(61)->seconds();
+    }
+
+    // the stranger has no codes left, and that takes nothing from the admin
+    expect($ask('203.0.113.1'))->toBeGreaterThan(60)
+        ->and($ask('203.0.113.2'))->toBe(0);
 });
 
 it('limits requests from one IP whatever the address is', function () {
