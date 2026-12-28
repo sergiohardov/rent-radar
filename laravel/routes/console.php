@@ -1,13 +1,26 @@
 <?php
 
+use App\Enums\SourceName;
+use App\Jobs\ShowResults;
+use App\Models\Search;
 use App\Services\Sources\SourceCheck;
 use Illuminate\Support\Facades\Schedule;
 
 // Cron runs schedule:run every minute, in development as on the hosting, and it runs the commands one
-// after another. Only the poll goes in the background: it takes up to 30 seconds, and the queue does
-// its jobs meanwhile. A run may last longer when a site is slow: then the lock keeps the next one from
-// starting the same command twice. A command that hangs holds it for five minutes at most.
-Schedule::command('feeds:poll')->everyMinute()->withoutOverlapping(5)->runInBackground();
+// after another. Only the polls go in the background: they take up to 30 seconds, and the queue does its
+// jobs meanwhile. Each site has a process of its own, so one that hangs does not take the time of the
+// others. A run may last longer when a site is slow: then the lock keeps the next one from starting the
+// same command twice. A command that hangs holds it for five minutes at most.
+foreach (SourceName::cases() as $source) {
+    Schedule::command("feeds:poll {$source->value}")->everyMinute()->withoutOverlapping(5)->runInBackground();
+}
+
+// Searches that wait for a page: a new one, one after «Ще», one in a city that is still being read
+Schedule::call(function () {
+    foreach (Search::active()->where('remaining', '>', 0)->pluck('id') as $id) {
+        ShowResults::dispatch($id);
+    }
+})->name('searches:show')->everyMinute();
 
 // The bank sets a rate once a day; asking more often picks it up soon after a failure
 Schedule::command('rates:refresh')->hourly();

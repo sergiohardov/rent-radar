@@ -120,7 +120,8 @@ class Listing extends Model
             $save();
 
             return true;
-        });
+            // The model is paid already, so its answer is not lost when the database stops one of two processes
+        }, attempts: 3);
     }
 
     /**

@@ -17,6 +17,9 @@ use Illuminate\Support\Facades\DB;
  */
 final class StoreListing
 {
+    /** Each site is read by a process of its own. When two of them save at once, the database may stop one */
+    private const ATTEMPTS = 3;
+
     /** A complete listing from the second site is already a successful check. */
     public function fromList(Feed $feed, RawListing $raw, bool $initial = false): bool
     {
@@ -31,7 +34,7 @@ final class StoreListing
             $this->checked($feed, $listing, $raw);
 
             return $listing->wasRecentlyCreated;
-        });
+        }, self::ATTEMPTS);
     }
 
     public function checked(Feed $feed, Listing $card, ?RawListing $raw): void
@@ -70,7 +73,7 @@ final class StoreListing
                     MatchListing::dispatch($listing, $decision->search_id, $decision->search->started_at?->getTimestamp());
                 }
             }
-        });
+        }, self::ATTEMPTS);
     }
 
     public function isSaved(SourceName $source, string $externalId): bool
@@ -99,7 +102,7 @@ final class StoreListing
             }
 
             return $listing->wasRecentlyCreated;
-        });
+        }, self::ATTEMPTS);
     }
 
     /**
@@ -121,7 +124,7 @@ final class StoreListing
             // A sent card stays: one flat is one card. The rest were decided by what is no longer true
             $listing->decisions()->whereNull('sent_at')->delete();
             MatchListing::dispatch($listing);
-        });
+        }, self::ATTEMPTS);
     }
 
     /**

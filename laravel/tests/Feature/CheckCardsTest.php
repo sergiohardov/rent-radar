@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 
-// The bot reads the cards of a city again and again: 20 a minute for all the cities together
+// The bot reads the cards of a city again and again: 20 a minute on each site for all the cities together
 
 beforeEach(function () {
     Queue::fake();
@@ -37,6 +37,9 @@ beforeEach(function () {
             return Http::response(['items' => $this->list, 'count' => count($this->list)]);
         }
         $this->read[] = $id = (int) basename((string) parse_url($request->url(), PHP_URL_PATH));
+        if (str_contains($request->url(), 'flatfy')) {
+            return Http::response(['data' => ['id' => $id, 'section_id' => 2, 'price' => 11000, 'currency' => 'UAH']]);
+        }
         if (is_int($this->cards[$id] ?? null)) {
             return Http::response('', $this->cards[$id]);
         }
@@ -144,6 +147,64 @@ it('gives a site all its tries again after a pause', function () {
     ($this->poll)();
 
     expect($this->read)->toHaveCount(10);
+});
+
+describe('a site that refuses', function () {
+    beforeEach(function () {
+        $this->other = City::factory()->create();
+        $this->otherFeed = $this->other->feeds()->create(['source' => SourceName::DimRia, 'params' => ['city_id' => 12, 'state_id' => 12]]);
+        Search::factory()->for($this->other)->create();
+        foreach (range(1, 9) as $id) {
+            ($this->overdue)($id);
+            ($this->overdue)(100 + $id, $this->other);
+        }
+        Feed::query()->update(['baseline_at' => now(), 'next_poll_at' => now()->addHour()]);
+    });
+
+    it('is left alone in all the cities after five failures together', function () {
+        $this->cards = array_fill_keys([...range(1, 9), ...range(101, 109)], 429);
+
+        ($this->poll)(3);
+
+        expect($this->read)->toHaveCount(5)
+            ->and($this->feed->refresh()->paused_until)->not->toBeNull()
+            ->and($this->otherFeed->refresh()->paused_until)->not->toBeNull();
+    });
+
+    it('is not left alone while the cards of one city are read', function () {
+        $this->cards = array_fill_keys(range(1, 9), 429);
+
+        ($this->poll)();
+
+        expect($this->read)->toHaveCount(18)
+            ->and($this->otherFeed->refresh()->paused_until)->toBeNull();
+    });
+
+    it('does not stop the other sites', function () {
+        $this->cards = array_fill_keys([...range(1, 9), ...range(101, 109)], 429);
+        $lun = $this->city->feeds()->create(['source' => SourceName::Lun, 'params' => ['geo_id' => 1]]);
+        $lun->forceFill(['baseline_at' => now(), 'next_poll_at' => now()->addHour()])->save();
+        ($this->overdue)(501)->update(['source' => SourceName::Lun]);
+
+        ($this->poll)();
+
+        expect($this->read)->toContain(501)
+            ->and($lun->refresh()->paused_until)->toBeNull();
+    });
+});
+
+it('has twenty reads a minute on each site', function () {
+    $lun = $this->city->feeds()->create(['source' => SourceName::Lun, 'params' => ['geo_id' => 1]]);
+    foreach (range(1, 25) as $id) {
+        ($this->overdue)($id);
+        ($this->overdue)(500 + $id)->update(['source' => SourceName::Lun]);
+    }
+    Feed::query()->update(['baseline_at' => now(), 'next_poll_at' => now()->addHour()]);
+
+    ($this->poll)();
+
+    expect(array_filter($this->read, fn (int $id) => $id < 500))->toHaveCount(20)
+        ->and(array_filter($this->read, fn (int $id) => $id > 500))->toHaveCount(20);
 });
 
 it('says why the cards are not read', function () {

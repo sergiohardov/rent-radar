@@ -2,6 +2,7 @@
 
 use App\Enums\SearchStatus;
 use App\Enums\SourceName;
+use App\Jobs\ShowResults;
 use App\Models\City;
 use App\Models\Feed;
 use App\Models\Search;
@@ -10,6 +11,7 @@ use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Tests\Fakes\FakeListingSource;
 
 /**
@@ -118,16 +120,42 @@ it('says when no feed is due', function () {
         ->assertSuccessful();
 });
 
-it('runs every minute at the same time as the queue, one run of each at a time', function () {
-    $events = collect(app(Schedule::class)->events());
-    $everyMinute = $events->filter(fn (Event $event) => $event->expression === '* * * * *')->values();
+it('reads only the site it is asked for', function () {
+    app()->instance(OlxSource::class, FakeListingSource::newestFrom(3));
+    $olx = cityFeed('Одеса');
+    $lun = $olx->city->feeds()->create(['source' => SourceName::Lun, 'params' => ['geo_id' => 1]]);
 
-    expect($everyMinute)->toHaveCount(2)
-        ->and($everyMinute[0]->command)->toEndWith('feeds:poll')
-        ->and($everyMinute[0]->runInBackground)->toBeTrue()
-        ->and($everyMinute[1]->command)->toEndWith('queue:work --max-time=50')
-        ->and($everyMinute->every(fn (Event $event) => $event->withoutOverlapping))->toBeTrue()
+    $this->artisan('feeds:poll olx')
+        ->expectsOutputToContain('Одеса, olx: 3 read')
+        ->doesntExpectOutputToContain('lun')
+        ->assertSuccessful();
+
+    expect($lun->refresh()->next_poll_at)->toBeNull();
+});
+
+it('runs every minute for each site at the same time as the queue, one run of each at a time', function () {
+    $events = collect(app(Schedule::class)->events());
+    $commands = $events->filter(fn (Event $event) => $event->expression === '* * * * *' && $event->command !== null)->values();
+    $polls = $commands->filter(fn (Event $event) => str_contains($event->command, 'feeds:poll'));
+
+    expect($polls->map(fn (Event $event) => Str::afterLast($event->command, ' '))->all())->toBe(['dimria', 'lun', 'olx'])
+        ->and($polls->every(fn (Event $event) => $event->runInBackground))->toBeTrue()
+        ->and($commands)->toHaveCount(4)
+        ->and($commands->every(fn (Event $event) => $event->withoutOverlapping))->toBeTrue()
         // cron waits for the worker, so nothing may come after it
-        ->and($everyMinute[1]->runInBackground)->toBeFalse()
-        ->and($events->last())->toBe($everyMinute[1]);
+        ->and($commands->last()->command)->toEndWith('queue:work --max-time=50')
+        ->and($commands->last()->runInBackground)->toBeFalse()
+        ->and($events->last())->toBe($commands->last());
+});
+
+it('goes on every minute with the searches that wait for a page', function () {
+    $city = City::factory()->create();
+    $waiting = Search::factory()->for($city)->create(['remaining' => 2]);
+    Search::factory()->for($city)->create(['remaining' => 0]);
+    Search::factory()->for($city)->create(['remaining' => 5, 'status' => SearchStatus::Paused]);
+
+    collect(app(Schedule::class)->events())->sole(fn (Event $event) => $event->description === 'searches:show')->run(app());
+
+    Queue::assertPushed(ShowResults::class, 1);
+    Queue::assertPushed(ShowResults::class, fn (ShowResults $job) => $job->searchId === $waiting->id);
 });
