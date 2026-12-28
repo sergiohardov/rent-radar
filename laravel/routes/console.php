@@ -4,6 +4,7 @@ use App\Enums\SourceName;
 use App\Jobs\ShowResults;
 use App\Models\Search;
 use App\Services\Sources\SourceCheck;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
 
 // Cron runs schedule:run every minute, in development as on the hosting, and it runs the commands one
@@ -32,6 +33,11 @@ Schedule::command('queue:prune-failed --hours=336')->daily();
 
 // At night, when there are few new listings
 Schedule::command('listings:prune')->dailyAt('04:30')->timezone('Europe/Kyiv')->withoutOverlapping(30);
+
+// Nothing else does: an expired record is deleted only when somebody asks for it by its name, and the
+// counters of card reads have a new name every minute
+Schedule::call(fn () => DB::table('cache')->where('expiration', '<', now()->getTimestamp())->delete())
+    ->name('cache:prune')->dailyAt('04:45')->timezone('Europe/Kyiv');
 
 if (app()->isProduction()) {
     Schedule::call(app(SourceCheck::class))->name('sources:availability')
