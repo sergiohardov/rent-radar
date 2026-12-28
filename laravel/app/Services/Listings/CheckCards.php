@@ -22,6 +22,8 @@ final class CheckCards
 
     public function run(Carbon $deadline): void
     {
+        // After a pause a site has all its tries again, not a single one
+        Feed::where('paused_until', '<=', now())->update(['paused_until' => null, 'card_failures' => 0]);
         $feeds = Feed::inUse()->whereNotNull('baseline_at')->whereIn('source', [SourceName::DimRia, SourceName::Lun])
             ->get()->reject(fn (Feed $feed) => $feed->paused_until?->isFuture() ?? false)->keyBy(fn (Feed $feed) => $feed->source->value.':'.$feed->city_id);
         if ($feeds->isEmpty()) {

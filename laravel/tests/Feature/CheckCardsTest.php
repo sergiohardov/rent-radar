@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\SourceName;
+use App\Jobs\MatchListing;
 use App\Models\City;
 use App\Models\Listing;
 use App\Models\Search;
@@ -78,4 +79,38 @@ it('reads new listings before those gone from the list during a break', function
     ($this->poll)();
 
     expect($this->read)->toContain(101);
+});
+
+it('waits for a listing its owner is still filling in, and tells every search about it then', function () {
+    $this->list = [11];
+    // the list is read every ten minutes
+    ($this->poll)(10);
+    $this->list = [11, 12, 13, 14, 15, 16];
+    $this->cards = array_fill_keys(range(12, 16), ['is_not_ready_to_publish' => 1]);
+    ($this->poll)();
+    // five of them in a row are not a failure of the site
+    expect($this->feed->refresh())->paused_until->toBeNull()->card_failures->toBe(0)
+        ->and(Listing::where('status', 'inactive')->count())->toBe(5);
+
+    // one search more, later than the listing was found
+    Search::factory()->for($this->city)->create(['started_at' => now()]);
+    unset($this->cards[12]);
+    ($this->poll)(10);
+
+    $flat = Listing::firstWhere('external_id', '12');
+    expect($flat->status)->toBe('active')
+        ->and($flat->last_changed_at->gt(Search::max('started_at')))->toBeTrue();
+    Queue::assertPushed(MatchListing::class, fn (MatchListing $job) => $job->listing->is($flat) && $job->searchId === null);
+});
+
+it('gives a site all its tries again after a pause', function () {
+    $this->list = range(1, 9);
+    $this->cards = array_fill_keys($this->list, ['realty_id' => 0]);
+    ($this->poll)();
+    expect($this->feed->refresh()->paused_until)->not->toBeNull()->and($this->read)->toHaveCount(5);
+
+    $this->travel(15)->minutes();
+    ($this->poll)();
+
+    expect($this->read)->toHaveCount(10);
 });
