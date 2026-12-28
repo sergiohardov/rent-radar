@@ -112,7 +112,10 @@ class ListingResource extends Resource
                             ImageEntry::make('photos')->hiddenLabel()->state(array_slice($listing->photo_urls, 0, 6))->imageHeight(100)->wrap(),
                             TextEntry::make('address')->label(__('admin.listings.location'))->state($listing->address),
                             TextEntry::make('last_checked_at')->label(__('admin.listings.checked'))->dateTime('d.m.Y H:i'),
+                            // Everything the model has read: a quote may be from any of it
+                            TextEntry::make('title')->label(__('admin.listings.title'))->state($listing->title)->visible(filled($listing->title)),
                             TextEntry::make('description')->label(__('admin.listings.description'))->state($listing->description),
+                            TextEntry::make('details')->label(__('admin.listings.details'))->listWithLineBreaks()->state($listing->details)->visible($listing->details !== []),
                             TextEntry::make('answers')->label(__('admin.listings.answers'))->listWithLineBreaks()
                                 ->state($listing->answers->map(fn (ListingAnswer $answer): string => "{$answer->criterion->question} ".__("admin.feedback.is.{$answer->answer->value}")
                                     .($answer->quote !== null ? " «{$answer->quote}»" : ''))->all()),

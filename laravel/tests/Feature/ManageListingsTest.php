@@ -109,6 +109,17 @@ it('shows which sites do not answer', function () {
     expect(FeedResource::getNavigationBadge())->toBe('1');
 });
 
+it('tells next to the failures what is wrong and until when the site rests', function () {
+    Carbon::setTestNow('2026-12-26 10:00');
+    $feed = $this->city->feeds()->create(['source' => SourceName::Olx, 'params' => []]);
+    $feed->forceFill(['failures' => 3, 'last_error' => 'RequestException: 403', 'paused_until' => '2026-12-26 10:30'])->save();
+    Livewire::test(ListFeeds::class)->assertTableColumnHasDescription('failures', 'Пауза до 26.12 12:30. RequestException: 403', $feed);
+
+    // the pause is over, and the site has not been asked again yet
+    Carbon::setTestNow('2026-12-26 11:00');
+    Livewire::test(ListFeeds::class)->assertTableColumnHasDescription('failures', 'RequestException: 403', $feed);
+});
+
 it('tells why a listing has not come to each person', function () {
     Carbon::setTestNow('2026-12-26 10:00');
     $listing = Listing::factory()->for($this->city)->create(['price' => 12000, 'rooms' => 2]);
@@ -160,6 +171,25 @@ it('shows the answers of the model in words', function () {
         ->mountAction(TestAction::make('why')->table($listing))
         ->assertMountedActionModalSee(['Чи можна з котом? На умовах «за домовленістю»', 'Чи є ліфт? Не сказано'])
         ->assertMountedActionModalDontSee('unknown');
+});
+
+it('shows everything the model has read, so that a quote can be found', function () {
+    $listing = Listing::factory()->for($this->city)->create([
+        'title' => 'Квартира біля парку', 'address' => 'вулиця Канатна', 'description' => 'Здам квартиру', 'details' => ['Без тварин', 'Тихий двір'],
+    ]);
+    $page = Livewire::test(ListListings::class)->mountAction(TestAction::make('why')->table($listing));
+
+    foreach (Listing::TEXT as $field) {
+        $page->assertMountedActionModalSee($listing->$field);
+    }
+});
+
+it('does not name what the site has not told', function () {
+    $listing = Listing::factory()->for($this->city)->create(['title' => null, 'details' => []]);
+
+    Livewire::test(ListListings::class)
+        ->mountAction(TestAction::make('why')->table($listing))
+        ->assertMountedActionModalDontSee(['Заголовок', 'Позначки на сайті']);
 });
 
 it('finds listings by what became of them', function () {
