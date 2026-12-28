@@ -173,6 +173,25 @@ it('shows the answers of the model in words', function () {
         ->assertMountedActionModalDontSee('unknown');
 });
 
+it('shows everything the model has read, so that a quote can be found', function () {
+    $listing = Listing::factory()->for($this->city)->create([
+        'title' => 'Квартира біля парку', 'address' => 'вулиця Канатна', 'description' => 'Здам квартиру', 'details' => ['Без тварин', 'Тихий двір'],
+    ]);
+    $page = Livewire::test(ListListings::class)->mountAction(TestAction::make('why')->table($listing));
+
+    foreach (Listing::TEXT as $field) {
+        $page->assertMountedActionModalSee($listing->$field);
+    }
+});
+
+it('does not name what the site has not told', function () {
+    $listing = Listing::factory()->for($this->city)->create(['title' => null, 'details' => []]);
+
+    Livewire::test(ListListings::class)
+        ->mountAction(TestAction::make('why')->table($listing))
+        ->assertMountedActionModalDontSee(['Заголовок', 'Позначки на сайті']);
+});
+
 it('finds listings by what became of them', function () {
     [$sent, $rejected, $nobody] = Listing::factory(3)->for($this->city)->create();
     Decision::factory()->for($sent)->create(['sent_at' => now()]);
