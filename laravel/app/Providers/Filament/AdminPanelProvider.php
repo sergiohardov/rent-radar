@@ -14,6 +14,7 @@ use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
 use Filament\Support\Facades\FilamentTimezone;
+use Filament\View\PanelsRenderHook;
 use Filament\Widgets\AccountWidget;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -38,6 +39,8 @@ class AdminPanelProvider extends PanelProvider
             ->path('admin')
             ->breadcrumbs(false)
             ->login(AuthLogin::class)
+            // Eight boxes of the code are wider than a phone, and by themselves they do not shrink
+            ->renderHook(PanelsRenderHook::STYLES_AFTER, fn (): string => '<style>.fi-one-time-code-input-digit { min-width: 0 }</style>', scopes: AuthLogin::class)
             ->colors([
                 'primary' => Color::Amber,
             ])
