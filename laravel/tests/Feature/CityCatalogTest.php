@@ -137,6 +137,26 @@ it('queues a general match when a baseline listing changes or returns later', fu
     Queue::assertPushed(MatchListing::class, fn (MatchListing $job) => $job->searchId === null && $job->listing->is($flat));
 })->with([false, true]);
 
+it('does not take a new point of a flat for a change of the listing', function () {
+    Queue::fake();
+    $this->feed->forceFill(['baseline_at' => now()])->save();
+    $flat = Listing::factory()->for($this->city)->create(['external_id' => '11', 'status' => 'pending']);
+    $store = app(StoreListing::class);
+    // Saved before the bot kept the points
+    $store->checked($this->feed, $flat, (new DimRiaListingMapper)->map($this->card));
+    $waiting = Decision::factory()->for($flat)->for($this->search)->create();
+
+    foreach ([[46.4825, 30.7233], [46.4831, 30.7240]] as [$latitude, $longitude]) {
+        $this->travel(1)->day();
+        $store->checked($this->feed, $flat, (new DimRiaListingMapper)->map(['latitude' => $latitude, 'longitude' => $longitude] + $this->card));
+
+        expect($flat->refresh()->only('latitude', 'longitude'))->toBe(['latitude' => $latitude, 'longitude' => $longitude])
+            ->and($flat->last_changed_at)->toBeNull()
+            ->and($waiting->fresh())->not->toBeNull();
+    }
+    Queue::assertNotPushed(MatchListing::class);
+});
+
 it('keeps an addressed match for a waiting card older than the baseline', function () {
     Queue::fake();
     $this->feed->forceFill(['baseline_at' => now()])->save();

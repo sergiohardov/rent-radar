@@ -20,6 +20,7 @@ final readonly class RawListing
      * @param  list<string>  $details  what the site keeps apart from the text, in words: "Без тварин"
      * @param  list<string>  $photoUrls  the main photo first
      * @param  bool|null  $isOwner  false: a realtor
+     * @param  float|null  $latitude  the point of the house on the map of the site, with $longitude or not at all
      * @param  string|null  $originalKey  see OriginalKey, null when it is no copy of a listing from another site
      */
     public function __construct(
@@ -45,5 +46,7 @@ final readonly class RawListing
         public ?bool $isOwner = null,
         public ?string $originalKey = null,
         public ?CarbonImmutable $actualizedAt = null,
+        public ?float $latitude = null,
+        public ?float $longitude = null,
     ) {}
 }

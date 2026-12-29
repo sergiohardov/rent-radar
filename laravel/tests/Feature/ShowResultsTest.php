@@ -1,6 +1,7 @@
 <?php
 
 use App\Contracts\CardSender;
+use App\Enums\PlaceKind;
 use App\Enums\SearchStatus;
 use App\Enums\SourceName;
 use App\Jobs\MatchListing;
@@ -8,8 +9,10 @@ use App\Jobs\ShowResults;
 use App\Jobs\TellResults;
 use App\Models\City;
 use App\Models\Listing;
+use App\Models\Place;
 use App\Models\Search;
 use App\Models\User;
+use App\Services\Places\PlaceName;
 use Illuminate\Support\Facades\Queue;
 use Tests\Fakes\FakeCardSender;
 
@@ -46,6 +49,42 @@ it('says how many there are and offers the rest', function () {
     expect(($this->show)())->toBe(['За основними умовами знайдено квартир — 7. Надішлю до п’яти після перевірки побажань.'])
         ->and($this->sender->sent)->toHaveCount(5)
         ->and($this->search->refresh()->remaining)->toBe(0);
+});
+
+describe('when the site does not tell the place of every flat', function () {
+    beforeEach(function () {
+        ($this->site)();
+        $district = Place::factory()->for($this->city)->create(['kind' => PlaceKind::District, 'name' => 'Аркадія']);
+        $district->names()->create(['name' => 'Аркадія', 'normalized' => PlaceName::of('Аркадія')->normalized()]);
+        $this->search->places()->create(['place_id' => $district->id, 'kind' => PlaceKind::District, 'mention' => 'Аркадія', 'wanted' => true]);
+        // The flats without a district are newer
+        $this->exact = ($this->flats)(3, ['district' => 'Аркадія', 'published_at' => now()->subDay()])->modelKeys();
+        $this->unsure = ($this->flats)(4, ['district' => null, 'published_at' => now()])->modelKeys();
+        $this->chosen = fn (): array => $this->search->decisions()->orderBy('id')->pluck('listing_id')->all();
+    });
+
+    it('sends the flats that are surely there first', function () {
+        ($this->show)();
+
+        // The newer of the two goes first within each group
+        expect(($this->chosen)())->toBe([...array_reverse($this->exact), ...array_slice(array_reverse($this->unsure), 0, 2)]);
+    });
+
+    it('leaves the others for the next page', function () {
+        ($this->show)();
+        $this->search->refresh()->update(['remaining' => ShowResults::PAGE]);
+        ($this->show)();
+
+        expect(($this->chosen)())->toBe([...array_reverse($this->exact), ...array_reverse($this->unsure)]);
+    });
+
+    it('keeps the newest first when the person has named no place', function () {
+        $this->search->places()->delete();
+
+        ($this->show)();
+
+        expect(($this->chosen)())->toBe([...array_reverse($this->unsure), end($this->exact)]);
+    });
 });
 
 it('does not promise flats when there are none', function () {
