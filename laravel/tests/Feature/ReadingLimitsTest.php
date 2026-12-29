@@ -27,9 +27,9 @@ beforeEach(function () {
     $this->read = fn (int $times, array $columns = []) => ModelCall::factory($times)->create(['user_id' => $this->user->id, ...$columns]);
 });
 
-it('reads twenty messages a day', function () {
+it('reads forty messages a day', function () {
     ($this->draft)();
-    ($this->read)(ReadingLimits::PER_DAY - 1);
+    ($this->read)(39);
     $reader = modelUnderstands(FakeDescriptionReader::description());
 
     say(FLAT);

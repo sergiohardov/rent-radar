@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\RateLimiter;
 final class ReadingLimits
 {
     /** A search takes a few: the description and the corrections */
-    public const PER_DAY = 20;
+    public const PER_DAY = 40;
 
     /** Messages about something else, one after another */
     private const OFF_TOPIC = 3;
