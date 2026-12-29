@@ -75,6 +75,23 @@ it('says that it looks in the whole city when no place is named, and how to name
     say('на Сахарова')->assertRaw(fn ($request) => ! str_contains($request->getRaw('text'), $hint), 1);
 });
 
+it('keeps one place when the person has named it twice', function () {
+    $this->sakharova->names()->create(['name' => 'вулиця Горького', 'normalized' => PlaceName::of('вулиця Горького')->normalized()]);
+
+    ($this->describe)(named('Сахарова'), named('Горького'), named('Нафтовиків', wanted: false));
+    $draft = SearchDraft::sole();
+    press("draft:place:{$draft->id}:{$this->oil->id}")
+        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), "<b>Де саме:</b>\n• вулиця Академіка Сахарова\n• крім: вулиця Нафтовиків\n\n"), 1);
+    press("draft:confirm:{$draft->id}:{$draft->refresh()->version()}");
+
+    expect(Search::sole()->places->pluck('place_id')->all())->toBe([$this->sakharova->id, $this->oil->id]);
+});
+
+it('keeps both when the person wants to live there and near it', function () {
+    ($this->describe)(named('Сахарова'), new MentionedPlace('Сахарова', null, true, PlaceKind::Street, radius: 500))
+        ->assertRaw(fn ($request) => substr_count($request->getRaw('text'), 'вулиця Академіка Сахарова') === 2, 1);
+});
+
 it('asks when several streets have such a name', function () {
     ($this->describe)(named('Нафтовиків'))
         ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'За назвою «Нафтовиків» є кілька місць.')

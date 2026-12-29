@@ -128,7 +128,23 @@ final readonly class Description
                 'expected' => $wish->expected,
                 'required' => $wish->required,
             ]), $this->wishes)))
-            ->setRelation('places', new Collection(array_map(fn (MentionedPlace $place) => new SearchPlace([
+            ->setRelation('places', $this->searchPlaces());
+    }
+
+    /**
+     * One place under two names, "Сахарова" and "Горького", is there once. The draft keeps both, not
+     * to ask about them again.
+     *
+     * @return Collection<int, SearchPlace>
+     */
+    private function searchPlaces(): Collection
+    {
+        $places = [];
+        foreach ($this->places as $i => $place) {
+            // Those that are not in the directory cannot be told to be the same
+            $key = $place->placeId === null ? "unknown {$i}" : "{$place->placeId} {$place->radius} ".($place->wanted ? 'in' : 'not in');
+
+            $places[$key] ??= new SearchPlace([
                 'place_id' => $place->placeId,
                 'kind' => $place->kind,
                 'mention' => $place->mention,
@@ -136,7 +152,10 @@ final readonly class Description
                 'wanted' => $place->wanted,
                 'radius' => $place->radius,
                 'shape' => $place->shape,
-            ]), $this->places)));
+            ]);
+        }
+
+        return new Collection(array_values($places));
     }
 
     /**
