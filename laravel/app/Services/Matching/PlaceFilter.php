@@ -102,14 +102,11 @@ final class PlaceFilter
         $reach = $searched->reach();
         $shape = $searched->shape ?? ($place === null || $reach === null ? null : $this->geometryOf($place));
 
-        if ($shape === null) {
+        if ($shape === null || $reach === null) {
             return [$place === null ? null : $this->isIn($place, $listing)];
         }
 
-        $answers = array_map(
-            fn (Shape $street) => $reach === null ? $street->isInside($shape) : $street->isWithin($reach, $shape),
-            $this->shapesOf($listing),
-        );
+        $answers = array_map(fn (Shape $street) => $street->isWithin($reach, $shape), $this->shapesOf($listing));
         // The street may be unknown, but the place itself is named: "ЖК Акрополь"
         $isIn = $place !== null && $this->isIn($place, $listing) === true;
 

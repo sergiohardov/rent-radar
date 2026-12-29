@@ -276,31 +276,6 @@ it('says when it cannot measure from a place', function () {
         ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), '• Слобідка - лише саме місце, відстань від нього порахувати не можу'), 1);
 });
 
-it('draws a block between streets', function () {
-    $line = fn (string $name, array $from, array $to) => street($this->odesa, $name)->update(['shape' => new Shape([[$from, $to]])]);
-    $line('Канатна вулиця', [46.47, 30.75], [46.49, 30.75]);
-    $line('Успенська вулиця', [46.475, 30.73], [46.475, 30.76]);
-    $line('Базарна вулиця', [46.488, 30.76], [46.47, 30.735]);
-    $block = fn (string ...$streets) => new MentionedPlace('між цими вулицями', null, true, PlaceKind::Block, streets: $streets);
-
-    ($this->describe)($block('Канатна', 'Успенська', 'Базарна'))
-        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), "• між цими вулицями\n\nЯкщо все правильно"), 1);
-    $draft = SearchDraft::sole();
-    press("draft:confirm:{$draft->id}:{$draft->version()}");
-    // three corners, and the first one again
-    expect(Search::sole()->places->sole()->shape->lines[0])->toHaveCount(4);
-});
-
-it('asks to write in other words when the streets do not close a block', function (array $streets) {
-    ($this->describe)(new MentionedPlace('між ними', null, true, PlaceKind::Block, streets: $streets))
-        ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'Не можу окреслити «між ними»')
-            // an admin has nothing to add
-            && array_keys(buttonsIn($request)) === ['Не враховувати це місце', 'Скасувати'], 1);
-})->with([
-    'one is unknown' => [['Сахарова', 'Сезам', 'Нарнія']],
-    'only two' => [['вулиця Нафтовиків', 'Сахарова']],
-]);
-
 it('takes a point from the map', function () {
     ($this->describe)(named('Сахарова'));
     say(['location' => ['latitude' => 46.4825, 'longitude' => 30.7233]])

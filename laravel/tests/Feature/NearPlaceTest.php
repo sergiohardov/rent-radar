@@ -71,12 +71,6 @@ it('measures from a point on the map', function (array $listing, ?array $unknown
     expect(($this->unknown)($listing))->toBe($unknown);
 })->with('streets');
 
-it('looks inside a block between streets', function (array $listing, ?array $unknown) {
-    ($this->wants)(['kind' => PlaceKind::Block, 'shape' => new Shape([[at(-500, -500), at(-500, 500), at(500, 500), at(500, -500), at(-500, -500)]])]);
-
-    expect(($this->unknown)($listing))->toBe($unknown);
-})->with('streets');
-
 it('takes the street itself and those around it', function () {
     $near = Place::firstWhere('name', 'Близька вулиця');
     ($this->wants)(['place_id' => $near->id, 'kind' => PlaceKind::Street, 'radius' => 500]);
