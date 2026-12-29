@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Enums\PlaceKind;
 use App\Models\City;
+use App\Services\Places\Shape;
 use Illuminate\Database\Seeder;
 
 /**
@@ -26,6 +27,11 @@ class LandmarkSeeder extends Seeder
         'ВДНГ' => ['ВДНХ', 'Виставка досягнень'],
     ];
 
+    /** places:import does not bring it: on the map it is a neighbourhood, not a park or a station */
+    private const POINTS = [
+        'ВДНГ' => [50.3809, 30.4766],
+    ];
+
     public function run(): void
     {
         foreach (['Одеса' => self::ODESA, 'Київ' => self::KYIV] as $cityName => $landmarks) {
@@ -39,6 +45,10 @@ class LandmarkSeeder extends Seeder
 
                 foreach ([$name, ...$others] as $one) {
                     $place->addName($one);
+                }
+
+                if ($place->shape === null && isset(self::POINTS[$name])) {
+                    $place->update(['shape' => Shape::point(...self::POINTS[$name])]);
                 }
             }
         }

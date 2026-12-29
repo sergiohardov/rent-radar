@@ -223,6 +223,19 @@ it('adds the landmarks and the sea', function () {
     ])->and($landmarks['Одеса-Головна']->names->pluck('name')->all())->toContain('Вокзал');
 });
 
+it('knows where ВДНГ is: on the map it is a neighbourhood, not a landmark', function () {
+    $kyiv = City::firstWhere('name', 'Київ') ?? City::factory()->create(['name' => 'Київ']);
+    $this->seed(LandmarkSeeder::class);
+
+    $place = $kyiv->places()->where('name', 'ВДНГ')->sole();
+    expect($place->shape->lines)->toBe([[[50.3809, 30.4766]]]);
+
+    // the point an admin has moved stays
+    $place->update(['shape' => Shape::point(50.38, 30.48)]);
+    $this->seed(LandmarkSeeder::class);
+    expect($place->refresh()->shape->lines)->toBe([[[50.38, 30.48]]]);
+});
+
 it('measures how far places are', function () {
     $odesa = new Shape([[[46.4825, 30.7233]]]);
 

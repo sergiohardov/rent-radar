@@ -21,9 +21,23 @@ use SergiX44\Nutgram\Telegram\Properties\UpdateType;
 // Every message goes through this first
 $bot->middleware(RejectBlockedUsers::class);
 
+// How often one person may write. It is checked before all the rest, so also for those without an invite.
+// Nutgram warns once and then is silent until the time is over
+$tooOften = function (Nutgram $bot, int $availableIn): void {
+    $text = __('bot.too_often', ['minutes' => max(1, (int) ceil($availableIn / 60))]);
+
+    match (true) {
+        $bot->isCallbackQuery() => $bot->answerCallbackQuery(text: $text, show_alert: true),
+        $bot->chat()?->isPrivate() === true => $bot->sendMessage($text),
+        // The bot does not talk in groups
+        default => null,
+    };
+};
+$bot->throttle(30, 60, warningCallback: $tooOften);
+
 // The only door to the bot, the rest is for people who have entered. An invite link opens it with "/start <code>"
-$bot->onCommand('start', StartHandler::class);
-$bot->onCommand('start {code}', StartHandler::class);
+$bot->onCommand('start', StartHandler::class)->throttle(5, 600, 'start', $tooOften);
+$bot->onCommand('start {code}', StartHandler::class)->throttle(5, 600, 'start', $tooOften);
 
 $bot->group(function (Nutgram $bot) {
     // A button of the menu sends its own text, as if the person wrote it
@@ -62,6 +76,8 @@ $bot->group(function (Nutgram $bot) {
     $bot->onCallbackQueryData('feedback:ask:{id}', FeedbackHandler::class);
     $bot->onCallbackQueryData('feedback:reason:{id}:{reason}', [FeedbackHandler::class, 'reason']);
     $bot->onCallbackQueryData('feedback:wish:{id}:{criterionId}', [FeedbackHandler::class, 'wish']);
+    $bot->onCallbackQueryData('feedback:back:{id}', [FeedbackHandler::class, 'back']);
+    $bot->onCallbackQueryData('feedback:cancel', [FeedbackHandler::class, 'cancel']);
     $bot->onCallbackQueryData('feedback:done', [FeedbackHandler::class, 'done']);
 
     // Any other message: the description the bot has asked for, or something it does not understand
@@ -72,7 +88,7 @@ $bot->group(function (Nutgram $bot) {
 $bot->onCallbackQueryData('photos:{decisionId}', MorePhotosHandler::class);
 
 // Not a message, so there is nothing to answer, even to someone whose access is closed
-$bot->onMyChatMember(BotBlockHandler::class)->skipGlobalMiddlewares();
+$bot->onMyChatMember(BotBlockHandler::class)->skipGlobalMiddlewares()->withoutThrottle();
 
 // Not onException(OutdatedButton::class, ...): with a handler for one class Nutgram takes the
 // name of the class for a pattern, and any error of Telegram breaks the webhook

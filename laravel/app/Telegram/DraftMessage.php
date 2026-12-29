@@ -13,6 +13,9 @@ use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
  */
 final class DraftMessage
 {
+    /** Buttons under the question about the city. The rest of the cities can be written */
+    private const CITIES = 6;
+
     public function __construct(
         private readonly SearchSummary $summary,
     ) {}
@@ -69,12 +72,12 @@ final class DraftMessage
                 1 => __('draft.city.unknown', ['city' => $named]),
                 default => __('draft.city.several', ['cities' => $named]),
             },
-            __('draft.city.known', ['cities' => e(City::searchable()->orderBy('name')->pluck('name')->implode(', '))]),
+            __('draft.city.choose'),
         ]);
     }
 
     /**
-     * Cities the person has named, when the bot searches there, otherwise all of them.
+     * Cities the person has named, when the bot searches there, otherwise any of them.
      *
      * @return list<list<InlineKeyboardButton>>
      */
@@ -84,7 +87,7 @@ final class DraftMessage
         $named = $all->whereIn('name', $draft->description->cities ?? []);
 
         $rows = [];
-        foreach ($named->isNotEmpty() ? $named : $all as $city) {
+        foreach (($named->isNotEmpty() ? $named : $all)->take(self::CITIES) as $city) {
             $rows[] = [new InlineKeyboardButton($city->name, callback_data: "draft:city:{$draft->id}:{$city->id}")];
         }
 
@@ -129,6 +132,7 @@ final class DraftMessage
         return collect([
             '<b>'.__('draft.understood').'</b>',
             $this->summary->details($description->search($draft->city)),
+            $description->places === [] ? __('draft.whole_city') : null,
             $description->unclear !== [] ? __('draft.unclear', ['what' => e(implode('; ', $description->unclear))]) : null,
             __('draft.confirm'),
         ])

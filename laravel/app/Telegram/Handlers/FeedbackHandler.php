@@ -33,10 +33,7 @@ class FeedbackHandler
 
         $bot->sendMessage(
             __('feedback.ask'),
-            reply_markup: $this->rows(array_map(
-                fn (FeedbackReason $reason) => $this->button(__("feedback.reasons.{$reason->value}"), 'reason', $decision, $reason->value),
-                FeedbackReason::cases(),
-            )),
+            reply_markup: $this->reasons($decision),
             // Under which card it is
             reply_parameters: $decision->telegram_message_id !== null
                 ? new ReplyParameters(message_id: $decision->telegram_message_id, allow_sending_without_reply: true)
@@ -55,6 +52,8 @@ class FeedbackHandler
                     fn (SearchCriterion $wish) => $this->button($wish->wish, 'wish', $decision, (string) $wish->criterion_id),
                 )->all(),
                 $this->button(__('feedback.not_in_search'), 'wish', $decision, '0'),
+                $this->button(__('feedback.back'), 'back', $decision),
+                $this->cancelButton(),
             ]));
 
             return;
@@ -76,6 +75,23 @@ class FeedbackHandler
         }
 
         $this->keep($bot, Feedback::give($decision, FeedbackReason::Wish, $wish->criterion_id));
+    }
+
+    /**
+     * From the wishes to the reasons.
+     */
+    public function back(Nutgram $bot, string $id): void
+    {
+        PressedMessage::edit($bot, __('feedback.ask'), $this->reasons($this->pressed($bot, $id)));
+    }
+
+    /**
+     * Nothing is written until a reason is chosen, so there is nothing to delete.
+     */
+    public function cancel(Nutgram $bot): void
+    {
+        $bot->answerCallbackQuery();
+        PressedMessage::edit($bot, __('feedback.canceled'));
     }
 
     public function done(Nutgram $bot): void
@@ -145,9 +161,28 @@ class FeedbackHandler
         return "feedback-comment:{$user->id}";
     }
 
-    private function button(string $text, string $action, Decision $decision, string $value): InlineKeyboardButton
+    private function reasons(Decision $decision): InlineKeyboardMarkup
     {
-        return new InlineKeyboardButton($text, callback_data: "feedback:{$action}:{$decision->id}:{$value}");
+        return $this->rows([
+            ...array_map(
+                fn (FeedbackReason $reason) => $this->button(__("feedback.reasons.{$reason->value}"), 'reason', $decision, $reason->value),
+                FeedbackReason::cases(),
+            ),
+            $this->cancelButton(),
+        ]);
+    }
+
+    private function cancelButton(): InlineKeyboardButton
+    {
+        return new InlineKeyboardButton(__('feedback.cancel'), callback_data: 'feedback:cancel');
+    }
+
+    /**
+     * @param  string  ...$value  what the route takes after the id
+     */
+    private function button(string $text, string $action, Decision $decision, string ...$value): InlineKeyboardButton
+    {
+        return new InlineKeyboardButton($text, callback_data: implode(':', ['feedback', $action, $decision->id, ...$value]));
     }
 
     /**
