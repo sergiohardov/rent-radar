@@ -24,6 +24,8 @@ final class DimRiaListingMapper
      */
     public function map(array $card): RawListing
     {
+        [$latitude, $longitude] = $this->point($card);
+
         return new RawListing(
             source: SourceName::DimRia,
             externalId: (string) $card['realty_id'],
@@ -46,6 +48,8 @@ final class DimRiaListingMapper
             street: $this->text($card['street_name_uk'] ?? null) ?? $this->text($card['street_name'] ?? null),
             district: $this->text($card['district_name_uk'] ?? null) ?? $this->text($card['district_name'] ?? null),
             complex: $this->text($card['user_newbuild_name_uk'] ?? null) ?? $this->text($card['user_newbuild_name'] ?? null),
+            latitude: $latitude,
+            longitude: $longitude,
         );
     }
 
@@ -65,6 +69,22 @@ final class DimRiaListingMapper
         ]);
 
         return $parts === [] ? null : implode(' · ', $parts);
+    }
+
+    /**
+     * Zeros stand for a point the owner has not set yet.
+     *
+     * @param  array<string, mixed>  $card
+     * @return array{float, float}|array{null, null}
+     */
+    private function point(array $card): array
+    {
+        $latitude = $card['latitude'] ?? null;
+        $longitude = $card['longitude'] ?? null;
+
+        return is_numeric($latitude) && is_numeric($longitude) && (float) $latitude !== 0.0 && (float) $longitude !== 0.0
+            ? [(float) $latitude, (float) $longitude]
+            : [null, null];
     }
 
     /**

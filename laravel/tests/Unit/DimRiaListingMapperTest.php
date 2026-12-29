@@ -100,6 +100,23 @@ it('takes the Russian description when there is no Ukrainian one', function () {
     expect($listing->description)->toStartWith('Сдам 1-комнатную квартиру');
 });
 
+it('takes the point of the house', function () {
+    $listing = (new DimRiaListingMapper)->map(['latitude' => 46.4825, 'longitude' => 30.7233] + dimriaCard('34999109'));
+
+    expect([$listing->latitude, $listing->longitude])->toBe([46.4825, 30.7233]);
+});
+
+it('leaves the point unknown when the site has none', function (array $point) {
+    $listing = (new DimRiaListingMapper)->map($point + dimriaCard('34999109'));
+
+    expect([$listing->latitude, $listing->longitude])->toBe([null, null]);
+})->with([
+    'no fields' => [[]],
+    'zeros of an unfinished listing' => [['latitude' => 0, 'longitude' => 0]],
+    'only a half' => [['latitude' => 46.4825, 'longitude' => 0]],
+    'not numbers' => [['latitude' => '', 'longitude' => ['30.7233']]],
+]);
+
 it('leaves unknown what the card does not say', function () {
     $card = dimriaCard('34999109');
     $card['currency_type'] = 'zł';

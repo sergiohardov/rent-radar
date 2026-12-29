@@ -128,14 +128,16 @@ final class StoreListing
     }
 
     /**
-     * Fills the card and reports whether anything but publication time and links changed.
+     * Fills the card and reports whether anything changed that a search may decide by. A point is not
+     * that: the first reading gives one to every flat saved without it, and the whole city would be
+     * matched and sent as changed.
      */
     private function fillFields(Listing $listing, RawListing $raw): bool
     {
         $fields = $this->fields($raw);
         $listing->fill($fields);
 
-        return $listing->isDirty(array_diff(array_keys($fields), ['published_at', 'photo_urls', 'url']));
+        return $listing->isDirty(array_diff(array_keys($fields), ['published_at', 'photo_urls', 'url', 'latitude', 'longitude']));
     }
 
     private function forgetAnswersIfTextChanged(Listing $listing): void
@@ -158,6 +160,8 @@ final class StoreListing
             'street' => $raw->street,
             'district' => $raw->district,
             'complex' => $raw->complex,
+            'latitude' => $raw->latitude,
+            'longitude' => $raw->longitude,
             'details' => $raw->details,
             'price' => $raw->price,
             'currency' => $raw->currency,
