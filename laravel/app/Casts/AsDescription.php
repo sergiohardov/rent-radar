@@ -39,7 +39,8 @@ final class AsDescription implements CastsAttributes
             'places' => array_map(
                 // Drafts from before the kinds have none
                 fn (array $place) => new MentionedPlace(...[
-                    ...$place,
+                    // Drafts from before v0.16.0 keep the streets of a block, there is no such place now
+                    ...array_diff_key($place, ['streets' => true]),
                     'kind' => PlaceKind::from($place['kind'] ?? 'district'),
                     'shape' => isset($place['shape']) ? new Shape($place['shape']['lines']) : null,
                 ]),

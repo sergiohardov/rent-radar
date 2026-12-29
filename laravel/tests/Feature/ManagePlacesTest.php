@@ -109,30 +109,6 @@ it('hides a place and brings it back', function () {
     expect($this->street->refresh()->hidden_at)->toBeNull();
 });
 
-it('shows the complexes whose street the bot does not know', function () {
-    $known = directoryPlace($this->odesa, PlaceKind::Complex, 'ЖК Родос');
-    $known->update(['street' => 'вул. Європейська']);
-    $oldName = directoryPlace($this->odesa, PlaceKind::Complex, 'ЖК Акрополь');
-    $oldName->update(['street' => 'вул. Невідома(Екатерининская)']);
-    $this->street->hide();
-    directoryPlace($this->odesa, PlaceKind::Street, 'вулиця Академіка Сахарова');
-    $part = directoryPlace($this->odesa, PlaceKind::Complex, 'ЖК Перлина');
-    $part->update(['street' => 'Сахарова']);
-    directoryPlace($this->odesa, PlaceKind::District, 'Сезамова');
-    $without = directoryPlace($this->odesa, PlaceKind::Complex, 'ЖК Острови');
-    $alike = directoryPlace($this->odesa, PlaceKind::Complex, 'ЖК Аркада');
-    $alike->update(['street' => 'Європей']);
-    $kyiv = City::factory()->create(['name' => 'Київ']);
-    $wrongCity = directoryPlace($kyiv, PlaceKind::Complex, 'ЖК Європа');
-    $wrongCity->update(['street' => 'Європейська']);
-
-    Livewire::test(ListPlaces::class)
-        ->filterTable('unknown_street')
-        ->assertCanSeeTableRecords([$this->complex, $without, $alike, $wrongCity])
-        ->assertCanNotSeeTableRecords([$known, $oldName, $part])
-        ->assertCountTableRecords(4);
-});
-
 it('adds a landmark by its coordinates', function () {
     $add = fn (string $point) => Livewire::test(ListPlaces::class)->callAction('create', ['kind' => 'landmark', 'name' => 'Парк Сезам', 'point' => $point]);
 

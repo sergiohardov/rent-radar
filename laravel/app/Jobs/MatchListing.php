@@ -2,7 +2,6 @@
 
 namespace App\Jobs;
 
-use App\Enums\Condition;
 use App\Models\Decision;
 use App\Models\Feed;
 use App\Models\Listing;
@@ -73,7 +72,6 @@ class MatchListing implements ShouldQueue
             }
         }
         $suits = [];
-        $askForPlace = [];
 
         $filter = $filter->forPass();
         foreach (Search::active()->when($this->searchId, fn ($query) => $query->whereKey($this->searchId))->with('places.place.city', 'places.place.names')->where('city_id', $this->listing->city_id)->lazyById() as $search) {
@@ -90,19 +88,8 @@ class MatchListing implements ShouldQueue
                 continue;
             }
 
-            // It waits for the place, the others do not
-            if (in_array(Condition::Place, $result->unknown, true) && $this->listing->shouldReadPlaces()) {
-                $askForPlace[] = $search->user_id;
-
-                continue;
-            }
-
             $this->keep($search, $result);
             $suits[] = $search->id;
-        }
-
-        if ($askForPlace !== []) {
-            ReadListingPlaces::dispatch($this->listing, array_values(array_unique($askForPlace)), $this->searchId, $this->started);
         }
 
         if ($suits !== []) {

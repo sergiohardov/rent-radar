@@ -79,7 +79,7 @@ it('turns the answer into the conditions of a search', function () {
     $description = understand([
         'price_max' => 400, 'currency' => 'USD', 'rooms_min' => 2, 'rooms_max' => 2, 'euro_two_room' => 'reject',
         'floor_min' => 2, 'floor_max' => 10, 'not_last_floor' => true, 'area_min' => 40,
-        'places' => [['mention' => 'район Сахарова', 'kind' => 'district', 'within' => 'посёлок Котовского', 'wanted' => true, 'near' => false, 'metres' => null, 'minutes' => null, 'streets' => []]],
+        'places' => [['mention' => 'район Сахарова', 'kind' => 'district', 'within' => 'посёлок Котовского', 'wanted' => true, 'near' => false, 'metres' => null, 'minutes' => null]],
         'wishes' => [wish('Чи можна жити з котом?', $cat->id, wish: 'Можна з котом'), wish('Чи є балкон?', required: false, wish: 'Балкон')],
         'unclear' => ['уютная'],
     ]);
@@ -173,7 +173,7 @@ it('shows back phrases, not essays', function () {
 
     $description = understand([
         'unclear' => array_fill(0, 30, $essay),
-        'places' => [['mention' => $essay, 'kind' => 'street', 'within' => "{$essay} і ще", 'wanted' => true, 'near' => false, 'metres' => null, 'minutes' => null, 'streets' => []]],
+        'places' => [['mention' => $essay, 'kind' => 'street', 'within' => "{$essay} і ще", 'wanted' => true, 'near' => false, 'metres' => null, 'minutes' => null]],
     ]);
 
     expect($description->unclear)->toHaveCount(10)
@@ -186,9 +186,9 @@ it('asks one question once', function () {
 
 it('drops a larger place named twice, but not one named for itself', function () {
     $places = understand(['places' => [
-        ['mention' => 'район Сахарова', 'kind' => 'district', 'within' => 'посёлок Котовского', 'wanted' => true, 'near' => false, 'metres' => null, 'minutes' => null, 'streets' => []],
-        ['mention' => 'Посёлок Котовского', 'kind' => 'district', 'within' => null, 'wanted' => true, 'near' => false, 'metres' => null, 'minutes' => null, 'streets' => []],
-        ['mention' => 'Черёмушки', 'kind' => 'district', 'within' => null, 'wanted' => false, 'near' => false, 'metres' => null, 'minutes' => null, 'streets' => []],
+        ['mention' => 'район Сахарова', 'kind' => 'district', 'within' => 'посёлок Котовского', 'wanted' => true, 'near' => false, 'metres' => null, 'minutes' => null],
+        ['mention' => 'Посёлок Котовского', 'kind' => 'district', 'within' => null, 'wanted' => true, 'near' => false, 'metres' => null, 'minutes' => null],
+        ['mention' => 'Черёмушки', 'kind' => 'district', 'within' => null, 'wanted' => false, 'near' => false, 'metres' => null, 'minutes' => null],
     ]])->places;
 
     expect(array_column($places, 'mention'))->toBe(['район Сахарова', 'Черёмушки']);
@@ -308,7 +308,7 @@ it('shows the model the search as it is now, as data', function () {
 
 it('turns how far into metres', function (array $place, ?int $radius) {
     // as DescriptionAgent asks for it
-    $place += ['mention' => 'парк Победы', 'kind' => 'landmark', 'within' => null, 'wanted' => true, 'near' => true, 'metres' => null, 'minutes' => null, 'streets' => []];
+    $place += ['mention' => 'парк Победы', 'kind' => 'landmark', 'within' => null, 'wanted' => true, 'near' => true, 'metres' => null, 'minutes' => null];
 
     expect(understand(['places' => [$place]])->places[0]->radius)->toBe($radius);
 })->with([

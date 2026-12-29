@@ -98,7 +98,6 @@ class CheckDescriptions extends Command
         foreach ($expected as $what => $value) {
             $actual = match ($what) {
                 'places' => array_map($this->place(...), $description->places),
-                'blockStreets' => array_merge(...array_map(fn (MentionedPlace $place) => $place->streets, $description->places)),
                 'wishes' => array_map(
                     fn (DescribedWish $wish) => "{$wish->question} {$wish->expected->value} ".($wish->required ? 'required' : 'optional'),
                     $description->wishes,

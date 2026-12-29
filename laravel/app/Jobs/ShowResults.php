@@ -34,7 +34,7 @@ class ShowResults implements ShouldBeUnique, ShouldQueue
 
     /** What the filter looks at */
     private const COLUMNS = [
-        'id', 'city_id', 'original_key', 'title', 'description', 'street', 'district', 'complex', 'text_places',
+        'id', 'city_id', 'original_key', 'title', 'description', 'street', 'district', 'complex',
         'price', 'currency', 'rooms', 'area', 'floor', 'floors_total',
     ];
 

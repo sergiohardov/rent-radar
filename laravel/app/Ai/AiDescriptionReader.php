@@ -175,7 +175,7 @@ final class AiDescriptionReader implements DescriptionReader
      * The model may name the larger place twice, with the smaller one and on its own.
      * Alone it would mean the whole district.
      *
-     * @param  array<array{mention: string, kind: string, within: string|null, wanted: bool, near: bool, metres: int|null, minutes: int|null, streets: list<string>}>  $places
+     * @param  array<array{mention: string, kind: string, within: string|null, wanted: bool, near: bool, metres: int|null, minutes: int|null}>  $places
      * @return list<MentionedPlace>
      */
     private function places(array $places): array
@@ -196,7 +196,6 @@ final class AiDescriptionReader implements DescriptionReader
                 $place['wanted'],
                 $kind = PlaceKind::from($place['kind']),
                 radius: $this->radius($kind, $place['near'], $place['metres'], $place['minutes']),
-                streets: $this->phrases($place['streets']),
             ),
             array_slice(array_values($separate), 0, self::MAX_PHRASES),
         );
@@ -210,7 +209,6 @@ final class AiDescriptionReader implements DescriptionReader
         $radius = $metres ?? ($minutes === null ? null : $minutes * self::METRES_IN_MINUTE);
 
         return match (true) {
-            $kind === PlaceKind::Block => null,
             $radius !== null && $radius > 0 => max(self::RADIUS[0], min(self::RADIUS[1], $radius)),
             // Nobody lives in a park, so it is always about what is near
             $isNear, $kind === PlaceKind::Landmark, $kind === PlaceKind::Point => MentionedPlace::NEAR_METRES,

@@ -112,14 +112,6 @@ it('leaves out what an admin has hidden, unless it is asked for', function () {
         ->and(app(FindPlaces::class)->find($this->odesa, 'Школьна', withHidden: true)->places)->toHaveCount(1);
 });
 
-it('shows what is found', function () {
-    $this->artisan('places:find', ['name' => 'Катерининська'])
-        ->expectsOutputToContain('Катерининська вулиця')
-        ->assertSuccessful();
-    $this->artisan('places:find', ['name' => 'Сезам'])->expectsOutput('Not in the directory: Сезам')->assertSuccessful();
-    $this->artisan('places:find', ['name' => 'Садова', '--city' => 'Лондон'])->assertFailed();
-});
-
 it('finds only certain names without display aliases or fuzzy queries', function (string $text, array $expected, int $queries) {
     place($this->odesa, 'Дерибасівська вулиця');
     $directory = app(FindPlaces::class);
@@ -152,42 +144,4 @@ it('prefers an exact old name over a part of the new name', function () {
     $found = app(FindPlaces::class)->findSure($this->odesa, 'Академіка(Катерининська)', PlaceKind::Street);
 
     expect($found->places->pluck('name')->all())->toBe(['Європейська вулиця']);
-});
-
-it('checks many names in one alias query, with the same certainty rules', function () {
-    place($this->odesa, 'Дерибасівська вулиця');
-    place($this->odesa, 'Школьна вулиця')->hide();
-    place($this->odesa, 'Аркадія')->update(['kind' => PlaceKind::District]);
-    place(City::firstWhere('name', 'Київ'), 'Хрещатик вулиця');
-    // The words must be in the same alias, even if aliases belong to the same street.
-    place($this->odesa, 'Перша вулиця', 'Травнева вулиця');
-    $texts = ['Європейська', 'Сахарова', 'вул. Невідома(Катерининська)', 'Школьна', 'Садова',
-        'Дерибайсівська', 'сад', 'Аркадія', 'Хрещатик', 'Перша Травнева', 'вул.', '%', ''];
-    $directory = app(FindPlaces::class);
-    DB::flushQueryLog();
-    DB::enableQueryLog();
-
-    try {
-        $known = $directory->knownNames($this->odesa, $texts, PlaceKind::Street);
-
-        expect($known)->toBe(['Європейська', 'Сахарова', 'вул. Невідома(Катерининська)', 'Садова'])
-            ->and(DB::getQueryLog())->toHaveCount(1);
-    } finally {
-        DB::disableQueryLog();
-        DB::flushQueryLog();
-    }
-
-    foreach ([false, true] as $withHidden) {
-        $expected = array_values(array_filter($texts, fn (string $text): bool => $directory->find($this->odesa, $text, PlaceKind::Street, $withHidden)->isSure));
-
-        expect($directory->knownNames($this->odesa, $texts, PlaceKind::Street, $withHidden))->toBe($expected);
-    }
-
-    expect($directory->knownNames($this->odesa, ['Школьна'], PlaceKind::Street, withHidden: true))->toBe(['Школьна'])
-        ->and($directory->knownNames($this->odesa, ['Аркадія'], PlaceKind::District))->toBe(['Аркадія'])
-        ->and($directory->knownNames(City::firstWhere('name', 'Київ'), ['Хрещатик'], PlaceKind::Street))->toBe(['Хрещатик']);
-
-    // No snapshots are kept beyond the operation.
-    place($this->odesa, 'Хрещатик вулиця');
-    expect($directory->knownNames($this->odesa, ['Хрещатик'], PlaceKind::Street))->toBe(['Хрещатик']);
 });

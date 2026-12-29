@@ -93,8 +93,8 @@ final class PlaceFilter
     }
 
     /**
-     * @return non-empty-list<bool|null> an answer for every name in the listing: a house at a corner
-     *                                   is on two streets. null when the bot cannot tell
+     * @return non-empty-list<bool|null> an answer for every street the flat may be on: two of them may
+     *                                   have one name. null when the bot cannot tell
      */
     private function isThere(SearchPlace $searched, Listing $listing): array
     {
@@ -102,18 +102,15 @@ final class PlaceFilter
         $reach = $searched->reach();
         $shape = $searched->shape ?? ($place === null || $reach === null ? null : $this->geometryOf($place));
 
-        if ($shape === null) {
-            return $place === null ? [null] : $this->isIn($place, $listing);
+        if ($shape === null || $reach === null) {
+            return [$place === null ? null : $this->isIn($place, $listing)];
         }
 
-        $answers = array_map(
-            fn (Shape $street) => $reach === null ? $street->isInside($shape) : $street->isWithin($reach, $shape),
-            $this->shapesOf($listing),
-        );
+        $answers = array_map(fn (Shape $street) => $street->isWithin($reach, $shape), $this->shapesOf($listing));
         // The street may be unknown, but the place itself is named: "ЖК Акрополь"
-        $isIn = $place === null ? [] : array_filter($this->isIn($place, $listing));
+        $isIn = $place !== null && $this->isIn($place, $listing) === true;
 
-        return $isIn !== [] ? [true] : ($answers ?: [null]);
+        return $isIn ? [true] : ($answers ?: [null]);
     }
 
     /**
@@ -148,12 +145,9 @@ final class PlaceFilter
      */
     private function streetsOf(Listing $listing): array
     {
-        $city = $listing->city;
         $shapes = [];
-        foreach ($listing->street !== null ? [$listing->street] : $listing->namedInText(PlaceKind::Street) as $name) {
-            foreach ($this->find($city, PlaceKind::Street, $name)->places ?? [] as $street) {
-                $shapes[] = $street->shape;
-            }
+        foreach ($this->find($listing->city, PlaceKind::Street, $listing->street)->places ?? [] as $street) {
+            $shapes[] = $street->shape;
         }
 
         return array_values(array_filter($shapes));
@@ -164,82 +158,53 @@ final class PlaceFilter
      */
     private function complexesOf(Listing $listing): array
     {
-        $city = $listing->city;
-        $shapes = [];
-        foreach ($listing->complex !== null ? [$listing->complex] : $listing->namedInText(PlaceKind::Complex) as $name) {
-            $found = $this->find($city, PlaceKind::Complex, $name)->places ?? null;
-            // "Жемчужина" is forty complexes all over the city
-            if ($found?->count() === 1) {
-                $shapes[] = $this->whereabouts->of($found[0]);
-            }
-        }
+        $found = $this->find($listing->city, PlaceKind::Complex, $listing->complex)?->places;
+        // "Жемчужина" is forty complexes all over the city
+        $shape = $found?->count() === 1 ? $this->whereabouts->of($found[0]) : null;
 
-        return array_values(array_filter($shapes));
+        return $shape === null ? [] : [$shape];
     }
 
     /**
      * Not by the kind the person has named: for "район Сахарова" they may have chosen the street.
-     *
-     * @return non-empty-list<bool|null>
      */
-    private function isIn(Place $place, Listing $listing): array
+    private function isIn(Place $place, Listing $listing): ?bool
     {
         return match ($place->kind) {
-            PlaceKind::Street => $this->isNamed($place, $listing->street, $listing),
+            PlaceKind::Street => $this->is($place, $listing->street),
             PlaceKind::Complex => $this->isInComplex($place, $listing),
-            PlaceKind::Landmark => [null],
-            default => $this->isNamed($place, $listing->district, $listing),
+            PlaceKind::Landmark => null,
+            default => $this->is($place, $listing->district),
         };
     }
 
     /**
      * Almost half of the listings do not name the complex. Then the text may, and after it the
      * street tells whether the flat may be there.
-     *
-     * @return non-empty-list<bool|null>
      */
-    private function isInComplex(Place $complex, Listing $listing): array
+    private function isInComplex(Place $complex, Listing $listing): ?bool
     {
-        if ($listing->complex === null) {
-            $text = "{$listing->title}\n{$listing->description}";
-            if ($complex->names->contains(fn (PlaceAlias $alias) => PlaceName::isInText($alias->name, $text))) {
-                return [true];
-            }
-            if ($complex->names->contains(fn (PlaceAlias $alias) => PlaceName::isInText($alias->name, $text, includeNearby: true))) {
-                return [null];
-            }
+        if ($listing->complex !== null) {
+            return $this->is($complex, $listing->complex);
         }
 
-        $answers = $this->isNamed($complex, $listing->complex, $listing);
-        if ($listing->complex !== null || $answers !== [null]) {
-            return $answers;
+        $text = "{$listing->title}\n{$listing->description}";
+        if ($complex->names->contains(fn (PlaceAlias $alias) => PlaceName::isInText($alias->name, $text))) {
+            return true;
+        }
+        if ($complex->names->contains(fn (PlaceAlias $alias) => PlaceName::isInText($alias->name, $text, includeNearby: true))) {
+            return null;
         }
 
         $streets = $this->find($complex->city, PlaceKind::Street, $complex->street);
         // On the same street there are other houses too, so it is never sure
-        $isElsewhere = $streets !== null && $streets->places->every(
-            fn (Place $street) => $this->areAll(false, $this->isNamed($street, $listing->street, $listing)),
-        );
+        $isElsewhere = $streets !== null && $streets->places->every(fn (Place $street) => $this->is($street, $listing->street) === false);
 
-        return [$isElsewhere ? false : null];
+        return $isElsewhere ? false : null;
     }
 
     /**
-     * The site is asked first. When it does not say, or says only the large district, the words
-     * of the owner count.
-     *
      * @param  string|null  $name  what the site calls a place of this kind
-     * @return non-empty-list<bool|null>
-     */
-    private function isNamed(Place $place, ?string $name, Listing $listing): array
-    {
-        $bySite = $this->is($place, $name);
-        $byText = array_map(fn (string $name) => $this->is($place, $name), $listing->namedInText($place->kind));
-
-        return $bySite !== null || $byText === [] ? [$bySite] : $byText;
-    }
-
-    /**
      * @return bool|null null when there is no name or it does not tell for sure
      */
     private function is(Place $place, ?string $name): ?bool

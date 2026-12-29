@@ -192,9 +192,6 @@ class PlaceResource extends Resource
                 Filter::make('hidden')
                     ->label(__('admin.places.only_hidden'))
                     ->query(fn (Builder $query): Builder => $query->whereNotNull('hidden_at')),
-                Filter::make('unknown_street')
-                    ->label(__('admin.places.only_unknown_street'))
-                    ->query(fn (Builder $query): Builder => $query->whereKey(self::complexesWithUnknownStreet())),
             ])
             ->recordActions([
                 EditAction::make()
@@ -243,31 +240,6 @@ class PlaceResource extends Resource
     public static function getPluralModelLabel(): string
     {
         return __('admin.places.many');
-    }
-
-    /**
-     * Whose street is not in the directory, usually in a suburb. Then every flat without the
-     * name of its complex comes with a mark, see PlaceFilter.
-     *
-     * @return list<int>
-     */
-    private static function complexesWithUnknownStreet(): array
-    {
-        $directory = app(FindPlaces::class);
-
-        $cities = Place::where('kind', PlaceKind::Complex)->with('city:id')->get(['id', 'city_id', 'street'])->groupBy('city_id');
-        $unknown = [];
-        foreach ($cities as $places) {
-            $streets = $places->map(fn (Place $place): string => (string) $place->street)->unique()->values()->all();
-            $known = array_fill_keys($directory->knownNames($places[0]->city, $streets, PlaceKind::Street, withHidden: true), true);
-            foreach ($places as $place) {
-                if (! isset($known[(string) $place->street])) {
-                    $unknown[] = $place->id;
-                }
-            }
-        }
-
-        return $unknown;
     }
 
     /**

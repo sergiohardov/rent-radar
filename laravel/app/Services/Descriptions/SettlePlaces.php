@@ -7,7 +7,6 @@ use App\Models\City;
 use App\Models\Place;
 use App\Services\Places\FindPlaces;
 use App\Services\Places\PlaceName;
-use App\Services\Places\Shape;
 use Illuminate\Support\Str;
 
 /**
@@ -40,34 +39,11 @@ final class SettlePlaces
                 $known !== null && ($known->placeId !== null || $known->shape !== null) => $place->settled($known->placeId, $known->shape),
                 // The model may only keep a point the person has sent, not draw one
                 $place->kind === PlaceKind::Point => null,
-                $place->kind === PlaceKind::Block => $this->block($place, $city, mayAsk: $known === null),
                 default => $this->find($place, $city, mayAsk: $known === null),
             };
         }
 
         return $description->withPlaces(array_values(array_filter($places)));
-    }
-
-    /**
-     * Every street must be known for sure: a block with a wrong side is another part of the city.
-     */
-    private function block(MentionedPlace $place, City $city, bool $mayAsk): MentionedPlace
-    {
-        $shapes = [];
-        foreach ($place->streets as $street) {
-            $found = $this->directory->find($city, $street, PlaceKind::Street);
-            // "Європейська" is a street and a square. Of two streets with one name it cannot be told which
-            $streets = $found->places->count() === 1
-                ? $found->places
-                : $found->places->filter(fn (Place $one) => PlaceName::of($one->name)->kind === 'street')->values();
-            if ($found->isSure && $streets->count() === 1 && $streets[0]->shape !== null) {
-                $shapes[] = $streets[0]->shape;
-            }
-        }
-
-        $block = count($shapes) === count($place->streets) ? Shape::between($shapes) : null;
-
-        return $block !== null || ! $mayAsk ? $place->settled(null, $block) : $place->unclear([], isAlike: false);
     }
 
     /**

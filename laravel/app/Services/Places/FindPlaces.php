@@ -59,51 +59,6 @@ final class FindPlaces
     }
 
     /**
-     * Which names in a batch are known for sure. Read only the aliases, once per city and kind,
-     * rather than looking up each place and its display names.
-     *
-     * @param  array<string>  $texts
-     * @return list<string>
-     */
-    public function knownNames(City $city, array $texts, ?PlaceKind $kind = null, bool $withHidden = false): array
-    {
-        if ($texts === []) {
-            return [];
-        }
-
-        $aliases = PlaceAlias::whereIn('place_id', $this->places($city, $kind, $withHidden)->select('id'))
-            ->distinct()->pluck('normalized')->all();
-        $whole = array_fill_keys($aliases, true);
-        $byWord = [];
-        foreach ($aliases as $alias) {
-            $wholeWords = " {$alias} ";
-            foreach (explode(' ', $alias) as $word) {
-                $byWord[$word][] = $wholeWords;
-            }
-        }
-
-        return array_values(array_filter($texts, function (string $text) use ($whole, $byWord): bool {
-            $names = $this->names($text);
-            foreach ($names as $name) {
-                if (isset($whole[$name->normalized()])) {
-                    return true;
-                }
-            }
-
-            // Like part(): all the words have to be in one alias, not scattered across different names.
-            foreach ($names as $name) {
-                foreach ($byWord[$name->words[0]] ?? [] as $alias) {
-                    if (array_all($name->words, fn (string $word): bool => str_contains($alias, " {$word} "))) {
-                        return true;
-                    }
-                }
-            }
-
-            return false;
-        }));
-    }
-
-    /**
      * @return Builder<Place>
      */
     private function places(City $city, ?PlaceKind $kind, bool $withHidden): Builder

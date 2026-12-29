@@ -19,7 +19,7 @@
     "expect": {"places": ["district Аркадія", "district Середній Фонтан", "not street Генуезька", "not complex ЖК Кадор"]}},
   {"id": "near-park", "say": ["Одеса, 10 хвилин пішки до парку Перемоги"], "expect": {"places": ["landmark парк Перемоги 800"]}},
   {"id": "near-street", "say": ["Одеса, в километре от Сахарова"], "expect": {"places": ["street Сахарова 1000"]}},
-  {"id": "block", "say": ["Одеса, між Канатною, Пантелеймонівською і Рішельєвською"], "expect": {"blockStreets": ["Канатна", "Пантелеймонівська", "Рішельєвська"]}},
+  {"id": "block", "say": ["Одеса, між Канатною, Пантелеймонівською і Рішельєвською"], "expect": {"places": ["street Канатна", "street Пантелеймонівська", "street Рішельєвська"], "wishes": []}},
   {"id": "part-of-street", "say": ["Одесса, Канатная от Базарной до Успенской"], "expect": {"places": ["street Канатная"], "wishes": []}},
 
   {"id": "bare-number-price", "say": ["Двушка в Одессе до 10 этажа, до 15 тысяч", "до 17"], "expect": {"priceMax": 17000, "floorMax": 10, "roomsMin": 2}},

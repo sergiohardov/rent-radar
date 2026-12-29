@@ -21,8 +21,7 @@ final readonly class MentionedPlace
      * @param  array<int, string>  $options  places it may be, for the person to choose from: the id => how to call it
      * @param  bool  $isAlike  the names of the options are only alike, there is no such one
      * @param  int|null  $radius  how far from it may the flat be, in metres
-     * @param  list<string>  $streets  of a block: the streets around it
-     * @param  Shape|null  $shape  of a block or a point: they are not in the directory
+     * @param  Shape|null  $shape  of a point: it is not in the directory
      */
     public function __construct(
         public string $mention,
@@ -34,7 +33,6 @@ final readonly class MentionedPlace
         public array $options = [],
         public bool $isAlike = false,
         public ?int $radius = null,
-        public array $streets = [],
         public ?Shape $shape = null,
     ) {}
 
@@ -44,14 +42,6 @@ final readonly class MentionedPlace
     public static function point(string $mention, Shape $shape, int $radius): self
     {
         return new self($mention, null, true, PlaceKind::Point, isSettled: true, radius: $radius, shape: $shape);
-    }
-
-    /**
-     * Whether the directory has places with exactly this name.
-     */
-    public function isKnown(): bool
-    {
-        return $this->options !== [] && ! $this->isAlike;
     }
 
     /**

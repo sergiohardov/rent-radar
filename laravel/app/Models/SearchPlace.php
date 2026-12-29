@@ -20,7 +20,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $within
  * @property bool $wanted
  * @property int|null $radius how far from it may the flat be, in metres
- * @property Shape|null $shape of a block or a point: they are not in the directory
+ * @property Shape|null $shape of a point: it is not in the directory
  */
 #[Fillable(['search_id', 'place_id', 'kind', 'mention', 'within', 'wanted', 'radius', 'shape'])]
 class SearchPlace extends Model

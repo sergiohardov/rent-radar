@@ -7,7 +7,6 @@ use App\Enums\DraftStep;
 use App\Enums\PlaceKind;
 use App\Exceptions\OutdatedButton;
 use App\Models\City;
-use App\Models\PlaceRequest;
 use App\Models\SearchDraft;
 use App\Services\Descriptions\ConfirmDraft;
 use App\Services\Descriptions\MentionedPlace;
@@ -190,25 +189,6 @@ class DraftHandler
         $this->show($bot, $draft);
     }
 
-    /**
-     * The search goes on without the place, and an admin sees that somebody needs it.
-     */
-    public function askForPlace(Nutgram $bot, string $id, string $version): void
-    {
-        $draft = $this->pressed($bot, $id);
-        $asked = $draft->unclearPlace();
-
-        if ($asked === null || $draft->city === null || $draft->version() !== $version) {
-            $this->show($bot, $draft);
-
-            return;
-        }
-
-        $open = PlaceRequest::ask($draft->user, $draft->city, $asked->kind, $asked->mention);
-        $this->settlePlace($draft, null);
-        $this->show($bot, $draft, __($open ? 'draft.place.asked' : 'draft.place.closed', ['mention' => e($asked->mention)]));
-    }
-
     public function confirm(Nutgram $bot, string $id, string $version): void
     {
         $draft = $this->pressed($bot, $id);
@@ -313,13 +293,11 @@ class DraftHandler
 
     /**
      * In place of the message whose button was pressed.
-     *
-     * @param  string|null  $notice  what the button has done, above the rest
      */
-    public function show(Nutgram $bot, SearchDraft $draft, ?string $notice = null): void
+    public function show(Nutgram $bot, SearchDraft $draft): void
     {
         $this->keepCardsWaiting($draft);
-        PressedMessage::edit($bot, implode("\n\n", array_filter([$notice, $this->message->text($draft)])), $this->message->buttons($draft));
+        PressedMessage::edit($bot, $this->message->text($draft), $this->message->buttons($draft));
     }
 
     /**
