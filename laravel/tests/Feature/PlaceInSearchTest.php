@@ -65,6 +65,16 @@ it('shows the street it has found and keeps it in the search', function () {
     ]);
 });
 
+it('says that it looks in the whole city when no place is named, and how to name one', function () {
+    $hint = 'Місця ви не назвали, тож шукатиму по всьому місту.';
+
+    ($this->describe)()->assertRaw(fn ($request) => str_contains($request->getRaw('text'), $hint)
+        && str_contains($request->getRaw('text'), 'надіслати точку на карті'), 1);
+
+    modelUnderstands(FakeDescriptionReader::description(places: [named('Сахарова')]));
+    say('на Сахарова')->assertRaw(fn ($request) => ! str_contains($request->getRaw('text'), $hint), 1);
+});
+
 it('asks when several streets have such a name', function () {
     ($this->describe)(named('Нафтовиків'))
         ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'За назвою «Нафтовиків» є кілька місць.')

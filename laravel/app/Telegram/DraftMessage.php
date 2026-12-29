@@ -132,6 +132,7 @@ final class DraftMessage
         return collect([
             '<b>'.__('draft.understood').'</b>',
             $this->summary->details($description->search($draft->city)),
+            $description->places === [] ? __('draft.whole_city') : null,
             $description->unclear !== [] ? __('draft.unclear', ['what' => e(implode('; ', $description->unclear))]) : null,
             __('draft.confirm'),
         ])
