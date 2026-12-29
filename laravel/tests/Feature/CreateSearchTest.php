@@ -188,7 +188,7 @@ it('asks for the city when there is not exactly one it knows', function (array $
     modelUnderstands(FakeDescriptionReader::description(cities: $cities));
 
     say('Двушка до 15 тысяч')
-        ->assertReply('sendMessage', ['text' => "{$question}\n\nЗараз я шукаю тут: Київ, Одеса. Натисніть кнопку або напишіть місто."], 1)
+        ->assertReply('sendMessage', ['text' => "{$question}\n\nНатисніть кнопку або напишіть місто."], 1)
         ->assertRaw(fn ($request) => array_keys(buttonsIn($request)) === [...$buttons, 'Написати інакше', 'Скасувати'], 1);
 
     expect(SearchDraft::sole())->step()->toBe(DraftStep::City);
@@ -197,6 +197,17 @@ it('asks for the city when there is not exactly one it knows', function (array $
     'unknown' => [['Луцьк'], 'У місті Луцьк я ще не шукаю.', ['Київ', 'Одеса']],
     'several' => [['Одеса', 'Луцьк'], 'Ви назвали кілька міст: Одеса, Луцьк. Один пошук - одне місто, оберіть його.', ['Одеса']],
 ]);
+
+it('offers not more than six cities', function () {
+    foreach (['Київ', 'Львів', 'Дніпро', 'Харків', 'Вінниця', 'Полтава', 'Луцьк'] as $name) {
+        cityWithFeed($name);
+    }
+    ($this->draft)();
+    modelUnderstands(FakeDescriptionReader::description(cities: []));
+
+    say('Двушка до 15 тысяч')
+        ->assertRaw(fn ($request) => count(buttonsIn($request)) === 6 + count(['Написати інакше', 'Скасувати']), 1);
+});
 
 it('takes the city from a button without the model', function () {
     $draft = ($this->draft)(['text' => 'Двушка до 15 тысяч', 'description' => FakeDescriptionReader::description(cities: [])]);
