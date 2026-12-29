@@ -56,7 +56,7 @@ final class StoreListing
             if ($changed && $previous && $feed->baseline_at && $previous->gte($feed->baseline_at)) {
                 $listing->last_changed_at = $at;
             }
-            $this->forgetReadingIfTextChanged($listing);
+            $this->forgetAnswersIfTextChanged($listing);
             $listing->fill([
                 'status' => 'active', 'inactive_at' => null,
                 'next_check_at' => $listing->missing ? $at->copy()->addHour() : $at->copy()->addDay(),
@@ -118,7 +118,7 @@ final class StoreListing
                 return;
             }
 
-            $this->forgetReadingIfTextChanged($listing);
+            $this->forgetAnswersIfTextChanged($listing);
             $listing->fill(['raw' => $raw->raw])->save();
 
             // A sent card stays: one flat is one card. The rest were decided by what is no longer true
@@ -138,10 +138,9 @@ final class StoreListing
         return $listing->isDirty(array_diff(array_keys($fields), ['published_at', 'photo_urls', 'url']));
     }
 
-    private function forgetReadingIfTextChanged(Listing $listing): void
+    private function forgetAnswersIfTextChanged(Listing $listing): void
     {
         if ($listing->isDirty(Listing::TEXT)) {
-            $listing->text_places = null;
             $listing->answers()->delete();
         }
     }

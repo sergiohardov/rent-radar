@@ -61,19 +61,17 @@ it('leaves a raised listing as it is when nothing has changed', function () {
     expect($this->listing->refresh()->published_at->toDateString())->toBe('2026-12-27');
 });
 
-it('asks the model again only when the text has changed', function (array $change, int $answers, ?array $places) {
+it('asks the model again only when the text has changed', function (array $change, int $answers) {
     Queue::fake();
-    $this->listing->update(['text_places' => [['kind' => 'street', 'name' => 'Канатна']]]);
     ListingAnswer::create(['listing_id' => $this->listing->id, 'criterion_id' => Criterion::factory()->create()->id, 'answer' => Answer::No, 'quote' => 'ні']);
 
     app(StoreListing::class)->update(($this->raw)(...$change));
 
     Queue::assertPushed(MatchListing::class, 1);
-    expect(ListingAnswer::count())->toBe($answers)
-        ->and($this->listing->refresh()->text_places)->toBe($places);
+    expect(ListingAnswer::count())->toBe($answers);
 })->with([
-    'the price' => [['price' => 14000], 1, [['kind' => 'street', 'name' => 'Канатна']]],
-    'the text' => [['text' => 'Можна з котом'], 0, null],
+    'the price' => [['price' => 14000], 1],
+    'the text' => [['text' => 'Можна з котом'], 0],
 ]);
 
 it('decides again on a flat that was rejected', function () {

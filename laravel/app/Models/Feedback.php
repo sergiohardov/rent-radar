@@ -32,7 +32,7 @@ class Feedback extends Model
 
     /** What the decision was made by */
     private const LISTING = [
-        'url', 'title', 'description', 'address', 'street', 'district', 'complex', 'text_places', 'details',
+        'url', 'title', 'description', 'address', 'street', 'district', 'complex', 'details',
         'price', 'currency', 'rooms', 'floor', 'floors_total', 'area',
     ];
 
