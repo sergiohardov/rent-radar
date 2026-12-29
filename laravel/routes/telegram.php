@@ -76,6 +76,8 @@ $bot->group(function (Nutgram $bot) {
     $bot->onCallbackQueryData('feedback:ask:{id}', FeedbackHandler::class);
     $bot->onCallbackQueryData('feedback:reason:{id}:{reason}', [FeedbackHandler::class, 'reason']);
     $bot->onCallbackQueryData('feedback:wish:{id}:{criterionId}', [FeedbackHandler::class, 'wish']);
+    $bot->onCallbackQueryData('feedback:back:{id}', [FeedbackHandler::class, 'back']);
+    $bot->onCallbackQueryData('feedback:cancel', [FeedbackHandler::class, 'cancel']);
     $bot->onCallbackQueryData('feedback:done', [FeedbackHandler::class, 'done']);
 
     // Any other message: the description the bot has asked for, or something it does not understand

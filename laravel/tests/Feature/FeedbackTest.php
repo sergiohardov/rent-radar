@@ -35,7 +35,7 @@ beforeEach(function () {
 it('asks under the card what is wrong', function () {
     ($this->pressed)("ask:{$this->decision->id}")
         ->assertReply('sendMessage', ['text' => 'Що не так із цією квартирою?'], 1)
-        ->assertRaw(fn ($request) => array_keys(buttonsIn($request)) === ['Не те місце', 'Ціна, кімнати чи поверх', 'Побажання', 'Вже неактуально', 'Просто не подобається']
+        ->assertRaw(fn ($request) => array_keys(buttonsIn($request)) === ['Не те місце', 'Ціна, кімнати чи поверх', 'Побажання', 'Вже неактуально', 'Просто не подобається', 'Скасувати']
             && $request->getRaw('reply_parameters')['message_id'] === 55, 1);
 });
 
@@ -58,12 +58,26 @@ it('keeps the complaint with what the bot has decided by', function () {
 
 it('asks which wish is broken', function () {
     ($this->pressed)("reason:{$this->decision->id}:wish")
-        ->assertRaw(fn ($request) => array_keys(buttonsIn($request)) === ['Можна з котом', 'Цього немає в пошуку'], 1);
+        ->assertRaw(fn ($request) => array_keys(buttonsIn($request)) === ['Можна з котом', 'Цього немає в пошуку', 'Назад', 'Скасувати'], 1);
     expect(Feedback::count())->toBe(0);
 
     ($this->pressed)("wish:{$this->decision->id}:{$this->cat->id}");
 
     expect(Feedback::sole()->only('reason', 'criterion_id'))->toBe(['reason' => FeedbackReason::Wish, 'criterion_id' => $this->cat->id]);
+});
+
+it('goes back from the wishes to the reasons', function () {
+    ($this->pressed)("back:{$this->decision->id}")
+        ->assertReply('editMessageText', ['text' => 'Що не так із цією квартирою?'], 1)
+        ->assertRaw(fn ($request) => array_key_first(buttonsIn($request)) === 'Не те місце', 1);
+});
+
+it('keeps nothing when the person changes their mind', function () {
+    ($this->pressed)('cancel')
+        ->assertReply('editMessageText', ['text' => 'Скасовано, нічого не записав.'], 1)
+        ->assertRaw(fn ($request) => buttonsIn($request) === [], 1);
+
+    expect(Feedback::count())->toBe(0);
 });
 
 it('does not take for a mistake what the bot was not told', function () {
@@ -120,7 +134,7 @@ it('gives nothing to a stranger', function (string $button) {
     press("feedback:{$button}", telegramId: 2)->assertReply('answerCallbackQuery', ['text' => 'Цього пошуку вже немає'], 0);
 
     expect(Feedback::count())->toBe(0);
-})->with(fn () => ['ask:1', 'reason:1:place', 'wish:1:1', 'reason:made-up:place']);
+})->with(fn () => ['ask:1', 'back:1', 'reason:1:place', 'wish:1:1', 'reason:made-up:place']);
 
 it('lets an admin decide', function (array $arguments, FeedbackStatus $status) {
     ($this->pressed)("reason:{$this->decision->id}:place");
