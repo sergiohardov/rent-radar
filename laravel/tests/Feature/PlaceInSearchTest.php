@@ -4,7 +4,6 @@ use App\Enums\DraftStep;
 use App\Enums\PlaceKind;
 use App\Models\City;
 use App\Models\Place;
-use App\Models\PlaceRequest;
 use App\Models\Search;
 use App\Models\SearchDraft;
 use App\Models\User;
@@ -84,7 +83,7 @@ it('asks when the name is only alike', function () {
     ($this->describe)(named('Нефтовиків'))
         ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'Місця «Нефтовиків» у місті Одеса я не знаю. Можливо, ви мали на увазі')
             // a street goes before a lane
-            && array_keys(buttonsIn($request)) === ['вулиця Нафтовиків', 'провулок Нафтовиків', 'Попросити додати', 'Не враховувати це місце', 'Скасувати'], 1);
+            && array_keys(buttonsIn($request)) === ['вулиця Нафтовиків', 'провулок Нафтовиків', 'Не враховувати це місце', 'Скасувати'], 1);
 
     expect(SearchDraft::sole()->step())->toBe(DraftStep::Place);
 });
@@ -104,7 +103,7 @@ it('says by which name it has found a renamed street', function () {
 it('asks to write in other words when it does not know the street', function () {
     ($this->describe)(named('Сезам <b>'))
         ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'Не знаю місця «Сезам &lt;b&gt;» у місті Одеса.')
-            && array_keys(buttonsIn($request)) === ['Попросити додати', 'Не враховувати це місце', 'Скасувати'], 1);
+            && array_keys(buttonsIn($request)) === ['Не враховувати це місце', 'Скасувати'], 1);
 
     $reader = modelUnderstands(FakeDescriptionReader::description(places: [named('Сахарова')]));
     say('Сахарова')->assertRaw(fn ($request) => str_contains($request->getRaw('text'), '• вулиця Академіка Сахарова'), 1);
@@ -113,30 +112,23 @@ it('asks to write in other words when it does not know the street', function () 
     expect($reader->texts)->toBe(["Двушка в Одессе на этих улицах\nМісце «Сезам <b>»: Сахарова"]);
 });
 
-it('passes the request to an admin and goes on without the place', function () {
-    ($this->describe)(named('ЖК Сезам <b>', kind: PlaceKind::Complex), named('Сахарова'));
-    $draft = SearchDraft::sole();
-
-    press("draft:ask-place:{$draft->id}:{$draft->version()}")
-        ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), "Передав адміністратору прохання додати «ЖК Сезам &lt;b&gt;». Напишу вам, коли місце додадуть. Поки що не враховую його.\n\n<b>Зрозумів так</b>"), 1);
-
-    $request = PlaceRequest::sole();
-    expect($request->only('city_id', 'kind', 'mention', 'closed_at'))
-        ->toBe(['city_id' => $this->odesa->id, 'kind' => PlaceKind::Complex, 'mention' => 'ЖК Сезам <b>', 'closed_at' => null])
-        ->and($request->users->sole()->is($this->user))->toBeTrue()
-        ->and($draft->refresh()->step())->toBe(DraftStep::Confirm);
-});
-
-it('does not ask twice under an old message', function () {
+it('skips only the place the button was under', function () {
     ($this->describe)(named('Сезам'), named('Нарнія'));
     $draft = SearchDraft::sole();
-    $button = "draft:ask-place:{$draft->id}:{$draft->version()}";
+    $button = "draft:no-place:{$draft->id}:{$draft->version()}";
 
     press($button);
     // now the bot asks about the other one
     press($button)->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'Не знаю місця «Нарнія»'), 1);
+});
 
-    expect(PlaceRequest::pluck('mention')->all())->toBe(['Сезам']);
+it('takes a point instead of a place it does not know', function () {
+    ($this->describe)(named('Сезам'), named('Сахарова'))
+        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), 'надішліть точку на карті'), 1);
+
+    say(['location' => ['latitude' => 46.4825, 'longitude' => 30.7233]])
+        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), "• вулиця Академіка Сахарова\n• точка на карті, до 1 км навколо")
+            && ! str_contains($request->getRaw('text'), 'Сезам'));
 });
 
 it('goes on without the street when the person says so', function () {
@@ -227,7 +219,7 @@ it('tells a district from a street with the same name', function () {
 it('offers a street when there is no such district', function () {
     ($this->describe)(named('район Сахарова', kind: PlaceKind::District))
         ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'Місця «район Сахарова» у місті Одеса я не знаю.')
-            && array_keys(buttonsIn($request)) === ['вулиця Академіка Сахарова', 'Попросити додати', 'Не враховувати це місце', 'Скасувати'], 1);
+            && array_keys(buttonsIn($request)) === ['вулиця Академіка Сахарова', 'Не враховувати це місце', 'Скасувати'], 1);
 
     $draft = SearchDraft::sole();
     press("draft:place:{$draft->id}:{$this->sakharova->id}")

@@ -41,8 +41,6 @@ final class DraftMessage
             DraftStep::City => [...$this->cityRows($draft), [$rewrite, $cancel]],
             DraftStep::Place => [
                 ...$this->placeRows($draft),
-                // Of several places with this name the person chooses, there is nothing to add
-                ...($draft->unclearPlace()?->isKnown() ? [] : [[$this->button('ask-place', $draft, $draft->version())]]),
                 [$this->button('no-place', $draft, $draft->version())],
                 [$cancel],
             ],
