@@ -116,6 +116,15 @@ class Listing extends Model
     }
 
     /**
+     * Whether the site gives the number of the house: "вул. Генуезька, 1 · Аркадія". Without it the point is
+     * somewhere on the street.
+     */
+    public function hasHouse(): bool
+    {
+        return $this->street !== null && str_starts_with((string) $this->address, "{$this->street}, ");
+    }
+
+    /**
      * Where the link leads: ЛУН sends people to the site it took the listing from.
      */
     public function siteName(): string

@@ -37,6 +37,9 @@ Schedule::command('queue:prune-failed --hours=336')->daily();
 // At night, when there are few new listings
 Schedule::command('listings:prune')->dailyAt('04:30')->timezone('Europe/Kyiv')->withoutOverlapping(30);
 
+// After the old listings are gone, over those that are left
+Schedule::command('places:check-neighbours')->dailyAt('04:40')->timezone('Europe/Kyiv')->withoutOverlapping(30);
+
 // Nothing else does: an expired record is deleted only when somebody asks for it by its name, and the
 // counters of card reads have a new name every minute
 Schedule::call(fn () => DB::table('cache')->where('expiration', '<', now()->getTimestamp())->delete())

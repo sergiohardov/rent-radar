@@ -2,6 +2,7 @@
 
 use App\Contracts\CardSender;
 use App\Enums\DecisionStatus;
+use App\Enums\NeighbourTrust;
 use App\Enums\PlaceKind;
 use App\Enums\SearchStatus;
 use App\Enums\SourceName;
@@ -80,6 +81,18 @@ describe('when the site does not tell the place of every flat', function () {
         ($this->show)();
 
         expect(($this->chosen)())->toBe([...array_reverse($this->exact), $named->id, $nearby->id]);
+    });
+
+    it('looks at the number of the house where the houses around are not trusted without it', function () {
+        $this->search->places()->sole()->place->forceFill(['neighbour_trust' => NeighbourTrust::WithHouse])->save();
+        Listing::whereKey($this->unsure)->delete();
+        $elsewhere = ['district' => null, 'nearby_districts' => ['districts' => [['Таїрова'], ['Таїрова'], ['Таїрова']], 'boroughs' => []], 'street' => 'вул. Канатна'];
+        ($this->flats)(1, ['address' => 'вул. Канатна, 1', ...$elsewhere]);
+        $withoutHouse = ($this->flats)(1, ['address' => 'вул. Канатна', ...$elsewhere])->sole();
+
+        ($this->show)();
+
+        expect(($this->chosen)())->toBe([...array_reverse($this->exact), $withoutHouse->id]);
     });
 
     it('leaves the others for the next page', function () {
