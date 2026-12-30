@@ -4,11 +4,14 @@ use App\Contracts\ExchangeRates;
 use App\Enums\Answer;
 use App\Enums\Condition;
 use App\Enums\Currency;
+use App\Enums\PlaceKind;
 use App\Enums\SourceName;
 use App\Models\Criterion;
 use App\Models\Decision;
 use App\Models\Listing;
 use App\Models\ListingAnswer;
+use App\Models\Place;
+use App\Models\Search;
 use App\Models\SearchCriterion;
 use App\Telegram\ListingCard;
 use Tests\Fakes\FakeExchangeRates;
@@ -46,6 +49,24 @@ it('names the site the link leads to and an owner', function (array $listing, st
     'ЛУН took it from OLX' => [['source' => SourceName::Lun, 'url' => 'https://www.olx.ua/x-ID1.html'], 'OLX'],
     'ЛУН took it from a site the bot does not read' => [['source' => SourceName::Lun, 'url' => 'https://rieltor.ua/1/'], 'rieltor.ua'],
     'only on ЛУН' => [['source' => SourceName::Lun, 'url' => 'https://lun.ua/uk/realty/1'], 'ЛУН'],
+]);
+
+it('says why it is not sure about the district', function (array $listing, string $line) {
+    $search = Search::factory()->create();
+    $district = Place::factory()->for($search->city)->create(['kind' => PlaceKind::District, 'name' => 'Аркадія']);
+    $district->addName('Аркадія');
+    $search->places()->create(['place_id' => $district->id, 'kind' => PlaceKind::District, 'mention' => 'в Аркадии', 'wanted' => true]);
+    $listing = Listing::factory()->for($search->city)->create(['district' => null, ...$listing]);
+
+    $text = app(ListingCard::class)->text(Decision::factory()->for($listing)->for($search)->create(['unknown' => [Condition::Place]]));
+
+    expect($text)->toContain("\n\n❓ {$line}\n\n");
+})->with([
+    'in the text' => [['description' => 'Здам квартиру в Аркадії'], 'Район «Аркадія» названо лише в тексті оголошення'],
+    'around' => [['nearby_districts' => ['districts' => [['Аркадія']], 'boroughs' => []]], 'Район «Аркадія» названо в сусідніх будинках, а не в цьому'],
+    'nowhere' => [[], 'Район: не вдалося підтвердити'],
+    // Between the decision and the card the site has named it
+    'the site names it now' => [['district' => 'Аркадія'], 'Місце: не вдалося порівняти з пошуком'],
 ]);
 
 it('adds hryvnias to a price in another currency', function () {

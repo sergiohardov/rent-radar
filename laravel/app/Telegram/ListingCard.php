@@ -10,6 +10,7 @@ use App\Models\Decision;
 use App\Models\Listing;
 use App\Models\SearchCriterion;
 use App\Services\Listings\RentalTerm;
+use App\Services\Matching\PlaceFilter;
 use Illuminate\Support\Str;
 
 /**
@@ -26,6 +27,7 @@ final class ListingCard
     public function __construct(
         private readonly ExchangeRates $rates,
         private readonly RentalTerm $term,
+        private readonly PlaceFilter $place,
     ) {}
 
     public function text(Decision $decision): string
@@ -51,7 +53,7 @@ final class ListingCard
         $unknown = $decision->unknown
             // A missing price is already in the first line
             ->reject(fn (Condition $condition) => $condition === Condition::Price && $listing->price === null)
-            ->map(fn (Condition $condition) => '❓ '.__("card.unknown.{$condition->value}"));
+            ->map(fn (Condition $condition) => '❓ '.($condition === Condition::Place ? $this->place($decision) : __("card.unknown.{$condition->value}")));
 
         $term = $this->term->quote($listing->title, $listing->description);
 
@@ -65,6 +67,18 @@ final class ListingCard
         ])
             ->filter()
             ->implode("\n\n");
+    }
+
+    /**
+     * Why the place is unknown: "Район «Аркадія» названо лише в тексті оголошення".
+     */
+    private function place(Decision $decision): string
+    {
+        [$doubt, $district] = $this->place->doubt($decision->search, $decision->listing) ?? [null, null];
+
+        return $doubt === null
+            ? __('card.unknown.place')
+            : __("card.district.{$doubt->value}", ['district' => e((string) $district)]);
     }
 
     /**

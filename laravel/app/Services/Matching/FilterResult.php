@@ -3,6 +3,7 @@
 namespace App\Services\Matching;
 
 use App\Enums\Condition;
+use App\Enums\DistrictDoubt;
 
 /**
  * How one listing meets the conditions of one search.
@@ -12,14 +13,14 @@ final readonly class FilterResult
     /**
      * @param  list<Condition>  $failed  every reason to reject, not only the first
      * @param  list<Condition>  $unknown  the search asks, but the listing does not say
-     * @param  bool  $placeInText  the place is unknown to the site, but the owner names it in the text
      * @param  bool  $euroTwoRoom  two rooms are wanted, and this looks like a euro two-room flat
+     * @param  DistrictDoubt|null  $districtDoubt  only when the wanted district is unknown
      */
     public function __construct(
         public array $failed,
         public array $unknown,
         public bool $euroTwoRoom,
-        public bool $placeInText = false,
+        public ?DistrictDoubt $districtDoubt = null,
     ) {}
 
     /**

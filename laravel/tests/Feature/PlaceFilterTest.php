@@ -2,6 +2,7 @@
 
 use App\Contracts\CardSender;
 use App\Enums\Condition;
+use App\Enums\DistrictDoubt;
 use App\Enums\PlaceKind;
 use App\Jobs\MatchListing;
 use App\Models\Decision;
@@ -134,7 +135,11 @@ it('notices when the owner names the district, but never decides by it', functio
     $result = app(FieldFilter::class)->check($this->search->load('places.place.names', 'places.place.city'), $listing);
 
     // null: the site has named the district itself, and its word is enough
-    expect($result->placeInText)->toBe($isNamed === true)
+    expect($result->districtDoubt)->toBe(match ($isNamed) {
+        true => DistrictDoubt::InText,
+        false => DistrictDoubt::Unconfirmed,
+        null => null,
+    })
         ->and(in_array(Condition::Place, $result->unknown, true))->toBe($isNamed !== null);
 })->with([
     'named' => [null, 'Здам квартиру в Аркадії', true],
@@ -148,7 +153,71 @@ it('does not look in the text for a district the person does not want', function
     ($this->wants)(($this->district)('Аркадія'), wanted: false, kind: PlaceKind::District);
     $listing = Listing::factory()->for($this->search->city)->create(['district' => null, 'description' => 'Здам квартиру в Аркадії']);
 
-    expect(app(FieldFilter::class)->check($this->search->load('places.place.names', 'places.place.city'), $listing)->placeInText)->toBeFalse();
+    expect(app(FieldFilter::class)->check($this->search->load('places.place.names', 'places.place.city'), $listing)->districtDoubt)->toBeNull();
+});
+
+describe('the houses around', function () {
+    beforeEach(function () {
+        ($this->wants)(($this->district)('Аркадія'), kind: PlaceKind::District);
+        ($this->district)('Таїрова');
+        ($this->borough)('Приморський');
+        ($this->borough)('Київський');
+        // What the site calls the district of the flat, of the houses around and what the owner writes
+        $this->check = fn (?string $district, ?array $around, string $text = '') => app(FieldFilter::class)->check(
+            $this->search->load('places.place.names', 'places.place.city'),
+            Listing::factory()->for($this->search->city)->create([
+                'district' => $district, 'title' => null, 'description' => $text,
+                'nearby_districts' => $around === null ? null : ['districts' => $around, 'boroughs' => []],
+            ]),
+        );
+        $this->others = [['Таїрова'], ['Таїрова'], ['Таїрова']];
+    });
+
+    it('tell whether the flat may be in the district', function (?string $district, ?array $around, string $text, ?DistrictDoubt $doubt, bool $passes) {
+        $result = ($this->check)($district, $around, $text);
+
+        expect($result->passes())->toBe($passes)
+            ->and($result->districtDoubt)->toBe($doubt)
+            ->and($result->unknown)->toBe($doubt === null ? [] : [Condition::Place]);
+    })->with([
+        // The word of the site is enough
+        'the site names it' => ['Аркадія', [['Таїрова'], ['Таїрова'], ['Таїрова']], '', null, true],
+        'only the borough, a house around is there' => ['Приморський', [['Таїрова'], ['Аркадія'], ['Таїрова']], '', DistrictDoubt::Nearby, true],
+        'one owner of a house names it, another does not' => ['Приморський', [['Аркадія', 'Таїрова'], ['Таїрова'], ['Таїрова']], '', DistrictDoubt::Nearby, true],
+        // One house is often named by two districts
+        'another one, a house around is there' => ['Таїрова', [['Аркадія']], '', DistrictDoubt::Nearby, true],
+        'only the borough, no house around is there' => ['Приморський', [['Таїрова'], ['Таїрова'], ['Таїрова']], '', null, false],
+        'nothing, no house around is there' => [null, [['Таїрова'], ['Таїрова'], ['Таїрова']], '', null, false],
+        'only the borough, too few houses' => ['Приморський', [['Таїрова'], ['Таїрова']], '', DistrictDoubt::Unconfirmed, true],
+        'another one, too few houses' => ['Таїрова', [], '', null, false],
+        'no point' => ['Приморський', null, '', DistrictDoubt::Unconfirmed, true],
+        'the owner saves it' => ['Приморський', [['Таїрова'], ['Таїрова'], ['Таїрова']], 'Здам квартиру в Аркадії', DistrictDoubt::InText, true],
+        'the owner says more than the houses' => ['Приморський', [['Аркадія'], ['Таїрова'], ['Таїрова']], 'Здам квартиру в Аркадії', DistrictDoubt::InText, true],
+    ]);
+
+    it('tell a borough by the boroughs', function () {
+        $this->search->places()->delete();
+        ($this->wants)($this->search->city->places()->where('name', 'Приморський')->sole(), kind: PlaceKind::District);
+        $answer = fn (string $district, array $boroughs) => app(FieldFilter::class)->check(
+            $this->search->load('places.place.names', 'places.place.city'),
+            Listing::factory()->for($this->search->city)->create(['district' => $district, 'nearby_districts' => ['districts' => [['Аркадія']], 'boroughs' => $boroughs]]),
+        );
+
+        expect($answer('Таїрова', [['Київський'], ['Київський'], ['Київський']])->passes())->toBeFalse()
+            ->and($answer('Аркадія', [['Приморський'], ['Приморський'], ['Приморський']])->districtDoubt)->toBe(DistrictDoubt::Nearby);
+    });
+
+    it('do not make a flat doubtful when the site says it is not where the person does not want', function (?string $district, array $around, array $unknown) {
+        $this->search->places()->update(['wanted' => false]);
+
+        $result = ($this->check)($district, $around);
+
+        expect($result->passes())->toBeTrue()->and($result->unknown)->toBe($unknown)->and($result->districtDoubt)->toBeNull();
+    })->with([
+        'the site names another' => ['Таїрова', [['Аркадія'], ['Аркадія'], ['Аркадія']], []],
+        'only the borough, a house around is there' => ['Приморський', [['Аркадія'], ['Таїрова'], ['Таїрова']], [Condition::Place]],
+        'only the borough, no house around is there' => ['Приморський', [['Таїрова'], ['Таїрова'], ['Таїрова']], []],
+    ]);
 });
 
 it('tells one borough from another, but not what is inside', function () {

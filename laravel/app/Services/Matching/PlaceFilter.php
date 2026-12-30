@@ -2,6 +2,7 @@
 
 namespace App\Services\Matching;
 
+use App\Enums\DistrictDoubt;
 use App\Enums\PlaceKind;
 use App\Models\City;
 use App\Models\Listing;
@@ -19,13 +20,17 @@ use Illuminate\Support\Collection;
 
 /**
  * Checks whether a listing is in or near one of the places of a search and in none of those the person does
- * not want. Whether it is on the street, in the district or in the complex, the words of the site tell. How far
- * it is from a place, its point on the map does, unless that is far from the street the site names.
+ * not want. Whether it is on the street, in the district or in the complex, the words of the site tell. When it
+ * does not name the district, the houses around do. How far it is from a place, its point on the map does, unless
+ * that is far from the street the site names.
  */
 final class PlaceFilter
 {
     /** From the street in the listing to its point, in metres. When it is further, one of them is wrong */
     private const MAX_FROM_STREET = 1000;
+
+    /** With fewer of them around nobody can say that the flat is in another district */
+    private const ENOUGH_HOUSES = 3;
 
     /** @var array<string, FoundPlaces> one listing is compared with many searches, its place is looked for once */
     private array $found = [];
@@ -59,21 +64,28 @@ final class PlaceFilter
     }
 
     /**
-     * Whether the owner says in the text that the flat is in one of the wanted districts. It is no proof:
-     * about every sixth calls the next district his own. So it moves a flat up, but never rejects one.
+     * Why it is not known whether the flat is in one of the wanted districts.
+     *
+     * @return array{DistrictDoubt, string}|null the surest reason and the name of the district. null when the
+     *                                           doubt is not about a district
      */
-    public function isNamedInText(Search $search, Listing $listing): bool
+    public function doubt(Search $search, Listing $listing): ?array
     {
-        $names = $search->places
-            ->filter(fn (SearchPlace $place) => $place->wanted && $place->place?->kind === PlaceKind::District)
-            ->flatMap(fn (SearchPlace $place) => $place->place->names ?? []);
-        if ($names->isEmpty()) {
-            return false;
+        $wanted = $search->places->filter(fn (SearchPlace $place) => $place->wanted && $place->isFound());
+        $districts = $wanted->map(fn (SearchPlace $place) => $place->place)->filter(fn (?Place $place) => $place?->kind === PlaceKind::District);
+        if ($districts->isEmpty() || $this->isInOneOf($wanted, $listing) !== null) {
+            return null;
         }
 
-        $text = PlaceName::latin("{$listing->title}\n{$listing->description}");
+        $named = $districts->first(fn (Place $district) => $this->isInText($district, $listing));
+        $nearby = $named ?? $districts->first(fn (Place $district) => $this->isAround($district, $this->housesAround($district, $listing) ?? []));
 
-        return $names->contains(fn (PlaceAlias $alias) => DistrictInText::isThere($alias->name, $text));
+        return match (true) {
+            $named !== null => [DistrictDoubt::InText, $named->name],
+            $nearby !== null => [DistrictDoubt::Nearby, $nearby->name],
+            $districts->count() === $wanted->count() => [DistrictDoubt::Unconfirmed, $districts->firstOrFail()->name],
+            default => null,
+        };
     }
 
     /**
@@ -125,12 +137,12 @@ final class PlaceFilter
         $shape = $searched->shape ?? ($place === null || $reach === null ? null : $this->geometryOf($place));
 
         if ($shape === null || $reach === null) {
-            return [$place === null ? null : $this->isIn($place, $listing)];
+            return [$place === null ? null : $this->isIn($place, $listing, $searched->wanted)];
         }
 
         $answers = array_map(fn (Shape $street) => $street->isWithin($reach, $shape), $this->shapesOf($listing));
         // The street may be unknown, but the place itself is named: "ЖК Акрополь"
-        $isIn = $place !== null && $this->isIn($place, $listing) === true;
+        $isIn = $place !== null && $this->isIn($place, $listing, $searched->wanted) === true;
 
         return $isIn ? [true] : ($answers ?: [null]);
     }
@@ -196,14 +208,60 @@ final class PlaceFilter
     /**
      * Not by the kind the person has named: for "район Сахарова" they may have chosen the street.
      */
-    private function isIn(Place $place, Listing $listing): ?bool
+    private function isIn(Place $place, Listing $listing, bool $wanted): ?bool
     {
         return match ($place->kind) {
             PlaceKind::Street => $this->is($place, $listing->street),
             PlaceKind::Complex => $this->isInComplex($place, $listing),
             PlaceKind::Landmark => null,
-            default => $this->is($place, $listing->district),
+            default => $this->isInDistrict($place, $listing, $wanted),
         };
+    }
+
+    /**
+     * For almost every second flat the site names only the borough. Then the houses around and the owner tell
+     * whether it may be in the district. They are no proof, so they never say "yes".
+     */
+    private function isInDistrict(Place $district, Listing $listing, bool $wanted): ?bool
+    {
+        $named = $this->is($district, $listing->district);
+        $houses = $this->housesAround($district, $listing);
+        // An unwanted district next door is no reason to doubt the word of the site
+        if ($named === true || $houses === null || (! $wanted && $named === false)) {
+            return $named;
+        }
+
+        return match (true) {
+            $this->isAround($district, $houses), $this->isInText($district, $listing) => null,
+            count($houses) >= self::ENOUGH_HOUSES => false,
+            default => $named,
+        };
+    }
+
+    /**
+     * @return list<list<string>>|null what the site calls the districts of the houses around, null without a point
+     */
+    private function housesAround(Place $district, Listing $listing): ?array
+    {
+        return $listing->nearby_districts[$district->is_borough ? 'boroughs' : 'districts'] ?? null;
+    }
+
+    /**
+     * @param  list<list<string>>  $houses
+     */
+    private function isAround(Place $district, array $houses): bool
+    {
+        return array_any($houses, fn (array $names) => array_any($names, fn (string $name) => $this->is($district, $name) === true));
+    }
+
+    /**
+     * Whether the owner says that the flat is there. About every sixth calls the next district his own.
+     */
+    private function isInText(Place $district, Listing $listing): bool
+    {
+        $text = PlaceName::latin("{$listing->title}\n{$listing->description}");
+
+        return $district->names->contains(fn (PlaceAlias $alias) => DistrictInText::isThere($alias->name, $text));
     }
 
     /**

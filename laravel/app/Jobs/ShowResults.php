@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Enums\Condition;
+use App\Enums\DistrictDoubt;
 use App\Enums\EuroTwoRoomChoice;
 use App\Models\Listing;
 use App\Models\Search;
@@ -35,7 +36,7 @@ class ShowResults implements ShouldBeUnique, ShouldQueue
 
     /** What the filter looks at */
     private const COLUMNS = [
-        'id', 'city_id', 'original_key', 'title', 'description', 'street', 'district', 'complex',
+        'id', 'city_id', 'original_key', 'title', 'description', 'street', 'district', 'complex', 'nearby_districts',
         'price', 'currency', 'rooms', 'area', 'floor', 'floors_total',
     ];
 
@@ -93,7 +94,7 @@ class ShowResults implements ShouldBeUnique, ShouldQueue
             ->join('listings as other', 'other.id', '=', 'decisions.listing_id')
             ->where('decisions.search_id', $search->id)->whereColumn('other.original_key', 'listings.original_key'));
         // Not more than a page of each: all that suits a large city would not fit in the memory
-        $suitable = ['sure' => [], 'named' => [], 'unsure' => []];
+        $suitable = ['sure' => [], 'in text' => [], 'nearby' => [], 'unsure' => []];
         $count = 0;
         $seen = [];
         $filter = $filter->forPass();
@@ -112,7 +113,8 @@ class ShowResults implements ShouldBeUnique, ShouldQueue
             $count++;
             $group = match (true) {
                 ! in_array(Condition::Place, $result->unknown, true) => 'sure',
-                $result->placeInText => 'named',
+                $result->districtDoubt === DistrictDoubt::InText => 'in text',
+                $result->districtDoubt === DistrictDoubt::Nearby => 'nearby',
                 default => 'unsure',
             };
             if (count($suitable[$group]) < $search->remaining) {
@@ -120,7 +122,7 @@ class ShowResults implements ShouldBeUnique, ShouldQueue
             }
         }
         // The site often names only a large part of the city. Such a flat may be far from the place the
-        // person has named, so it waits until there are no flats that are surely there or at least say so
+        // person has named, so it waits until there are no flats that are surely there or at least may be
         $selected = array_slice(array_merge(...array_values($suitable)), 0, $search->remaining);
         if ($selected === [] && $isCollecting) {
             // The person knows it since they started the search
