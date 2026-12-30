@@ -8,6 +8,7 @@ use App\Models\Decision;
 use App\Models\Listing;
 use App\Models\Place;
 use App\Models\Search;
+use App\Services\Matching\FieldFilter;
 use App\Services\Places\PlaceName;
 use Tests\Fakes\FakeCardSender;
 
@@ -124,6 +125,31 @@ it('does not lose a flat when it cannot tell the district', function (?string $d
     // Аркадія is in it, and so are many others
     'only the borough' => ['Приморський'],
 ]);
+
+it('notices when the owner names the district, but never decides by it', function (?string $district, string $text, ?bool $isNamed) {
+    ($this->wants)(($this->district)('Аркадія'), kind: PlaceKind::District);
+    ($this->district)('Таїрова');
+    $listing = Listing::factory()->for($this->search->city)->create(['district' => $district, 'title' => null, 'description' => $text]);
+
+    $result = app(FieldFilter::class)->check($this->search->load('places.place.names', 'places.place.city'), $listing);
+
+    // null: the site has named the district itself, and its word is enough
+    expect($result->placeInText)->toBe($isNamed === true)
+        ->and(in_array(Condition::Place, $result->unknown, true))->toBe($isNamed !== null);
+})->with([
+    'named' => [null, 'Здам квартиру в Аркадії', true],
+    'only near' => [null, 'Поруч Аркадія', false],
+    'another one' => [null, 'Здам квартиру на Таїрова', false],
+    'the site says yes' => ['Аркадія', 'Здам квартиру в Аркадії', null],
+    'the site says no' => ['Таїрова', 'Здам квартиру в Аркадії', null],
+]);
+
+it('does not look in the text for a district the person does not want', function () {
+    ($this->wants)(($this->district)('Аркадія'), wanted: false, kind: PlaceKind::District);
+    $listing = Listing::factory()->for($this->search->city)->create(['district' => null, 'description' => 'Здам квартиру в Аркадії']);
+
+    expect(app(FieldFilter::class)->check($this->search->load('places.place.names', 'places.place.city'), $listing)->placeInText)->toBeFalse();
+});
 
 it('tells one borough from another, but not what is inside', function () {
     ($this->wants)(($this->borough)('Приморський'), kind: PlaceKind::District);

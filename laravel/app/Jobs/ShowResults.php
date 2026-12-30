@@ -93,7 +93,7 @@ class ShowResults implements ShouldBeUnique, ShouldQueue
             ->join('listings as other', 'other.id', '=', 'decisions.listing_id')
             ->where('decisions.search_id', $search->id)->whereColumn('other.original_key', 'listings.original_key'));
         // Not more than a page of each: all that suits a large city would not fit in the memory
-        $suitable = ['sure' => [], 'unsure' => []];
+        $suitable = ['sure' => [], 'named' => [], 'unsure' => []];
         $count = 0;
         $seen = [];
         $filter = $filter->forPass();
@@ -110,14 +110,18 @@ class ShowResults implements ShouldBeUnique, ShouldQueue
                 $seen[$listing->original_key] = true;
             }
             $count++;
-            $group = in_array(Condition::Place, $result->unknown, true) ? 'unsure' : 'sure';
+            $group = match (true) {
+                ! in_array(Condition::Place, $result->unknown, true) => 'sure',
+                $result->placeInText => 'named',
+                default => 'unsure',
+            };
             if (count($suitable[$group]) < $search->remaining) {
                 $suitable[$group][] = $listing;
             }
         }
         // The site often names only a large part of the city. Such a flat may be far from the place the
-        // person has named, so it waits until there are no flats that are surely there
-        $selected = array_slice([...$suitable['sure'], ...$suitable['unsure']], 0, $search->remaining);
+        // person has named, so it waits until there are no flats that are surely there or at least say so
+        $selected = array_slice(array_merge(...array_values($suitable)), 0, $search->remaining);
         if ($selected === [] && $isCollecting) {
             // The person knows it since they started the search
             Cache::add($wholePass, $startedAt, now()->addHours(self::WHOLE_PASS_HOURS));

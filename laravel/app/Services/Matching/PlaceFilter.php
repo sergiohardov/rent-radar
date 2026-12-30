@@ -9,6 +9,7 @@ use App\Models\Place;
 use App\Models\PlaceAlias;
 use App\Models\Search;
 use App\Models\SearchPlace;
+use App\Services\Places\DistrictInText;
 use App\Services\Places\FindPlaces;
 use App\Services\Places\FoundPlaces;
 use App\Services\Places\PlaceName;
@@ -52,6 +53,24 @@ final class PlaceFilter
             in_array(null, $answers, true) => null,
             default => true,
         };
+    }
+
+    /**
+     * Whether the owner says in the text that the flat is in one of the wanted districts. It is no proof:
+     * about every sixth calls the next district his own. So it moves a flat up, but never rejects one.
+     */
+    public function isNamedInText(Search $search, Listing $listing): bool
+    {
+        $names = $search->places
+            ->filter(fn (SearchPlace $place) => $place->wanted && $place->place?->kind === PlaceKind::District)
+            ->flatMap(fn (SearchPlace $place) => $place->place->names ?? []);
+        if ($names->isEmpty()) {
+            return false;
+        }
+
+        $text = PlaceName::latin("{$listing->title}\n{$listing->description}");
+
+        return $names->contains(fn (PlaceAlias $alias) => DistrictInText::isThere($alias->name, $text));
     }
 
     /**
