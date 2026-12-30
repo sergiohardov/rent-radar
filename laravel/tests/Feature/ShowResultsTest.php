@@ -1,24 +1,25 @@
 <?php
 
 use App\Contracts\CardSender;
+use App\Enums\DecisionStatus;
 use App\Enums\PlaceKind;
 use App\Enums\SearchStatus;
 use App\Enums\SourceName;
-use App\Jobs\MatchListing;
 use App\Jobs\ShowResults;
 use App\Jobs\TellResults;
 use App\Models\City;
+use App\Models\Decision;
 use App\Models\Listing;
 use App\Models\Place;
 use App\Models\Search;
 use App\Models\User;
 use App\Services\Places\PlaceName;
-use Illuminate\Support\Facades\Queue;
 use Tests\Fakes\FakeCardSender;
 
-// A search looks through the listings of the city by five, and says what it has found
+// A search looks through the listings of the city by five, and then says how many are left
 
 const COLLECTING = 'Зараз збираю оголошення в цьому місті, це може тривати кілька годин. Що підходить, надсилатиму одразу.';
+const CHECKING = 'Перевіряю, що є зараз. Відповім за кілька хвилин.';
 const NOTHING = 'Нових варіантів за цими умовами зараз немає. Щойно з’являться, надішлю їх сюди.';
 
 beforeEach(function () {
@@ -42,11 +43,11 @@ beforeEach(function () {
     };
 });
 
-it('says how many there are and offers the rest', function () {
+it('says how many are left and offers them', function () {
     ($this->site)();
     ($this->flats)(7);
 
-    expect(($this->show)())->toBe(['За основними умовами знайдено квартир — 7. Надішлю до п’яти після перевірки побажань.'])
+    expect(($this->show)())->toBe(['Надіслав 5, лишилося 2.'])
         ->and($this->sender->sent)->toHaveCount(5)
         ->and($this->search->refresh()->remaining)->toBe(0);
 });
@@ -102,10 +103,17 @@ it('takes a city that has not been read for days for one it still collects', fun
     expect(($this->show)())->toBe([])
         ->and($this->search->refresh()->remaining)->toBe(5);
 
+    // the page is not over yet, so there is only a card
     $old[0]->update(['last_checked_at' => now()]);
-    expect(($this->show)()[0])->toContain('Ще збираю оголошення в цьому місті.')
+    expect(($this->show)())->toBe([])
         ->and($this->sender->sent)->toHaveCount(1)
         ->and($this->search->refresh()->remaining)->toBe(4);
+
+    // how many there will be nobody knows until the city is read
+    ($this->flats)(6);
+    expect(($this->show)())->toBe(['Ще збираю оголошення в цьому місті. Щоб отримати наступні варіанти, натисніть «Ще».'])
+        ->and($this->sender->sent)->toHaveCount(5)
+        ->and($this->search->refresh()->remaining)->toBe(0);
 });
 
 it('does not wait for a card that cannot be read', function () {
@@ -161,8 +169,9 @@ describe('while the city is being read', function () {
         $this->old->update(['price' => 5000]);
         $this->unread->update(['status' => 'inactive']);
 
-        expect(($this->show)()[0])->toContain('знайдено квартир — 1')
-            ->and(($this->chosen)())->toBe([$this->old->id])
+        ($this->show)();
+
+        expect(($this->chosen)())->toBe([$this->old->id])
             ->and($this->search->refresh()->remaining)->toBe(0);
     });
 
@@ -195,6 +204,14 @@ it('ends the page where the bot keeps no listings of the city', function () {
         ->and($this->search->refresh()->remaining)->toBe(0);
 });
 
+it('tells that it has started to look, as the cards take a few minutes', function () {
+    ($this->site)();
+    ($this->flats)(1);
+    $this->search->update(['status' => SearchStatus::Paused]);
+
+    press("search:resume:{$this->search->id}")->assertReply('sendMessage', ['text' => CHECKING], 2);
+});
+
 it('tells at once that the city is still being read', function (string $button, SearchStatus $status, int $index) {
     ($this->site)(isRead: false);
     $this->search->update(['status' => $status]);
@@ -205,28 +222,112 @@ it('tells at once that the city is still being read', function (string $button, 
     'resume' => ['resume', SearchStatus::Paused, 2],
 ]);
 
-it('tries only the message again when Telegram fails', function () {
-    Queue::fake();
-    ($this->site)();
-    ($this->flats)(7);
-    app()->call([new ShowResults($this->search->id), 'handle']);
-    $message = Queue::pushed(TellResults::class)->sole();
-    Queue::assertPushed(MatchListing::class, 5);
+describe('the message after a page', function () {
+    beforeEach(function () {
+        // Five flats of a page, and what has become of each: sent, waits for the model or a check, breaks a wish
+        $this->page = fn (string ...$outcomes) => array_map(fn (string $outcome) => Decision::factory()->for($this->search)->create([
+            'listing_id' => ($this->flats)(1)->sole()->id,
+            'sent_at' => $outcome === 'sent' ? now() : null,
+            'status' => $outcome === 'rejected' ? DecisionStatus::Rejected : DecisionStatus::Approved,
+        ])->listing_id, $outcomes);
+        $this->job = fn (array $listings, int $left = 265, bool $isCollecting = false) => (new TellResults(
+            $this->search, $listings, $left, $isCollecting, $this->search->started_at->getTimestamp(),
+        ))->withFakeQueueInteractions();
+    });
 
-    $job = $message->withFakeQueueInteractions();
-    $job->handle(telegramAnswers(refusal(429, 'Too Many Requests', ['retry_after' => 17])));
-    $job->assertReleased(17);
+    it('says what has come of it', function (array $outcomes, int $left, bool $isCollecting, string $text, bool $hasMore) {
+        $bot = telegramAnswers();
 
-    $bot = telegramAnswers();
-    $job->handle($bot);
-    $bot->assertRaw(fn ($request) => str_contains($request->getRaw('text'), 'знайдено квартир — 7')
-        && buttonsIn($request) === ['Ще' => "search:more:{$this->search->id}"]);
+        ($this->job)(($this->page)(...$outcomes), $left, $isCollecting)->handle($bot);
+
+        $bot->assertRaw(fn ($request) => $request->getRaw('text') === $text
+            && buttonsIn($request) === ($hasMore ? ['Ще' => "search:more:{$this->search->id}"] : []));
+    })->with([
+        'one breaks a wish' => [['sent', 'sent', 'rejected', 'sent', 'sent'], 265, false, 'Надіслав 4, лишилося 265.', true],
+        'the last ones' => [['sent', 'sent'], 0, false, 'Надіслав 2, більше варіантів зараз немає. Щойно з’являться, надішлю їх сюди.', false],
+        'none of them suits' => [['rejected', 'rejected'], 265, false, 'Перевірив кілька варіантів, жоден не підійшов. Лишилося 265.', true],
+        'none, and there are no more' => [['rejected'], 0, false, NOTHING, false],
+        'nothing at all' => [[], 0, false, NOTHING, false],
+        'the city is being read' => [['sent'], 0, true, 'Ще збираю оголошення в цьому місті. Щоб отримати наступні варіанти, натисніть «Ще».', true],
+    ]);
+
+    it('waits for every card, but not forever', function () {
+        $listings = ($this->page)('sent', 'waits', 'rejected');
+        $bot = telegramAnswers();
+        $job = ($this->job)($listings);
+
+        $job->handle($bot);
+        $job->assertReleased(TellResults::LOOK_AGAIN_SECONDS);
+        $bot->assertNoReply();
+
+        // a card that cannot be read may take hours
+        $this->travel(TellResults::WAIT_MINUTES)->minutes();
+        $job->handle($bot);
+        $bot->assertReplyText('Надіслав 1, лишилося 265.');
+    });
+
+    it('does not say that nothing suits when it could not check', function (int $left, array $buttons) {
+        $job = ($this->job)(($this->page)('waits', 'rejected'), $left);
+        $this->travel(TellResults::WAIT_MINUTES)->minutes();
+
+        $job->handle($bot = telegramAnswers());
+
+        $bot->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'Ще перевіряю ці варіанти')
+            && array_keys(buttonsIn($request)) === $buttons);
+    })->with([[265, ['Ще']], [0, []]]);
+
+    it('does not wait for a card of another page', function () {
+        ($this->page)('waits');
+
+        ($this->job)(($this->page)('sent'))->handle($bot = telegramAnswers());
+
+        $bot->assertReplyText('Надіслав 1, лишилося 265.');
+    });
+
+    it('is not sent when the search has changed meanwhile', function (array $change) {
+        $job = ($this->job)(($this->page)('sent'));
+        $this->search->update($change);
+
+        $job->handle($bot = telegramAnswers());
+
+        $bot->assertNoReply();
+        $job->assertNotReleased();
+    })->with([
+        'other conditions' => [fn () => ['started_at' => now()->addMinute()]],
+        'paused' => [['status' => SearchStatus::Paused]],
+    ]);
+
+    it('is tried again alone when Telegram fails', function () {
+        $job = ($this->job)(($this->page)('sent'));
+
+        $job->handle(telegramAnswers(refusal(429, 'Too Many Requests', ['retry_after' => 17])));
+        $job->assertReleased(17);
+
+        $job->handle($bot = telegramAnswers());
+        $bot->assertReplyText('Надіслав 1, лишилося 265.');
+    });
+
+    it('remembers that the bot is blocked', function () {
+        ($this->job)(($this->page)('sent'))->handle(telegramAnswers(refusal(403, 'Forbidden: bot was blocked by the user')));
+
+        expect($this->search->user->refresh()->bot_blocked_at)->not->toBeNull();
+    });
 });
 
-it('remembers that the bot is blocked', function () {
-    $job = new TellResults($this->search, 7, isCollecting: false);
+it('sends the cards first when the jobs go through the queue', function () {
+    config(['queue.default' => 'database']);
+    ($this->site)();
+    ($this->flats)(7);
+    $bot = telegramAnswers();
+    ShowResults::dispatch($this->search->id);
 
-    $job->handle(telegramAnswers(refusal(403, 'Forbidden: bot was blocked by the user')));
+    $cards = null;
+    for ($i = 0; $i < 30 && $cards === null; $i++) {
+        $this->artisan('queue:work', ['--once' => true, '--sleep' => 0]);
+        $this->travel(1)->second();
+        $cards = $bot->getRequestHistory() === [] ? null : count($this->sender->sent);
+    }
 
-    expect($this->search->user->refresh()->bot_blocked_at)->not->toBeNull();
+    expect($cards)->toBe(5);
+    $bot->assertReplyText('Надіслав 5, лишилося 2.');
 });

@@ -73,7 +73,7 @@ it('changes a condition, and the search only after the person saves it', functio
         ->toBe(['rooms_min' => 2, 'rooms_max' => 2, 'price_max' => 15000]);
 
     press("draft:confirm:{$draft->id}:{$draft->fresh()->version()}")
-        ->assertReply('sendMessage', ['text' => 'Готово, пошук змінено.'], 2);
+        ->assertReply('sendMessage', ['text' => "Готово, пошук змінено.\n\n".__('search.checking')], 2);
 
     $search = Search::sole();
     expect($search->only('id', 'city_id'))->toBe(['id' => $this->search->id, 'city_id' => $this->odesa->id])

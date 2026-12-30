@@ -57,9 +57,7 @@ class MySearchHandler
     public function resume(Nutgram $bot, string $id): void
     {
         $search = $this->switchTo(SearchStatus::Active, $bot, $id);
-        if ($search->city->isCollecting()) {
-            $bot->sendMessage(__('search.collecting'));
-        }
+        $bot->sendMessage(__($search->city->isCollecting() ? 'search.collecting' : 'search.checking'));
     }
 
     public function askToDelete(Nutgram $bot, string $id): void

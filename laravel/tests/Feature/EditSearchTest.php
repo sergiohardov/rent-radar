@@ -73,7 +73,7 @@ it('changes the same search when the person confirms', function (SearchStatus $s
 
     confirmChange()
         ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), 'Ціна: до 17 000 грн'), 1)
-        ->assertReply('sendMessage', ['text' => 'Готово, пошук змінено.'], 2);
+        ->assertReply('sendMessage', ['text' => 'Готово, пошук змінено.'.($status === SearchStatus::Active ? "\n\n".__('search.checking') : '')], 2);
 
     $search = Search::sole();
     expect($search->id)->toBe($this->search->id)
