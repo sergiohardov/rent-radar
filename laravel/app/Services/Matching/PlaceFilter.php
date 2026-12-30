@@ -3,6 +3,7 @@
 namespace App\Services\Matching;
 
 use App\Enums\DistrictDoubt;
+use App\Enums\NeighbourTrust;
 use App\Enums\PlaceKind;
 use App\Models\City;
 use App\Models\Listing;
@@ -233,9 +234,38 @@ final class PlaceFilter
 
         return match (true) {
             $this->isAround($district, $houses), $this->isInText($district, $listing) => null,
-            count($houses) >= self::ENOUGH_HOUSES => false,
+            count($houses) >= self::ENOUGH_HOUSES && $this->areNeighboursTrusted($district, $listing) => false,
             default => $named,
         };
+    }
+
+    private function areNeighboursTrusted(Place $district, Listing $listing): bool
+    {
+        return match ($district->neighbour_trust) {
+            NeighbourTrust::Full => true,
+            NeighbourTrust::WithHouse => $listing->hasHouse(),
+            NeighbourTrust::None => false,
+        };
+    }
+
+    /**
+     * The district the site names, when it is the only one with this name.
+     */
+    public function districtOf(Listing $listing): ?Place
+    {
+        $found = $this->find($listing->city, PlaceKind::District, $listing->district)?->places;
+
+        return $found?->count() === 1 ? $found[0] : null;
+    }
+
+    /**
+     * Whether a flat of this district would be rejected, had the site not named it.
+     */
+    public function isLostByNeighbours(Place $district, Listing $listing): bool
+    {
+        $houses = $this->housesAround($district, $listing) ?? [];
+
+        return count($houses) >= self::ENOUGH_HOUSES && ! $this->isAround($district, $houses) && ! $this->isInText($district, $listing);
     }
 
     /**

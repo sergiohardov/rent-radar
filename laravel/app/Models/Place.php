@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Casts\AsShape;
+use App\Enums\NeighbourTrust;
 use App\Enums\PlaceKind;
 use App\Services\Places\PlaceName;
 use App\Services\Places\Shape;
@@ -23,6 +24,7 @@ use Illuminate\Support\Collection;
  *
  * @property PlaceKind $kind
  * @property bool $is_borough one of the few large districts a city is officially divided into
+ * @property NeighbourTrust $neighbour_trust only for a district, the bot finds it itself
  * @property string|null $street of a complex, in the words of the site
  * @property Shape|null $shape only for a street: the map has no boundary for most of the rest
  * @property Carbon|null $hidden_at the bot does not offer it for a new search any more
@@ -33,6 +35,13 @@ class Place extends Model
 {
     /** @use HasFactory<PlaceFactory> */
     use HasFactory;
+
+    /**
+     * The same default as the column, before it is saved too.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = ['neighbour_trust' => 'full'];
 
     /**
      * @return BelongsTo<City, $this>
@@ -117,6 +126,6 @@ class Place extends Model
      */
     protected function casts(): array
     {
-        return ['kind' => PlaceKind::class, 'is_borough' => 'boolean', 'shape' => AsShape::class, 'hidden_at' => 'datetime'];
+        return ['kind' => PlaceKind::class, 'is_borough' => 'boolean', 'neighbour_trust' => NeighbourTrust::class, 'shape' => AsShape::class, 'hidden_at' => 'datetime'];
     }
 }
