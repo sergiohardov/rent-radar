@@ -23,8 +23,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property Description|null $description how the model understood it
  * @property int|null $city_id
  * @property-read City|null $city
+ * @property int|null $telegram_message_id where the bot shows this draft now
  */
-#[Fillable(['search_id', 'text', 'description', 'city_id'])]
+#[Fillable(['search_id', 'text', 'description', 'city_id', 'telegram_message_id'])]
 class SearchDraft extends Model
 {
     /** @use HasFactory<SearchDraftFactory> */
@@ -116,11 +117,19 @@ class SearchDraft extends Model
     }
 
     /**
+     * The search as it would be with these conditions. It is not saved.
+     */
+    public function asSearch(): ?Search
+    {
+        return $this->canBeEdited() && $this->city !== null ? $this->current()?->search($this->city) : null;
+    }
+
+    /**
      * A change made by buttons, not in words. It goes to the text too: the model reads all of it
      * at the next correction and would bring the old value back.
      *
      * @param  array<string, string>  $was  the conditions in words before the change
-     * @param  array<string, string>  $now  and after it, by the same keys
+     * @param  array<string, string>  $now  and after it, by the same keys. A key that is only here adds a line
      */
     public function edit(Description $description, array $was, array $now): void
     {
@@ -128,7 +137,7 @@ class SearchDraft extends Model
 
         foreach (array_diff_assoc($now, $was) as $condition => $line) {
             // Pressed many times: one line for a condition, not ten
-            $old = array_search(self::CORRECTION.$was[$condition], $lines, true);
+            $old = isset($was[$condition]) ? array_search(self::CORRECTION.$was[$condition], $lines, true) : false;
             if ($old !== false) {
                 unset($lines[$old]);
             }

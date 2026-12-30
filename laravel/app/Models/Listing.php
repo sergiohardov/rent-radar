@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\Currency;
 use App\Enums\SourceName;
+use App\Services\Places\Shape;
 use Closure;
 use Database\Factories\ListingFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -103,6 +104,14 @@ class Listing extends Model
             return true;
             // The model is paid already, so its answer is not lost when the database stops one of two processes
         }, attempts: 3);
+    }
+
+    /**
+     * The house on the map, when the site gives it.
+     */
+    public function point(): ?Shape
+    {
+        return $this->latitude === null || $this->longitude === null ? null : Shape::point($this->latitude, $this->longitude);
     }
 
     /**

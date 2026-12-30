@@ -27,6 +27,9 @@ class City extends Model
     /** A person comes back in some days, and to read a city anew takes hours: 12 for Kyiv */
     public const KEPT_DAYS = 14;
 
+    /** Of new cards on one site. It gives twice as many, but the old ones of all the cities are checked too */
+    private const READ_PER_MINUTE = 10;
+
     /**
      * @return HasMany<Feed, $this>
      */
@@ -67,15 +70,42 @@ class City extends Model
      */
     public function isCollecting(): bool
     {
-        $feeds = $this->catalogues();
+        return $this->hasUnreadList() || $this->unread()->exists();
+    }
 
-        return $feeds->whereNull('baseline_at')->isNotEmpty() || Listing::where('city_id', $this->id)
-            ->whereIn('source', $feeds->pluck('source'))
+    /**
+     * How long that will take, roughly.
+     *
+     * @return int|null null while the list itself is not read: nobody knows how many there are
+     */
+    public function minutesToCollect(): ?int
+    {
+        if ($this->hasUnreadList()) {
+            return null;
+        }
+
+        // The sites are read at the same time
+        $unread = $this->unread()->groupBy('source')->selectRaw('count(*) as unread')->pluck('unread')->max();
+
+        return (int) ceil($unread / self::READ_PER_MINUTE);
+    }
+
+    private function hasUnreadList(): bool
+    {
+        return $this->catalogues()->whereNull('baseline_at')->isNotEmpty();
+    }
+
+    /**
+     * @return Builder<Listing>
+     */
+    private function unread(): Builder
+    {
+        return Listing::where('city_id', $this->id)
+            ->whereIn('source', $this->catalogues()->pluck('source'))
             // One that cannot be read must not keep the whole city waiting
             ->where('check_failures', 0)
             ->where(fn (Builder $unread) => $unread->where('status', 'pending')
-                ->orWhere(fn (Builder $old) => $old->where('status', 'active')->where('last_checked_at', '<', now()->subHours(Listing::SHOWN_HOURS))))
-            ->exists();
+                ->orWhere(fn (Builder $old) => $old->where('status', 'active')->where('last_checked_at', '<', now()->subHours(Listing::SHOWN_HOURS))));
     }
 
     /**

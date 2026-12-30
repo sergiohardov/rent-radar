@@ -4,7 +4,11 @@ namespace App\Telegram;
 
 use App\Enums\DraftStep;
 use App\Models\City;
+use App\Models\Search;
 use App\Models\SearchDraft;
+use App\Services\Descriptions\MentionedPlace;
+use App\Services\Places\FindPlaces;
+use App\Services\Places\PlaceName;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
 
@@ -14,13 +18,17 @@ use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
 final class DraftMessage
 {
     /** Buttons under the question about the city. The rest of the cities can be written */
-    private const CITIES = 6;
+    public const CITIES = 6;
 
     public function __construct(
         private readonly SearchSummary $summary,
+        private readonly SearchInShort $short,
     ) {}
 
-    public function text(SearchDraft $draft): string
+    /**
+     * @param  Search|null  $before  how it was before the last message, for a new search: it has nothing else to compare with
+     */
+    public function text(SearchDraft $draft, ?Search $before = null): string
     {
         return match ($draft->step()) {
             DraftStep::Describe => __('draft.ask', ['max' => SearchDraft::MAX_LENGTH]),
@@ -28,7 +36,7 @@ final class DraftMessage
             DraftStep::Change => $this->changeQuestion($draft),
             DraftStep::City => $this->cityQuestion($draft),
             DraftStep::Place => $this->placeQuestion($draft),
-            DraftStep::Confirm => $this->understood($draft),
+            DraftStep::Confirm => $this->understood($draft, $draft->search ?? $before),
         };
     }
 
@@ -102,13 +110,27 @@ final class DraftMessage
         $question = match (true) {
             $place->options === [] => 'unknown',
             $place->isAlike => 'alike',
+            count($place->options) === FindPlaces::MAX_ALIKE => 'many',
             default => 'choose',
         };
 
         return __("draft.place.{$question}", [
             'mention' => e($place->mention),
             'city' => e($draft->city->name),
+            'count' => count($place->options),
+            'example' => e($this->fullName($place)),
         ]);
+    }
+
+    /**
+     * How to write one of the places so that it is the only one: "21 Жемчужина" or the name itself.
+     */
+    private function fullName(MentionedPlace $place): string
+    {
+        $words = PlaceName::of(implode(' ', $place->options))->words;
+        $number = array_find($words, fn (string $word) => ctype_digit($word));
+
+        return $number === null ? (string) collect($place->options)->first() : "{$number} {$place->mention}";
     }
 
     /**
@@ -124,14 +146,17 @@ final class DraftMessage
         return $rows;
     }
 
-    private function understood(SearchDraft $draft): string
+    private function understood(SearchDraft $draft, ?Search $was): string
     {
         $description = $draft->description;
-        assert($description !== null && $draft->city !== null);
+        $search = $draft->asSearch();
+        assert($description !== null && $search !== null);
 
         return collect([
+            // The message with the old values is deleted, so this one says what is different
+            $was === null ? null : $this->short->changes($was, $search),
             '<b>'.__('draft.understood').'</b>',
-            $this->summary->details($description->search($draft->city)),
+            $this->summary->details($search),
             $description->places === [] ? __('draft.whole_city') : null,
             $description->unclear !== [] ? __('draft.unclear', ['what' => e(implode('; ', $description->unclear))]) : null,
             __('draft.confirm'),

@@ -114,7 +114,7 @@ it('creates the search when the person confirms', function () {
         ->assertRaw(fn ($request) => $request->getRaw('message_id') == 77
             && str_starts_with($request->getRaw('text'), '<b>Шукаю для вас квартиру</b>'), 1)
         // Nobody has searched in this city before. And the menu offers to see the search now, not to create one
-        ->assertReply('sendMessage', ['text' => __('draft.confirmed')."\n\n".__('search.collecting')], 2)
+        ->assertReply('sendMessage', ['text' => __('draft.confirmed')."\n\nЗараз збираю оголошення в цьому місті, це може тривати кілька годин. Що підходить, надсилатиму одразу."], 2)
         ->assertRaw(fn ($request) => $request->getRaw('reply_markup')['keyboard'][0][0]['text'] === 'Мій пошук', 2);
 
     $search = Search::active()->sole();

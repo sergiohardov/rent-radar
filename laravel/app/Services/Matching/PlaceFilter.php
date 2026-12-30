@@ -19,11 +19,14 @@ use Illuminate\Support\Collection;
 
 /**
  * Checks whether a listing is in or near one of the places of a search and in none of those the person does
- * not want: on the street, in the district or in the complex. They come from the words of the site, not from its point on the map: some sites give none, some
- * only about where it is.
+ * not want. Whether it is on the street, in the district or in the complex, the words of the site tell. How far
+ * it is from a place, its point on the map does, unless that is far from the street the site names.
  */
 final class PlaceFilter
 {
+    /** From the street in the listing to its point, in metres. When it is further, one of them is wrong */
+    private const MAX_FROM_STREET = 1000;
+
     /** @var array<string, FoundPlaces> one listing is compared with many searches, its place is looked for once */
     private array $found = [];
 
@@ -149,14 +152,20 @@ final class PlaceFilter
     }
 
     /**
-     * Where the flat is by the names in the listing. The point the site gives is not used: some
-     * sites give none, some only about where it is.
+     * Where the flat is: the house, or all of its street when the site gives no point. The words are more
+     * important, so a point far from them is a mistake.
      *
      * @return list<Shape>
      */
     private function shapesOf(Listing $listing): array
     {
-        return $this->streetsOf($listing) ?: $this->complexesOf($listing);
+        $named = $this->streetsOf($listing) ?: $this->complexesOf($listing);
+        $house = $listing->point();
+
+        $isBelieved = $house !== null
+            && ($named === [] || array_any($named, fn (Shape $street) => $street->distanceTo($house) <= self::MAX_FROM_STREET));
+
+        return $isBelieved ? [$house] : $named;
     }
 
     /**
