@@ -113,9 +113,13 @@ final readonly class PlaceName
      * Both languages in one alphabet, and close letters become one: "Кузнєцова" and
      * "Кузнецова" are "kuznecova". The rules are of the library, not ours.
      */
-    private static function latin(string $text): string
+    public static function latin(string $text): string
     {
-        $latin = Transliterator::create('Any-Latin; Latin-ASCII; Lower()')?->transliterate($text);
+        // Making it takes longer than the work itself, and a search reads thousands of texts
+        static $transliterator = null;
+        $transliterator ??= Transliterator::create('Any-Latin; Latin-ASCII; Lower()');
+        assert($transliterator instanceof Transliterator);
+        $latin = $transliterator->transliterate($text);
         assert(is_string($latin));
 
         // The soft sign and the apostrophe. "Пушкинская" is "Пушкінська": the map has the old names of a street

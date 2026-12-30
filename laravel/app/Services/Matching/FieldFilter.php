@@ -40,7 +40,13 @@ final class FieldFilter
             };
         }
 
-        return new FilterResult($failed, $unknown, euroTwoRoom: $euro !== null);
+        return new FilterResult(
+            $failed,
+            $unknown,
+            euroTwoRoom: $euro !== null,
+            // It takes longer than the fields, so only when the answer matters
+            placeInText: $failed === [] && in_array(Condition::Place, $unknown, true) && $this->place->isNamedInText($search, $listing),
+        );
     }
 
     /**

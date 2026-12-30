@@ -71,6 +71,16 @@ describe('when the site does not tell the place of every flat', function () {
         expect(($this->chosen)())->toBe([...array_reverse($this->exact), ...array_slice(array_reverse($this->unsure), 0, 2)]);
     });
 
+    it('sends those where the owner names the place before the rest', function () {
+        // The oldest of all. Another one only mentions the place
+        $named = ($this->flats)(1, ['district' => null, 'description' => 'Здам квартиру в Аркадії', 'published_at' => now()->subDays(3)])->sole();
+        ($this->flats)(1, ['district' => null, 'description' => 'Поруч Аркадія', 'published_at' => now()->subDays(2)]);
+
+        ($this->show)();
+
+        expect(($this->chosen)())->toBe([...array_reverse($this->exact), $named->id, end($this->unsure)]);
+    });
+
     it('leaves the others for the next page', function () {
         ($this->show)();
         $this->search->refresh()->update(['remaining' => ShowResults::PAGE]);
