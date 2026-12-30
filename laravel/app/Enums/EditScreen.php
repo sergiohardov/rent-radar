@@ -15,4 +15,5 @@ enum EditScreen: string
     case Area = 'area';
     case City = 'city';
     case Places = 'places';
+    case Wishes = 'wishes';
 }

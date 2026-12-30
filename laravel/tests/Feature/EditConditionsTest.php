@@ -1,13 +1,16 @@
 <?php
 
+use App\Enums\Answer;
 use App\Enums\Currency;
 use App\Enums\EuroTwoRoomChoice;
 use App\Enums\PlaceKind;
 use App\Models\City;
+use App\Models\Criterion;
 use App\Models\Place;
 use App\Models\Search;
 use App\Models\SearchDraft;
 use App\Models\User;
+use App\Services\Descriptions\DescribedWish;
 use App\Services\Descriptions\MentionedPlace;
 use Tests\Fakes\FakeDescriptionReader;
 
@@ -36,6 +39,10 @@ beforeEach(function () {
             return $place;
         }, $names);
     };
+    $this->wants = fn (string $wish, bool $required) => $this->search->wishes()->create([
+        'criterion_id' => Criterion::factory()->create(['question' => "Чи є в оголошенні: {$wish}?"])->id,
+        'wish' => $wish, 'expected' => Answer::Yes, 'required' => $required,
+    ]);
 });
 
 it('shows every condition with its present value', function () {
@@ -53,6 +60,7 @@ it('shows every condition with its present value', function () {
                 'Площа: будь-яка' => "draft:condition:{$draft->id}:area",
                 'Місто: Одеса' => "draft:condition:{$draft->id}:city",
                 'Місця: усе місто' => "draft:condition:{$draft->id}:places",
+                'Побажання: немає' => "draft:condition:{$draft->id}:wishes",
                 'Закрити' => "draft:cancel:{$draft->id}",
             ], 1);
 });
@@ -96,8 +104,8 @@ it('gives a long value a row of its own, as Telegram cuts it', function (array $
         return array_map(fn (array $row) => count($row), $keyboard) === $rows;
     }, 1);
 })->with([
-    'short' => [['floor_max' => 9], [2, 2, 2, 1]],
-    'long' => [['floor_min' => 2, 'floor_max' => 9, 'not_last_floor' => true], [2, 1, 1, 2, 1]],
+    'short' => [['floor_max' => 9], [2, 2, 2, 1, 1]],
+    'long' => [['floor_min' => 2, 'floor_max' => 9, 'not_last_floor' => true], [2, 1, 1, 2, 1, 1]],
 ]);
 
 it('offers only the values of the condition', function () {
@@ -267,6 +275,7 @@ it('goes back with the value and says what has changed, and the search waits for
                 'Площа: будь-яка' => "draft:condition:{$draft->id}:area",
                 'Місто: Одеса' => "draft:condition:{$draft->id}:city",
                 'Місця: усе місто' => "draft:condition:{$draft->id}:places",
+                'Побажання: немає' => "draft:condition:{$draft->id}:wishes",
                 'Зберегти' => "draft:confirm:{$draft->id}:{$draft->fresh()->version()}",
                 'Скасувати' => "draft:cancel:{$draft->id}",
             ], 1);
@@ -320,7 +329,7 @@ it('changes a new search before it is created', function () {
     // there is no old value to compare with, and a new search can be saved at once
     press("draft:set-rooms:{$draft->id}:1")
         ->assertRaw(fn ($request) => ! str_contains($request->getRaw('text'), 'Зміни')
-            && array_keys(buttonsIn($request)) === ['Кімнати: 1', 'Ціна: будь-яка', 'Поверх: будь-який', 'Площа: будь-яка', 'Місто: Одеса', 'Місця: усе місто', 'Зберегти', 'Скасувати'], 1);
+            && array_keys(buttonsIn($request)) === ['Кімнати: 1', 'Ціна: будь-яка', 'Поверх: будь-який', 'Площа: будь-яка', 'Місто: Одеса', 'Місця: усе місто', 'Побажання: немає', 'Зберегти', 'Скасувати'], 1);
     press("draft:confirm:{$draft->id}:{$draft->refresh()->version()}");
 
     expect(Search::sole()->only('rooms_min', 'rooms_max'))->toBe(['rooms_min' => 1, 'rooms_max' => 1]);
@@ -360,7 +369,7 @@ it('shows the present step when the button is under an old message', function (s
     press(sprintf($button, $draft->id))
         ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'У якому місті шукати?'), 1);
     expect($draft->refresh()->text)->toBe('Двушка');
-})->with(['draft:conditions:%d', 'draft:condition:%d:price', 'draft:set-rooms:%d:3', 'draft:set-price:%d:any', 'draft:set-floor:%d:9', 'draft:set-area:%d:40', 'draft:set-city:%d:1', 'draft:drop-place:%d:abc:0']);
+})->with(['draft:conditions:%d', 'draft:condition:%d:price', 'draft:set-rooms:%d:3', 'draft:set-price:%d:any', 'draft:set-floor:%d:9', 'draft:set-area:%d:40', 'draft:set-city:%d:1', 'draft:drop-place:%d:abc:0', 'draft:wish:%d:abc:0', 'draft:set-wish:%d:abc:0:removed']);
 
 it('does not let one person change the draft of another', function () {
     $draft = ($this->startChange)();
@@ -518,4 +527,167 @@ describe('the city', function () {
 
         expect($draft->refresh())->description->toBeNull()->city_id->toBe($this->odesa->id);
     })->with(['the same', 'closed', 'made up']);
+});
+
+describe('the wishes', function () {
+    it('counts them on the button and names each with what it means', function () {
+        ($this->wants)('Можна з котом', required: true);
+        ($this->wants)('Посудомийна машина', required: false);
+        $draft = ($this->startChange)();
+
+        press("draft:conditions:{$draft->id}")
+            ->assertRaw(fn ($request) => isset(buttonsIn($request)['Побажання: 2']), 1);
+        press("draft:condition:{$draft->id}:wishes")
+            ->assertRaw(fn ($request) => $request->getRaw('text') === "Які побажання змінити?\n\nНове побажання просто напишіть."
+                && buttonsIn($request) === [
+                    "Можна з котом · обов'язково" => "draft:wish:{$draft->id}:{$draft->version()}:0",
+                    'Посудомийна машина · бажано' => "draft:wish:{$draft->id}:{$draft->version()}:1",
+                    '‹ Назад' => "draft:conditions:{$draft->id}",
+                ], 1);
+    });
+
+    it('says how to add the first one', function () {
+        $draft = ($this->startChange)();
+
+        press("draft:condition:{$draft->id}:wishes")
+            ->assertRaw(fn ($request) => $request->getRaw('text') === "Побажань поки немає.\n\nЩоб додати, просто напишіть, наприклад «бажано з балконом»."
+                && array_keys(buttonsIn($request)) === ['‹ Назад'], 1);
+    });
+
+    it('cuts a long name itself, or Telegram would cut what the wish means', function () {
+        ($this->wants)('Є опалення під час відключень світла', required: true);
+        $draft = ($this->startChange)();
+
+        press("draft:condition:{$draft->id}:wishes")
+            ->assertRaw(fn ($request) => array_key_first(buttonsIn($request)) === "Є опалення під час відклю… · обов'язково", 1);
+        // there is room for all of it in the message
+        press("draft:wish:{$draft->id}:{$draft->version()}:0")
+            ->assertRaw(fn ($request) => $request->getRaw('text') === 'Є опалення під час відключень світла', 1);
+    });
+
+    it('offers what to do with one of them', function () {
+        ($this->wants)('Можна з котом', required: true);
+        ($this->wants)('Посудомийна <машина>', required: false);
+        $draft = ($this->startChange)();
+        $action = "draft:set-wish:{$draft->id}:{$draft->version()}:1";
+
+        press("draft:wish:{$draft->id}:{$draft->version()}:1")
+            ->assertRaw(fn ($request) => $request->getRaw('text') === 'Посудомийна &lt;машина&gt;' && buttonsIn($request) === [
+                "Обов'язково" => "{$action}:required",
+                '✓ Бажано' => "{$action}:optional",
+                'Прибрати' => "{$action}:removed",
+                '‹ Назад' => "draft:condition:{$draft->id}:wishes",
+            ], 1);
+    });
+
+    it('changes how much it matters and tells the model', function (bool $was, string $press, bool $now, string $change, string $line) {
+        ($this->wants)('Можна з котом', $was);
+        ($this->wants)('Посудомийна машина', required: false);
+        $draft = ($this->startChange)();
+
+        // back to the wishes: the next one may be changed too
+        press("draft:set-wish:{$draft->id}:{$draft->version()}:0:{$press}")
+            ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'Які побажання змінити?'), 1);
+        press("draft:conditions:{$draft->id}")
+            ->assertRaw(fn ($request) => str_ends_with($request->getRaw('text'), "<b>Зміни:</b>\n• {$change}"), 1);
+        expect($draft->refresh()->text)->toBe("Двушка в Одессе до 15к\nВиправлення: {$line}")
+            ->and($this->search->wishes()->orderBy('id')->pluck('required')->all())->toBe([$was, false]);
+
+        press("draft:confirm:{$draft->id}:{$draft->version()}");
+
+        expect($this->search->wishes()->orderBy('id')->pluck('required', 'wish')->all())
+            ->toBe(['Можна з котом' => $now, 'Посудомийна машина' => false])
+            ->and($this->reader->texts)->toBe([]);
+    })->with([
+        'optional' => [true, 'optional', false, "Можна з котом: обов'язково → бажано", "побажання «Можна з котом» бажане, не обов'язкове"],
+        'required' => [false, 'required', true, "Можна з котом: бажано → обов'язково", "побажання «Можна з котом» обов'язкове"],
+    ]);
+
+    it('removes one and tells the model, or it would come back with the next words', function () {
+        ($this->wants)('Можна з котом', required: true);
+        ($this->wants)('Посудомийна машина', required: false);
+        $draft = ($this->startChange)();
+
+        press("draft:set-wish:{$draft->id}:{$draft->version()}:0:removed")
+            ->assertRaw(fn ($request) => array_keys(buttonsIn($request)) === ['Посудомийна машина · бажано', '‹ Назад'], 1);
+        press("draft:conditions:{$draft->id}")
+            ->assertRaw(fn ($request) => str_ends_with($request->getRaw('text'), "<b>Зміни:</b>\n• Можна з котом: прибрано")
+                && isset(buttonsIn($request)['Побажання: 1']), 1);
+        expect($draft->refresh()->text)->toBe("Двушка в Одессе до 15к\nВиправлення: прибрати побажання «Можна з котом»");
+
+        press("draft:confirm:{$draft->id}:{$draft->version()}");
+
+        expect($this->search->wishes()->pluck('wish')->all())->toBe(['Посудомийна машина']);
+    });
+
+    it('keeps one line in the text for a wish pressed many times', function () {
+        ($this->wants)('Можна з котом', required: true);
+        ($this->wants)('Посудомийна машина', required: false);
+        $draft = ($this->startChange)();
+
+        foreach (['0:optional', '0:required', '1:required', '0:optional', '0:removed'] as $press) {
+            press("draft:set-wish:{$draft->id}:{$draft->refresh()->version()}:{$press}");
+        }
+
+        expect($draft->refresh()->text)->toBe(<<<'TEXT'
+            Двушка в Одессе до 15к
+            Виправлення: побажання «Посудомийна машина» обов'язкове
+            Виправлення: прибрати побажання «Можна з котом»
+            TEXT);
+    });
+
+    it('has nothing to save when the wish is as it was', function () {
+        ($this->wants)('Можна з котом', required: true);
+        $draft = ($this->startChange)();
+        press("draft:set-wish:{$draft->id}:{$draft->version()}:0:optional");
+        press("draft:set-wish:{$draft->id}:{$draft->refresh()->version()}:0:required");
+
+        press("draft:conditions:{$draft->id}")
+            ->assertRaw(fn ($request) => ! str_contains($request->getRaw('text'), 'Зміни')
+                && array_key_last(buttonsIn($request)) === 'Закрити', 1);
+    });
+
+    it('names the wishes that were changed in words', function () {
+        $furniture = ($this->wants)('З меблями', required: true)->criterion;
+        $draft = ($this->startChange)();
+        $draft->update(['description' => FakeDescriptionReader::description(priceMax: 15000, roomsMin: 2, roomsMax: 2, wishes: [
+            // the same question, but another answer is wanted
+            new DescribedWish('Без меблів', $furniture->id, $furniture->question, Answer::No, required: true),
+            new DescribedWish('Є <балкон>', null, 'Чи є балкон?', Answer::Yes, required: false),
+        ])]);
+
+        press("draft:conditions:{$draft->id}")->assertRaw(fn ($request) => str_ends_with($request->getRaw('text'), <<<'TEXT'
+            <b>Зміни:</b>
+            • З меблями: прибрано
+            • Без меблів: додано, обов'язково
+            • Є &lt;балкон&gt;: додано, бажано
+            TEXT), 1);
+    });
+
+    it('does not touch another wish by an old button', function () {
+        ($this->wants)('Можна з котом', required: true);
+        ($this->wants)('Посудомийна машина', required: false);
+        $draft = ($this->startChange)();
+        $old = $draft->version();
+        press("draft:set-wish:{$draft->id}:{$old}:0:removed");
+
+        // the dishwasher is the first one now
+        press("draft:set-wish:{$draft->id}:{$old}:0:removed");
+        press("draft:wish:{$draft->id}:{$old}:0")
+            ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'Які побажання змінити?'), 1);
+
+        expect($draft->refresh()->description->wishes)->toHaveCount(1);
+    });
+
+    it('changes nothing by a button that is not there', function (string $press) {
+        ($this->wants)('Можна з котом', required: true);
+        $draft = ($this->startChange)();
+
+        press("draft:set-wish:{$draft->id}:{$draft->version()}:{$press}")
+            ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'Які побажання змінити?'), 1);
+        press("draft:wish:{$draft->id}:{$draft->version()}:7")
+            ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'Які побажання змінити?'), 1);
+
+        expect($draft->refresh())->description->toBeNull()->text->toBe('Двушка в Одессе до 15к');
+    })->with(['the same' => '0:required', 'made up' => '0:maybe', 'no such wish' => '7:removed']);
 });

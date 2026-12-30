@@ -13,11 +13,13 @@ use App\Telegram\SearchSummary;
 use Closure;
 use Illuminate\Support\Facades\DB;
 use SergiX44\Nutgram\Nutgram;
+use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
 
 /**
  * Changes the conditions of a draft by buttons. The model is not asked, so this works when it is down or
  * the person has no tries left. It is one message that changes with every press: a condition opens its
- * values, and a value goes back to the conditions. Only the floor stays open, as its values add up.
+ * values, and a value goes back to the conditions. The floor stays open, as its values add up, and so do
+ * the wishes, as there may be several of them.
  */
 class EditConditionsHandler
 {
@@ -100,6 +102,44 @@ class EditConditionsHandler
     }
 
     /**
+     * One of the wishes. A new one comes only in words: the model turns it into a question.
+     *
+     * @param  string  $version  as in dropPlace()
+     */
+    public function wish(Nutgram $bot, string $id, string $version, string $number): void
+    {
+        $draft = $this->drafts->pressed($bot, $id);
+        $wish = $draft->version() === $version ? ($draft->current()->wishes[(int) $number] ?? null) : null;
+
+        if ($wish === null || ! $draft->canBeEdited()) {
+            $this->show($bot, $draft, EditScreen::Wishes);
+
+            return;
+        }
+
+        $this->edit($bot, $draft, $this->panel->wishText($wish), $this->panel->wishButtons($draft, $wish, (int) $number));
+    }
+
+    /**
+     * @param  string  $version  as in dropPlace()
+     * @param  string  $value  how much it matters from now on, or that it is not needed any more
+     */
+    public function setWish(Nutgram $bot, string $id, string $version, string $number, string $value): void
+    {
+        $this->change($bot, $id, function (SearchDraft $draft, Description $was) use ($version, $number, $value) {
+            $now = $this->panel->withWish($was, (int) $number, $value);
+            if ($draft->version() !== $version || $now === $was) {
+                return;
+            }
+
+            $wish = $was->wishes[(int) $number];
+            // The model reads the text at the next correction in words, see removedPlaces()
+            $says = fn (string $what) => ['wish' => __("conditions.wishes.text.{$what}", ['wish' => $wish->wish])];
+            $draft->edit($now, $says($this->panel->importance($wish)), $says($value));
+        }, then: EditScreen::Wishes);
+    }
+
+    /**
      * Changes a condition that is a column of the search.
      *
      * @param  Closure(Description): Description  $with  gives the same conditions when there is nothing to change
@@ -151,9 +191,14 @@ class EditConditionsHandler
             return;
         }
 
+        $this->edit($bot, $draft, $this->panel->text($draft, $screen), $this->panel->buttons($draft, $screen));
+    }
+
+    private function edit(Nutgram $bot, SearchDraft $draft, string $text, InlineKeyboardMarkup $buttons): void
+    {
         // Cards wait while the person is busy with the search, see User::isBusyWithSearch()
         $draft->touch();
-        PressedMessage::edit($bot, $this->panel->text($draft, $screen), $this->panel->buttons($draft, $screen));
+        PressedMessage::edit($bot, $text, $buttons);
     }
 
     /**

@@ -7,6 +7,7 @@ use App\Enums\EditScreen;
 use App\Models\City;
 use App\Models\SearchDraft;
 use App\Models\SearchPlace;
+use App\Services\Descriptions\DescribedWish;
 use App\Services\Descriptions\Description;
 use Illuminate\Support\Str;
 use SergiX44\Nutgram\Telegram\Properties\ButtonStyle;
@@ -49,6 +50,12 @@ final class ConditionsPanel
 
     private const CITIES_IN_ROW = 2;
 
+    private const REQUIRED = 'required';
+
+    private const OPTIONAL = 'optional';
+
+    private const REMOVED = 'removed';
+
     /** Telegram cuts a longer text when there are two buttons in a row */
     private const HALF_OF_ROW = 20;
 
@@ -77,6 +84,7 @@ final class ConditionsPanel
             EditScreen::City => __('conditions.city.ask')
                 .($this->current($draft)->places === [] ? '' : "\n\n".__('conditions.city.places_go')),
             EditScreen::Places => __('conditions.places.ask'),
+            EditScreen::Wishes => __($this->current($draft)->wishes === [] ? 'conditions.wishes.none' : 'conditions.wishes.ask'),
         };
     }
 
@@ -100,6 +108,9 @@ final class ConditionsPanel
                     $this->condition($draft, EditScreen::City, __('conditions.city.label', ['city' => $draft->city?->name])),
                     $this->condition($draft, EditScreen::Places, $this->placesInShort($this->placeNames($draft, $current))),
                 ),
+                [$this->condition($draft, EditScreen::Wishes, $current->wishes === []
+                    ? __('conditions.wishes.any')
+                    : __('conditions.wishes.count', ['count' => count($current->wishes)]))],
                 $this->endRow($draft),
             ],
             EditScreen::Rooms => [...$this->roomsRows($draft, $current), $back],
@@ -108,12 +119,39 @@ final class ConditionsPanel
             EditScreen::Area => [...$this->areaRows($draft, $current), $back],
             EditScreen::City => [...$this->cityRows($draft), $back],
             EditScreen::Places => [...$this->placeRows($draft, $current), $back],
+            EditScreen::Wishes => [...$this->wishRows($draft, $current), $back],
         };
 
         // Say, the person wants to live from the 20th floor up: no highest floor is offered then
-        $rows = array_filter($rows, fn (array $row) => $row !== []);
+        return $this->keyboard(array_filter($rows, fn (array $row) => $row !== []));
+    }
 
-        return array_reduce($rows, fn (InlineKeyboardMarkup $markup, array $row) => $markup->addRow(...$row), new InlineKeyboardMarkup);
+    /**
+     * One wish in full: on a button it may be cut. Telegram HTML.
+     */
+    public function wishText(DescribedWish $wish): string
+    {
+        return e($wish->wish);
+    }
+
+    /**
+     * What can be done with it.
+     *
+     * @param  int  $number  in the list of the search, from 0
+     */
+    public function wishButtons(SearchDraft $draft, DescribedWish $wish, int $number): InlineKeyboardMarkup
+    {
+        $button = fn (string $value, bool $isChosen = false) => $this->button(
+            __("conditions.wishes.buttons.{$value}"),
+            "draft:set-wish:{$draft->id}:{$draft->version()}:{$number}:{$value}",
+            $isChosen,
+        );
+
+        return $this->keyboard([
+            [$button(self::REQUIRED, isChosen: $wish->required), $button(self::OPTIONAL, isChosen: ! $wish->required)],
+            [$button(self::REMOVED)],
+            [$this->button(__('conditions.back'), "draft:condition:{$draft->id}:".EditScreen::Wishes->value)],
+        ]);
     }
 
     public function withRooms(Description $current, string $rooms): Description
@@ -161,6 +199,32 @@ final class ConditionsPanel
         };
     }
 
+    /**
+     * @param  int  $number  in the list of the search, from 0
+     */
+    public function withWish(Description $current, int $number, string $value): Description
+    {
+        $wishes = $current->wishes;
+        $wish = $wishes[$number] ?? null;
+
+        return match (true) {
+            $wish === null || $value === $this->importance($wish) => $current,
+            $value === self::REMOVED => $current->withWishes(array_values(array_diff_key($wishes, [$number => true]))),
+            in_array($value, [self::REQUIRED, self::OPTIONAL], true) => $current->withWishes(
+                array_values(array_replace($wishes, [$number => $wish->withRequired($value === self::REQUIRED)])),
+            ),
+            default => $current,
+        };
+    }
+
+    /**
+     * How much a wish matters, as its button sends it.
+     */
+    public function importance(DescribedWish $wish): string
+    {
+        return $wish->required ? self::REQUIRED : self::OPTIONAL;
+    }
+
     private function conditionsText(SearchDraft $draft): string
     {
         $changes = $this->changes($draft);
@@ -197,6 +261,42 @@ final class ConditionsPanel
         if ($oldPlaces !== $newPlaces) {
             // The names came from the person
             $changes[] = e('• '.$this->placesText($oldPlaces).' → '.Str::after($this->placesText($newPlaces), ': '));
+        }
+
+        return [...$changes, ...$this->wishChanges(Description::of($draft->search)->wishes, $this->current($draft)->wishes)];
+    }
+
+    /**
+     * "• Можна з котом: обов'язково → бажано", "• Є балкон: додано, бажано", "• Є ліфт: прибрано".
+     *
+     * @param  list<DescribedWish>  $old
+     * @param  list<DescribedWish>  $new
+     * @return list<string>
+     */
+    private function wishChanges(array $old, array $new): array
+    {
+        // The other answer to the same question is another wish: without furniture, not with it
+        $byMeaning = fn (array $wishes) => array_column(array_map(
+            fn (DescribedWish $wish) => [Str::lower($wish->question).$wish->expected->value, $wish], $wishes,
+        ), 1, 0);
+        [$old, $new] = [$byMeaning($old), $byMeaning($new)];
+
+        $changes = [];
+        foreach ($old + $new as $meaning => $wish) {
+            [$was, $now] = [$old[$meaning] ?? null, $new[$meaning] ?? null];
+            if ($was?->required === $now?->required) {
+                continue;
+            }
+
+            $changes[] = '• '.__('conditions.wishes.changes.'.match (true) {
+                $was === null => 'added',
+                $now === null => 'removed',
+                default => 'importance',
+            }, [
+                'wish' => e($wish->wish),
+                'was' => $was === null ? '' : $this->importanceText($was),
+                'now' => $now === null ? '' : $this->importanceText($now),
+            ]);
         }
 
         return $changes;
@@ -338,6 +438,32 @@ final class ConditionsPanel
     }
 
     /**
+     * @return list<list<InlineKeyboardButton>>
+     */
+    private function wishRows(SearchDraft $draft, Description $current): array
+    {
+        $rows = [];
+        foreach ($current->wishes as $number => $wish) {
+            $importance = $this->importanceText($wish);
+            $text = fn (string $name) => __('conditions.wishes.button', ['wish' => $name, 'importance' => $importance]);
+            // One sign is for "…"
+            $room = self::ROW - mb_strlen($text('')) - 1;
+
+            $rows[] = [$this->button(
+                $text(mb_strlen($wish->wish) > $room + 1 ? Str::limit($wish->wish, $room, '…') : $wish->wish),
+                "draft:wish:{$draft->id}:{$draft->version()}:{$number}",
+            )];
+        }
+
+        return $rows;
+    }
+
+    private function importanceText(DescribedWish $wish): string
+    {
+        return __("conditions.wishes.importance.{$this->importance($wish)}");
+    }
+
+    /**
      * Without markup: a button takes none.
      *
      * @return list<string> in the order of the search
@@ -474,6 +600,14 @@ final class ConditionsPanel
     private function condition(SearchDraft $draft, EditScreen $screen, string $text): InlineKeyboardButton
     {
         return $this->button($text, "draft:condition:{$draft->id}:{$screen->value}");
+    }
+
+    /**
+     * @param  array<list<InlineKeyboardButton>>  $rows
+     */
+    private function keyboard(array $rows): InlineKeyboardMarkup
+    {
+        return array_reduce($rows, fn (InlineKeyboardMarkup $markup, array $row) => $markup->addRow(...$row), new InlineKeyboardMarkup);
     }
 
     private function button(string $text, string $data, bool $isChosen = false): InlineKeyboardButton

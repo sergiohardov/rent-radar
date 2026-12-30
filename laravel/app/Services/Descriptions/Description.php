@@ -116,6 +116,14 @@ final readonly class Description
     }
 
     /**
+     * @param  list<DescribedWish>  $wishes
+     */
+    public function withWishes(array $wishes): self
+    {
+        return new self(...[...get_object_vars($this), 'wishes' => $wishes]);
+    }
+
+    /**
      * The search as it would be. It is not saved: the person has not confirmed it.
      */
     public function search(City $city): Search

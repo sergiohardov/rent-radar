@@ -82,4 +82,39 @@ return [
         // Goes to the text of the search: the model reads it at the next correction in words
         'removed' => 'прибрати місця: :places',
     ],
+    'wishes' => [
+        'any' => 'Побажання: немає',
+        'count' => 'Побажання: :count',
+        'ask' => <<<'TEXT'
+            Які побажання змінити?
+
+            Нове побажання просто напишіть.
+            TEXT,
+        'none' => <<<'TEXT'
+            Побажань поки немає.
+
+            Щоб додати, просто напишіть, наприклад «бажано з балконом».
+            TEXT,
+        'button' => ':wish · :importance',
+        'importance' => [
+            'required' => "обов'язково",
+            'optional' => 'бажано',
+        ],
+        'buttons' => [
+            'required' => "Обов'язково",
+            'optional' => 'Бажано',
+            'removed' => 'Прибрати',
+        ],
+        'changes' => [
+            'added' => ':wish: додано, :now',
+            'importance' => ':wish: :was → :now',
+            'removed' => ':wish: прибрано',
+        ],
+        // Go to the text of the search, as the places do
+        'text' => [
+            'required' => "побажання «:wish» обов'язкове",
+            'optional' => "побажання «:wish» бажане, не обов'язкове",
+            'removed' => 'прибрати побажання «:wish»',
+        ],
+    ],
 ];
