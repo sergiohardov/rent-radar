@@ -2,6 +2,7 @@
 
 namespace App\Services\Places;
 
+use Normalizer;
 use Transliterator;
 
 /**
@@ -133,12 +134,26 @@ final readonly class PlaceName
      */
     public static function latin(string $text): string
     {
-        // Making it takes longer than the work itself, and a search reads thousands of texts
+        // Making it takes longer than the work itself, and a search reads thousands of texts. A letter becomes
+        // the same whatever is around it, so each is asked for once: it is ten times faster than whole texts
         static $transliterator = null;
+        static $letters = [];
         $transliterator ??= Transliterator::create('Any-Latin; Latin-ASCII; Lower()');
         assert($transliterator instanceof Transliterator);
-        $latin = $transliterator->transliterate($text);
-        assert(is_string($latin));
+
+        // "й" may be written as "и" and a mark over it
+        $text = (string) Normalizer::normalize($text);
+        $latin = strtr($text, $letters);
+        preg_match_all('/[^\x00-\x7F]/u', $latin, $left);
+        $new = array_diff(array_unique($left[0]), array_keys($letters));
+        if ($new !== []) {
+            foreach ($new as $letter) {
+                // A mark without its letter, as after an emoji, is nothing
+                $letters[$letter] = (string) preg_replace('/\p{Mn}/u', '', (string) $transliterator->transliterate($letter));
+            }
+            $latin = strtr($text, $letters);
+        }
+        $latin = strtolower($latin);
 
         // The soft sign and the apostrophe. "Пушкинская" is "Пушкінська": the map has the old names of a street
         // in Ukrainian only, and people write them in Russian

@@ -54,3 +54,13 @@ it('does not mind close letters', function (string $one, string $other) {
     ['Ґалаґана', 'Галагана'],
     ['Їжакевича', 'Іжакевича'],
 ]);
+
+it('writes a text in Latin letters as the library does, only faster', function (string $text, string $latin) {
+    // The second time every letter is already known
+    expect(PlaceName::latin($text))->toBe($latin)->and(PlaceName::latin($text))->toBe($latin);
+})->with([
+    'both languages' => ["Здам у Києві, Їжакевича п'ять. Объём, съёмная", 'zdam u kievi, izakevica pat. ob"em, s"emna'],
+    'a letter written with a mark over it' => ["и\u{306} та й", 'j ta j'],
+    'invisible marks, as after an emoji' => ["реальні\u{FE0F}! 43\u{FE0F} перлина", 'realni! 43 perlina'],
+    'nothing to change' => ['LCD City 2', 'lcd city 2'],
+]);

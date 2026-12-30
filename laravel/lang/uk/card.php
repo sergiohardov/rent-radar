@@ -16,6 +16,12 @@ return [
         'area' => 'Площа: не вказано',
         'place' => 'Місце: не вдалося порівняти з пошуком',
     ],
+    // The keys are the values of App\Enums\DistrictDoubt
+    'district' => [
+        'in text' => 'Район «:district» названо лише в тексті оголошення',
+        'nearby' => 'Район «:district» названо в сусідніх будинках, а не в цьому',
+        'unconfirmed' => 'Район: не вдалося підтвердити',
+    ],
     'wish' => [
         'quote' => ':wish: «:quote»',
         'unknown' => ':wish: не вказано',
