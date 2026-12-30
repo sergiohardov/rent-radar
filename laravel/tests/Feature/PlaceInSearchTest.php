@@ -106,6 +106,21 @@ it('asks when several streets have such a name', function () {
     expect($draft->refresh()->description->places[0]->placeId)->toBe($this->oilLane->id);
 });
 
+it('says how to name one of many places', function (string $mention, PlaceKind $kind, array $names, string $example) {
+    foreach ($names as $name) {
+        street($this->odesa, $name)->update(['kind' => $kind]);
+    }
+
+    ($this->describe)(named($mention, kind: $kind))->assertRaw(fn ($request) => $request->getRaw('text') === <<<TEXT
+        За назвою «{$mention}» є кілька місць, показую перші 5. Оберіть потрібне.
+
+        Якщо його тут немає, напишіть назву повністю, наприклад «{$example}».
+        TEXT && count(buttonsIn($request)) === 7, 1);
+})->with([
+    'they have numbers' => ['Жемчужина', PlaceKind::Complex, ['ЖК Сорок перша перлина', 'ЖК 21 Перлина', 'ЖК Восьма перлина', 'ЖК П\'ята перлина', 'ЖК Дев\'ята перлина', 'ЖК Шоста перлина'], '21 Жемчужина'],
+    'they have not' => ['Морська', PlaceKind::Street, ['Морська вулиця', 'Морська площа', 'Морська дорога', 'Морська алея', 'Морська лінія', 'Морська набережна'], 'Морська алея'],
+]);
+
 it('asks when the name is only alike', function () {
     ($this->describe)(named('Нефтовиків'))
         ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'Місця «Нефтовиків» у місті Одеса я не знаю. Можливо, ви мали на увазі')
