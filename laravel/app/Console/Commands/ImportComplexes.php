@@ -25,8 +25,8 @@ class ImportComplexes extends Command
         {city : the name of the city, e.g. Одеса}
         {slug : the same city in the address of the catalogue of DIM.RIA, e.g. odessa}';
 
-    /** The sites that name a complex from their own list. On OLX it is only in the text */
-    private const NAMED_BY = [SourceName::DimRia, SourceName::Lun];
+    /** The sites that name a complex and a district from their own lists. OLX has a list of boroughs only */
+    public const NAMED_BY = [SourceName::DimRia, SourceName::Lun];
 
     protected $description = 'Fill the directory of residential complexes of a city from DIM.RIA';
 
