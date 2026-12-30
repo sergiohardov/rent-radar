@@ -89,11 +89,16 @@ final class FindPlaces
      */
     private function sure(Builder $places, array $names): Collection
     {
-        foreach ([$this->whole(...), $this->part(...)] as $search) {
-            foreach ($names as $name) {
-                $found = $this->ofSameKind($search($places, $name), $name);
-                if ($found->isNotEmpty()) {
-                    return $found;
+        // "Островського" is the same in both languages, so first the name as it is
+        $inUkrainian = array_filter(array_map(fn (PlaceName $name) => $name->inUkrainian(), $names));
+
+        foreach ([$names, $inUkrainian] as $variants) {
+            foreach ([$this->whole(...), $this->part(...)] as $search) {
+                foreach ($variants as $name) {
+                    $found = $this->ofSameKind($search($places, $name), $name);
+                    if ($found->isNotEmpty()) {
+                        return $found;
+                    }
                 }
             }
         }
@@ -126,7 +131,7 @@ final class FindPlaces
     }
 
     /**
-     * A mistake or the other language: "Дерибасовская" for "Дерибасівська". The most alike go first.
+     * A mistake: "Дерибайсівська" for "Дерибасівська". The most alike go first.
      *
      * @param  Builder<Place>  $places
      * @return Collection<int, Place>

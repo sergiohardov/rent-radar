@@ -66,6 +66,24 @@ final readonly class PlaceName
     }
 
     /**
+     * How a Russian name would be in Ukrainian: "Дерибасовская" is "Дерибасівська", "Крыжановка" is
+     * "Крижанівка". For many places the map has only the Ukrainian one.
+     *
+     * @return self|null null when there is nothing to change
+     */
+    public function inUkrainian(): ?self
+    {
+        // "ы" is the only letter that has become "y"
+        $words = array_map(fn (string $word) => (string) preg_replace(['/y/', '/(?<=[a-z])[oe]v(?=sk|k[a-z]{1,2}$)/'], ['i', 'iv'], $word), $this->words);
+        if ($words === $this->words) {
+            return null;
+        }
+        sort($words, SORT_STRING);
+
+        return new self($words, $this->kind);
+    }
+
+    /**
      * Whether a text says this name after "ЖК". Without it "море" is only the sea. A name with
      * a number is enough by itself: "43 жемчужина".
      */
