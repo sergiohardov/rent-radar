@@ -34,6 +34,7 @@ use Illuminate\Support\Facades\DB;
  * @property string|null $complex the residential complex, in the words of the site
  * @property float|null $latitude the point of the house on the map of the site, see RawListing
  * @property float|null $longitude
+ * @property array{districts: list<list<string>>, boroughs: list<list<string>>}|null $nearby_districts what the site names at the houses around, see Neighbours
  * @property list<string> $details what the site keeps apart from the text, in words
  * @property list<string> $photo_urls
  * @property array<string, mixed> $raw
@@ -42,7 +43,7 @@ use Illuminate\Support\Facades\DB;
  */
 #[Fillable([
     'status', 'last_checked_at', 'last_changed_at', 'next_check_at', 'inactive_at', 'requested_at', 'actualized_at', 'missing', 'check_failures', 'last_error',
-    'source', 'external_id', 'original_key', 'city_id', 'url', 'title', 'description', 'address', 'street', 'district', 'complex', 'latitude', 'longitude', 'details',
+    'source', 'external_id', 'original_key', 'city_id', 'url', 'title', 'description', 'address', 'street', 'district', 'complex', 'latitude', 'longitude', 'nearby_districts', 'details',
     'price', 'currency', 'rooms', 'floor', 'floors_total', 'area', 'is_owner', 'photo_urls', 'raw', 'published_at',
 ])]
 class Listing extends Model
@@ -152,6 +153,7 @@ class Listing extends Model
             'area' => 'float',
             'latitude' => 'float',
             'longitude' => 'float',
+            'nearby_districts' => 'array',
             'is_owner' => 'boolean',
             'details' => 'array',
             'photo_urls' => 'array',
