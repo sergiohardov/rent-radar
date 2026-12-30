@@ -11,4 +11,6 @@ enum EditScreen: string
     case Conditions = 'conditions';
     case Rooms = 'rooms';
     case Price = 'price';
+    case Floor = 'floor';
+    case Area = 'area';
 }

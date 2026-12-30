@@ -26,7 +26,7 @@ final class ConditionsPanel
         '4+' => [4, null],
     ];
 
-    private const NO_LIMIT = 'any';
+    public const NO_LIMIT = 'any';
 
     private const PRICES_IN_HRYVNIAS = [8000, 10000, 12000, 15000, 18000, 20000, 25000, 30000, 40000];
 
@@ -34,6 +34,19 @@ final class ConditionsPanel
     private const PRICES = [200, 300, 400, 500, 600, 700, 800, 1000, 1500];
 
     private const PRICES_IN_ROW = 3;
+
+    private const NOT_FIRST = 'not-first';
+
+    private const NOT_LAST = 'not-last';
+
+    /** The highest floor */
+    private const FLOORS = [3, 5, 9, 10, 16];
+
+    /** The smallest area. The largest one is named rarely, and only in words */
+    private const AREAS = [30, 40, 50, 60, 80];
+
+    /** Telegram cuts a longer text when there are two buttons in a row */
+    private const HALF_OF_ROW = 20;
 
     public function __construct(
         private readonly DraftMessage $message,
@@ -52,25 +65,37 @@ final class ConditionsPanel
                 // Not one of the offered ones
                 'example' => $this->money($this->current($draft)->currency === Currency::Uah ? 17500 : 450, $this->current($draft)->currency),
             ]),
+            EditScreen::Floor => __('conditions.floor.ask', ['now' => $this->floorText($this->current($draft))]),
+            EditScreen::Area => __('conditions.area.ask'),
         };
     }
 
     public function buttons(SearchDraft $draft, EditScreen $screen): InlineKeyboardMarkup
     {
         $current = $this->current($draft);
+        $texts = $this->texts($current);
         $back = [$this->button(__('conditions.back'), "draft:conditions:{$draft->id}")];
 
         $rows = match ($screen) {
             EditScreen::Conditions => [
-                [
-                    $this->button($this->roomsText($current), "draft:condition:{$draft->id}:".EditScreen::Rooms->value),
-                    $this->button($this->priceText($current), "draft:condition:{$draft->id}:".EditScreen::Price->value),
-                ],
+                ...$this->pair(
+                    $this->condition($draft, EditScreen::Rooms, $texts['rooms']),
+                    $this->condition($draft, EditScreen::Price, $texts['price']),
+                ),
+                ...$this->pair(
+                    $this->condition($draft, EditScreen::Floor, $texts['floor']),
+                    $this->condition($draft, EditScreen::Area, $texts['area']),
+                ),
                 $this->endRow($draft),
             ],
             EditScreen::Rooms => [...$this->roomsRows($draft, $current), $back],
             EditScreen::Price => [...$this->priceRows($draft, $current), $back],
+            EditScreen::Floor => [...$this->floorRows($draft, $current), $back],
+            EditScreen::Area => [...$this->areaRows($draft, $current), $back],
         };
+
+        // Say, the person wants to live from the 20th floor up: no highest floor is offered then
+        $rows = array_filter($rows, fn (array $row) => $row !== []);
 
         return array_reduce($rows, fn (InlineKeyboardMarkup $markup, array $row) => $markup->addRow(...$row), new InlineKeyboardMarkup);
     }
@@ -89,6 +114,33 @@ final class ConditionsPanel
         return match (true) {
             $price === self::NO_LIMIT => $current->withPrice(null),
             in_array($price, array_map(strval(...), $this->prices($current->currency)), true) => $current->withPrice((int) $price),
+            default => $current,
+        };
+    }
+
+    public function withFloor(Description $current, string $floor): Description
+    {
+        [$min, $max, $notLast] = [$current->floorMin, $current->floorMax, $current->notLastFloor];
+
+        return match (true) {
+            $floor === self::NO_LIMIT => $current->withFloor(null, null, false),
+            $floor === self::NOT_LAST => $current->withFloor($min, $max, ! $notLast),
+            // "Up to the 1st floor, but not the 1st" is nothing at all
+            $floor === self::NOT_FIRST && $max !== null && $max < 2 => $current,
+            $floor === self::NOT_FIRST => $current->withFloor($min === 2 ? null : 2, $max, $notLast),
+            // The second press on the same one takes it away
+            in_array($floor, array_map(strval(...), $this->floors($current)), true) => $current->withFloor(
+                $min, (int) $floor === $max ? null : (int) $floor, $notLast,
+            ),
+            default => $current,
+        };
+    }
+
+    public function withArea(Description $current, string $area): Description
+    {
+        return match (true) {
+            $area === self::NO_LIMIT => $current->withArea(null, null),
+            in_array($area, array_map(strval(...), $this->areas($current)), true) => $current->withArea((int) $area, $current->areaMax),
             default => $current,
         };
     }
@@ -114,9 +166,15 @@ final class ConditionsPanel
         $was = $this->summary->conditions($draft->search);
         $now = $this->summary->conditions($this->current($draft)->search($draft->city));
 
+        [$oldTexts, $newTexts] = [$this->texts(Description::of($draft->search)), $this->texts($this->current($draft))];
+
         $changes = [];
         foreach (array_diff_assoc($now, $was) as $condition => $line) {
-            $changes[] = "• {$was[$condition]} → ".Str::after($line, ': ');
+            $isOnButton = ($oldTexts[$condition] ?? null) !== ($newTexts[$condition] ?? null);
+            // The same words as on the button. "Without euro two-room flats" is only in the summary
+            [$from, $to] = $isOnButton ? [$oldTexts[$condition], $newTexts[$condition]] : [$was[$condition], $line];
+
+            $changes[] = "• {$from} → ".Str::after($to, ': ');
         }
 
         return $changes;
@@ -191,6 +249,64 @@ final class ConditionsPanel
     }
 
     /**
+     * @return list<list<InlineKeyboardButton>>
+     */
+    private function floorRows(SearchDraft $draft, Description $current): array
+    {
+        $action = "draft:set-floor:{$draft->id}";
+
+        return [
+            [
+                $this->button(__('conditions.floor.buttons.not_first'), "{$action}:".self::NOT_FIRST, isChosen: $current->floorMin === 2),
+                $this->button(__('conditions.floor.buttons.not_last'), "{$action}:".self::NOT_LAST, isChosen: $current->notLastFloor),
+            ],
+            array_map(fn (int $floor) => $this->button(
+                __('conditions.floor.max', ['max' => $floor]), "{$action}:{$floor}", isChosen: $floor === $current->floorMax,
+            ), $this->floors($current)),
+            [$this->button(
+                __('conditions.floor.no_limit'), "{$action}:".self::NO_LIMIT,
+                isChosen: $current->floorMin === null && $current->floorMax === null && ! $current->notLastFloor,
+            )],
+        ];
+    }
+
+    /**
+     * @return list<list<InlineKeyboardButton>>
+     */
+    private function areaRows(SearchDraft $draft, Description $current): array
+    {
+        $action = "draft:set-area:{$draft->id}";
+
+        return [
+            array_map(fn (int $area) => $this->button(
+                __('conditions.area.button', ['area' => $area]), "{$action}:{$area}", isChosen: $area === $current->areaMin,
+            ), $this->areas($current)),
+            [$this->button(
+                __('conditions.area.no_limit'), "{$action}:".self::NO_LIMIT,
+                isChosen: $current->areaMin === null && $current->areaMax === null,
+            )],
+        ];
+    }
+
+    /**
+     * "From the 4th" came in words, then "up to the 3rd" is not offered.
+     *
+     * @return list<int>
+     */
+    private function floors(Description $current): array
+    {
+        return array_values(array_filter(self::FLOORS, fn (int $floor) => $floor >= ($current->floorMin ?? 1)));
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function areas(Description $current): array
+    {
+        return array_values(array_filter(self::AREAS, fn (int $area) => $current->areaMax === null || $area <= $current->areaMax));
+    }
+
+    /**
      * @return non-empty-list<int>
      */
     private function prices(Currency $currency): array
@@ -198,24 +314,51 @@ final class ConditionsPanel
         return $currency === Currency::Uah ? self::PRICES_IN_HRYVNIAS : self::PRICES;
     }
 
-    private function roomsText(Description $current): string
+    /**
+     * What is on the buttons of the conditions.
+     *
+     * @return array{rooms: string, price: string, floor: string, area: string} by the same keys as in SearchSummary
+     */
+    private function texts(Description $current): array
     {
-        [$min, $max] = [$current->roomsMin, $current->roomsMax];
+        return [
+            'rooms' => $this->range('rooms', $current->roomsMin, $current->roomsMax),
+            'price' => $current->priceMax === null
+                ? __('conditions.price.any')
+                : __('conditions.price.max', ['price' => $this->money($current->priceMax, $current->currency)]),
+            'floor' => __('conditions.floor.label', ['floor' => $this->floorText($current)]),
+            'area' => $this->range('area', $current->areaMin, $current->areaMax),
+        ];
+    }
 
-        return __('conditions.rooms.'.match (true) {
+    /**
+     * "до 9, не перший, не останній"
+     */
+    private function floorText(Description $current): string
+    {
+        // "Not the first" is from the second one, and people say the former
+        $isNotFirst = $current->floorMin === 2 && $current->floorMax !== 2;
+        $min = $isNotFirst ? null : $current->floorMin;
+
+        return collect([
+            $min !== null || $current->floorMax !== null ? $this->range('floor', $min, $current->floorMax) : null,
+            $isNotFirst ? __('conditions.floor.not_first') : null,
+            $current->notLastFloor ? __('conditions.floor.not_last') : null,
+        ])->filter()->implode(', ') ?: __('conditions.floor.any');
+    }
+
+    /**
+     * @param  string  $condition  a key in lang/uk/conditions.php with a text for every case
+     */
+    private function range(string $condition, ?int $min, ?int $max): string
+    {
+        return __("conditions.{$condition}.".match (true) {
             $min === null && $max === null => 'any',
             $min === null => 'max',
             $max === null => 'min',
             $min === $max => 'exact',
             default => 'between',
         }, ['min' => $min, 'max' => $max]);
-    }
-
-    private function priceText(Description $current): string
-    {
-        return $current->priceMax === null
-            ? __('conditions.price.any')
-            : __('conditions.price.max', ['price' => $this->money($current->priceMax, $current->currency)]);
     }
 
     private function money(int $amount, Currency $currency): string
@@ -226,6 +369,24 @@ final class ConditionsPanel
     private function number(int $value): string
     {
         return number_format($value, thousands_separator: ' ');
+    }
+
+    /**
+     * Two conditions in a row, or each in its own when one of them is long.
+     *
+     * @return list<list<InlineKeyboardButton>>
+     */
+    private function pair(InlineKeyboardButton $one, InlineKeyboardButton $other): array
+    {
+        return max(mb_strlen($one->text), mb_strlen($other->text)) > self::HALF_OF_ROW ? [[$one], [$other]] : [[$one, $other]];
+    }
+
+    /**
+     * A condition with its present value, it opens the others.
+     */
+    private function condition(SearchDraft $draft, EditScreen $screen, string $text): InlineKeyboardButton
+    {
+        return $this->button($text, "draft:condition:{$draft->id}:{$screen->value}");
     }
 
     private function button(string $text, string $data, bool $isChosen = false): InlineKeyboardButton

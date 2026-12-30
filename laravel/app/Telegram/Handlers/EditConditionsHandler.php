@@ -15,7 +15,7 @@ use SergiX44\Nutgram\Nutgram;
 /**
  * Changes the conditions of a draft by buttons. The model is not asked, so this works when it is down or
  * the person has no tries left. It is one message that changes with every press: a condition opens its
- * values, and a value goes back to the conditions.
+ * values, and a value goes back to the conditions. Only the floor stays open, as its values add up.
  */
 class EditConditionsHandler
 {
@@ -51,10 +51,24 @@ class EditConditionsHandler
         $this->change($bot, $id, fn (Description $current) => $this->panel->withPrice($current, $price));
     }
 
+    public function floor(Nutgram $bot, string $id, string $floor): void
+    {
+        $this->change(
+            $bot, $id, fn (Description $current) => $this->panel->withFloor($current, $floor),
+            then: $floor === ConditionsPanel::NO_LIMIT ? EditScreen::Conditions : EditScreen::Floor,
+        );
+    }
+
+    public function area(Nutgram $bot, string $id, string $area): void
+    {
+        $this->change($bot, $id, fn (Description $current) => $this->panel->withArea($current, $area));
+    }
+
     /**
      * @param  Closure(Description): Description  $change  gives the same conditions when there is nothing to change
+     * @param  EditScreen  $then  what to show after it
      */
-    private function change(Nutgram $bot, string $id, Closure $change): void
+    private function change(Nutgram $bot, string $id, Closure $change, EditScreen $then = EditScreen::Conditions): void
     {
         $draft = $this->drafts->pressed($bot, $id);
 
@@ -77,7 +91,7 @@ class EditConditionsHandler
         $draft = $draft->fresh();
         // Canceled or saved by a press at the same time, that one has already changed the message
         if ($draft !== null) {
-            $this->show($bot, $draft, EditScreen::Conditions);
+            $this->show($bot, $draft, $then);
         }
     }
 

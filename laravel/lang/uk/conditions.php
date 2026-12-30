@@ -28,4 +28,34 @@ return [
             TEXT,
         'no_limit' => 'Без межі',
     ],
+    'floor' => [
+        'label' => 'Поверх: :floor',
+        'any' => 'будь-який',
+        'exact' => ':min',
+        'min' => 'від :min',
+        'max' => 'до :max',
+        'between' => ':min-:max',
+        'not_first' => 'не перший',
+        'not_last' => 'не останній',
+        // They go together, so the screen says what has come of the presses
+        'ask' => <<<'TEXT'
+            Який поверх?
+            Зараз: :now
+            TEXT,
+        'buttons' => [
+            'not_first' => 'Не перший',
+            'not_last' => 'Не останній',
+        ],
+        'no_limit' => 'Будь-який',
+    ],
+    'area' => [
+        'any' => 'Площа: будь-яка',
+        'exact' => 'Площа: :min м²',
+        'min' => 'Площа: від :min м²',
+        'max' => 'Площа: до :max м²',
+        'between' => 'Площа: :min-:max м²',
+        'ask' => 'Від якої площі?',
+        'button' => ':area м²',
+        'no_limit' => 'Будь-яка',
+    ],
 ];
