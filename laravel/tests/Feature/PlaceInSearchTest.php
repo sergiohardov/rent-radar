@@ -75,6 +75,22 @@ it('says that it looks in the whole city when no place is named, and how to name
     say('на Сахарова')->assertRaw(fn ($request) => ! str_contains($request->getRaw('text'), $hint), 1);
 });
 
+it('says that it looks in the whole city when it knows none of the named places', function (array $places, bool $isSaid) {
+    ($this->describe)(...$places);
+    // They are asked about one by one, and the person goes on without them
+    while (SearchDraft::sole()->step() === DraftStep::Place) {
+        $draft = SearchDraft::sole();
+        $bot = press("draft:no-place:{$draft->id}:{$draft->version()}");
+    }
+
+    $bot->assertRaw(fn ($request) => str_contains($request->getRaw('text'), 'Жодного з цих місць я не знаю, тож шукатиму по всьому місту.') === $isSaid
+        && ! str_contains($request->getRaw('text'), 'Місця ви не назвали'), 1);
+})->with([
+    'none' => [[named('Сезамова'), named('Вигадана')], true],
+    'one is known' => [[named('Сахарова'), named('Вигадана')], false],
+    'only where not to live' => [[named('Вигадана', wanted: false)], false],
+]);
+
 it('keeps one place when the person has named it twice', function () {
     $this->sakharova->names()->create(['name' => 'вулиця Горького', 'normalized' => PlaceName::of('вулиця Горького')->normalized()]);
 

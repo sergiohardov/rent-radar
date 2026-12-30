@@ -6,6 +6,7 @@ use App\Enums\DraftStep;
 use App\Models\City;
 use App\Models\Search;
 use App\Models\SearchDraft;
+use App\Models\SearchPlace;
 use App\Services\Descriptions\MentionedPlace;
 use App\Services\Places\FindPlaces;
 use App\Services\Places\PlaceName;
@@ -157,12 +158,26 @@ final class DraftMessage
             $was === null ? null : $this->short->changes($was, $search),
             '<b>'.__('draft.understood').'</b>',
             $this->summary->details($search),
-            $description->places === [] ? __('draft.whole_city') : null,
+            $this->wholeCity($search),
             $description->unclear !== [] ? __('draft.unclear', ['what' => e(implode('; ', $description->unclear))]) : null,
             __('draft.confirm'),
         ])
             ->filter()
             ->implode("\n\n");
+    }
+
+    /**
+     * That the bot looks everywhere, when no place limits the search. "Крім Аркадії" does.
+     */
+    private function wholeCity(Search $search): ?string
+    {
+        $wanted = $search->places->where('wanted', true);
+
+        return match (true) {
+            $search->places->isEmpty() => (string) __('draft.whole_city'),
+            $wanted->isNotEmpty() && $wanted->every(fn (SearchPlace $place) => ! $place->isFound()) => (string) __('draft.whole_city_unknown'),
+            default => null,
+        };
     }
 
     /**
