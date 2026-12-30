@@ -159,6 +159,7 @@ final class DraftMessage
             '<b>'.__('draft.understood').'</b>',
             $this->summary->details($search),
             $this->wholeCity($search),
+            $this->howToDropPart($search),
             $description->unclear !== [] ? __('draft.unclear', ['what' => e(implode('; ', $description->unclear))]) : null,
             __('draft.confirm'),
         ])
@@ -178,6 +179,18 @@ final class DraftMessage
             $wanted->isNotEmpty() && $wanted->every(fn (SearchPlace $place) => ! $place->isFound()) => (string) __('draft.whole_city_unknown'),
             default => null,
         };
+    }
+
+    /**
+     * The model has never heard of the parts from the person: "прибери Чорну Гору" changes nothing for it, and
+     * "крім" always works.
+     */
+    private function howToDropPart(Search $search): ?string
+    {
+        $part = $search->places->where('wanted', true)
+            ->flatMap(fn (SearchPlace $place) => $this->summary->partsOf($place, $search))->last();
+
+        return $part === null ? null : (string) __('draft.drop_part', ['part' => e($part)]);
     }
 
     /**

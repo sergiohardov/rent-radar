@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\Descriptions\MentionedPlace;
 use App\Services\Places\PlaceName;
 use App\Services\Places\Shape;
+use App\Telegram\SearchSummary;
 use Tests\Fakes\FakeDescriptionReader;
 
 // A person names a street or a district: the bot finds it in the directory or asks
@@ -90,6 +91,36 @@ it('says that it looks in the whole city when it knows none of the named places'
     'one is known' => [[named('Сахарова'), named('Вигадана')], false],
     'only where not to live' => [[named('Вигадана', wanted: false)], false],
 ]);
+
+describe('a district with others inside', function () {
+    beforeEach(function () {
+        $kyiv = cityWithFeed('Київ');
+        foreach (['Печерськ', 'Чорна Гора', 'Звіринець', 'Липки'] as $name) {
+            district($kyiv, $name);
+        }
+        // What is under "Де саме:"
+        $this->shows = function (string $lines, MentionedPlace ...$places) {
+            modelUnderstands(FakeDescriptionReader::description(cities: ['Київ'], places: $places));
+            say('Двушка на Печерську')->assertRaw(fn ($request) => str_contains($request->getRaw('text'), "<b>Де саме:</b>\n{$lines}\n\n"), 1);
+        };
+    });
+
+    it('is shown with them and with the words that drop one', function () {
+        ($this->shows)("• Печерськ, разом із: Звіринець, Чорна Гора\n\nЯкщо якийсь із цих районів зайвий, напишіть, наприклад: «крім Чорна Гора».",
+            named('Печерськ', kind: PlaceKind::District));
+    });
+
+    it('is shown without the one the person does not want', function () {
+        ($this->shows)("• Печерськ, разом із: Звіринець\n• крім: Чорна Гора",
+            named('Печерськ', kind: PlaceKind::District), named('Чорна Гора', wanted: false, kind: PlaceKind::District));
+    });
+
+    it('is told to the model without them: the person has not named them', function () {
+        ($this->shows)('• Печерськ, разом із: Звіринець, Чорна Гора', named('Печерськ', kind: PlaceKind::District));
+
+        expect(app(SearchSummary::class)->plain(SearchDraft::sole()->asSearch()))->toContain('• Печерськ')->not->toContain('Звіринець');
+    });
+});
 
 it('keeps one place when the person has named it twice', function () {
     $this->sakharova->names()->create(['name' => 'вулиця Горького', 'normalized' => PlaceName::of('вулиця Горького')->normalized()]);

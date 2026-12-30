@@ -74,6 +74,8 @@ return [
     'places' => [
         'title' => 'Де саме:',
         'except' => 'крім: :place',
+        // "Печерськ, разом із: Звіринець, Черепанова гора, Чорна Гора"
+        'with_parts' => ', разом із: :parts',
         'near' => ':place, до :distance навколо',
         'metres' => ':count м',
         'kilometres' => ':count км',

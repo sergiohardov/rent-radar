@@ -10,6 +10,7 @@ use App\Services\Matching\EuroTwoRoomDetector;
 use App\Services\Matching\FieldFilter;
 use App\Services\Matching\FilterResult;
 use App\Services\Matching\PlaceFilter;
+use App\Services\Places\DistrictParts;
 use App\Services\Places\FindPlaces;
 use App\Services\Places\Whereabouts;
 use Illuminate\Database\Eloquent\Collection;
@@ -26,7 +27,7 @@ function checkFlat(array $conditions, array $fields = [], ExchangeRates $rates =
     // The places need the directory, so they have their own test
     $search = (new Search($conditions))->setRelation('places', new Collection);
 
-    return (new FieldFilter($rates, new EuroTwoRoomDetector, new PlaceFilter(new FindPlaces, new Whereabouts(new FindPlaces))))->check($search, new Listing($fields + [
+    return (new FieldFilter($rates, new EuroTwoRoomDetector, new PlaceFilter(new FindPlaces, new Whereabouts(new FindPlaces), new DistrictParts)))->check($search, new Listing($fields + [
         'price' => 12000,
         'currency' => Currency::Uah,
         'rooms' => 2,
