@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\SearchStatus;
+use App\Enums\SourceName;
 use App\Models\Criterion;
 use App\Models\Decision;
 use App\Models\Listing;
@@ -58,6 +59,24 @@ it('resumes the search', function () {
 
     expect($this->search->refresh()->status)->toBe(SearchStatus::Active);
 });
+
+it('says how long the city will be read', function (int $unread, string $answer) {
+    $this->search->city->feeds()->create(['source' => SourceName::DimRia, 'params' => []]);
+    $this->search->city->feeds()->update(['baseline_at' => now()]);
+    $listing = ['source' => SourceName::DimRia, 'city_id' => $this->search->city_id];
+    Listing::factory()->count($unread)->create([...$listing, 'status' => 'pending']);
+    // it is read, and this one cannot be
+    Listing::factory()->create([...$listing, 'status' => 'active', 'last_checked_at' => now()]);
+    Listing::factory()->create([...$listing, 'status' => 'pending', 'check_failures' => 3]);
+    $this->search->update(['status' => SearchStatus::Paused]);
+
+    press("search:resume:{$this->id}")->assertReply('sendMessage', ['text' => $answer], 2);
+})->with([
+    'read' => [0, 'Перевіряю, що є зараз. Відповім за кілька хвилин.'],
+    'a few cards' => [3, 'Зараз збираю оголошення в цьому місті, це може тривати кілька хвилин. Що підходить, надсилатиму одразу.'],
+    'more' => [101, 'Зараз збираю оголошення в цьому місті, це може тривати до години. Що підходить, надсилатиму одразу.'],
+    'many' => [601, 'Зараз збираю оголошення в цьому місті, це може тривати кілька годин. Що підходить, надсилатиму одразу.'],
+]);
 
 it('asks before it deletes', function () {
     press("search:delete:{$this->id}")

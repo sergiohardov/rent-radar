@@ -5,6 +5,7 @@ namespace App\Telegram\Handlers;
 use App\Enums\SearchStatus;
 use App\Exceptions\OutdatedButton;
 use App\Jobs\ShowResults;
+use App\Models\City;
 use App\Models\Search;
 use App\Telegram\CurrentUser;
 use App\Telegram\Menu;
@@ -45,7 +46,7 @@ class MySearchHandler
         $search = $this->pressed($bot, $id);
         if (! $search->isPaused()) {
             Search::whereKey($search->id)->where('remaining', 0)->update(['remaining' => ShowResults::PAGE]);
-            $bot->sendMessage(__($search->city->isCollecting() ? 'search.collecting' : 'search.wait'));
+            $bot->sendMessage($this->whatIsNext($search->city, 'search.wait'));
         }
     }
 
@@ -57,7 +58,27 @@ class MySearchHandler
     public function resume(Nutgram $bot, string $id): void
     {
         $search = $this->switchTo(SearchStatus::Active, $bot, $id);
-        $bot->sendMessage(__($search->city->isCollecting() ? 'search.collecting' : 'search.checking'));
+        $bot->sendMessage($this->whatIsNext($search->city));
+    }
+
+    /**
+     * When the person asks for flats: how soon they will come.
+     *
+     * @param  string  $whenRead  what to say when all the listings of the city are read
+     */
+    public function whatIsNext(City $city, string $whenRead = 'search.checking'): string
+    {
+        if (! $city->isCollecting()) {
+            return __($whenRead);
+        }
+
+        $minutes = $city->minutesToCollect();
+
+        return __('search.collecting', ['time' => __('search.collecting_time.'.match (true) {
+            $minutes === null || $minutes > 60 => 'hours',
+            $minutes > 10 => 'hour',
+            default => 'minutes',
+        })]);
     }
 
     public function askToDelete(Nutgram $bot, string $id): void
