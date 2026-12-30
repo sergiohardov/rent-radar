@@ -12,6 +12,7 @@ use App\Models\PlaceAlias;
 use App\Models\Search;
 use App\Models\SearchPlace;
 use App\Services\Places\DistrictInText;
+use App\Services\Places\DistrictParts;
 use App\Services\Places\FindPlaces;
 use App\Services\Places\FoundPlaces;
 use App\Services\Places\PlaceName;
@@ -42,6 +43,7 @@ final class PlaceFilter
     public function __construct(
         private readonly FindPlaces $directory,
         private readonly Whereabouts $whereabouts,
+        private readonly DistrictParts $parts,
     ) {}
 
     /**
@@ -291,7 +293,9 @@ final class PlaceFilter
     {
         $text = PlaceName::latin("{$listing->title}\n{$listing->description}");
 
-        return $district->names->contains(fn (PlaceAlias $alias) => DistrictInText::isThere($alias->name, $text));
+        return $this->parts->of($district)->prepend($district)->contains(
+            fn (Place $one) => $one->names->contains(fn (PlaceAlias $alias) => DistrictInText::isThere($alias->name, $text)),
+        );
     }
 
     /**
@@ -330,6 +334,8 @@ final class PlaceFilter
         return match (true) {
             $found === null => null,
             $found->contains('id', $place->id) => $this->areNamesakes($found) ? true : null,
+            // "Чорна Гора" is in "Печерськ"
+            $this->parts->of($place)->contains(fn (Place $part) => $found->contains('id', $part->id)) => true,
             // "Приморський" is said of a flat in Аркадія too, and the other way round
             $found->contains(fn (Place $one) => $one->is_borough !== $place->is_borough) => null,
             default => false,

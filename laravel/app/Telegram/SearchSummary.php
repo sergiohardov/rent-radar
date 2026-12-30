@@ -3,9 +3,11 @@
 namespace App\Telegram;
 
 use App\Enums\EuroTwoRoomChoice;
+use App\Models\Place;
 use App\Models\Search;
 use App\Models\SearchCriterion;
 use App\Models\SearchPlace;
+use App\Services\Places\DistrictParts;
 use App\Services\Places\PlaceName;
 use App\Services\Places\Whereabouts;
 use Illuminate\Support\Collection;
@@ -18,6 +20,7 @@ final class SearchSummary
 {
     public function __construct(
         private readonly Whereabouts $whereabouts,
+        private readonly DistrictParts $parts,
     ) {}
 
     public function text(Search $search): string
@@ -31,8 +34,10 @@ final class SearchSummary
 
     /**
      * Only the conditions, the wishes and the places, also of a search that is not saved yet.
+     *
+     * @param  bool  $withParts  whether to say what a district includes
      */
-    public function details(Search $search): string
+    public function details(Search $search, bool $withParts = true): string
     {
         [$required, $optional] = $search->wishes->partition(fn (SearchCriterion $wish) => $wish->required);
 
@@ -40,7 +45,7 @@ final class SearchSummary
             implode("\n", $this->conditions($search)),
             $this->wishes(__('search.required'), $required),
             $this->wishes(__('search.optional'), $optional),
-            $this->places($search),
+            $this->places($search, $withParts),
         ])
             ->filter()
             ->implode("\n\n");
@@ -48,10 +53,11 @@ final class SearchSummary
 
     /**
      * The same without markup: the model reads it in place of a description when the person has not written one.
+     * What a district includes is not there: the person has not named it.
      */
     public function plain(Search $search): string
     {
-        return html_entity_decode(strip_tags($this->details($search)));
+        return html_entity_decode(strip_tags($this->details($search, withParts: false)));
     }
 
     /**
@@ -76,20 +82,38 @@ final class SearchSummary
         ];
     }
 
-    private function places(Search $search): ?string
+    private function places(Search $search, bool $withParts): ?string
     {
         if ($search->places->isEmpty()) {
             return null;
         }
 
-        $lines = $search->places->map(function (SearchPlace $place) {
-            $name = $this->placeName($place);
+        $lines = $search->places->map(function (SearchPlace $place) use ($search, $withParts) {
+            $parts = $withParts ? $this->partsOf($place, $search) : collect();
+            $name = $this->placeName($place)
+                .($parts->isEmpty() ? '' : __('search.places.with_parts', ['parts' => e($parts->implode(', '))]));
             $line = $place->wanted ? $name : __('search.places.except', ['place' => $name]);
 
             return '• '.($place->isFound() ? $line : __('search.places.skipped', ['place' => $line]));
         });
 
         return '<b>'.__('search.places.title')."</b>\n{$lines->implode("\n")}";
+    }
+
+    /**
+     * The names of the districts inside this one, without those the person does not want.
+     *
+     * @return Collection<int, string>
+     */
+    public function partsOf(SearchPlace $place, Search $search): Collection
+    {
+        if ($place->place === null || $place->reach() !== null) {
+            return collect();
+        }
+
+        $unwanted = $place->wanted ? $search->places->where('wanted', false)->pluck('place_id') : collect();
+
+        return $this->parts->of($place->place)->reject(fn (Place $part) => $unwanted->contains($part->id))->map(fn (Place $part) => $part->name)->values();
     }
 
     /**

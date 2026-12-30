@@ -321,3 +321,51 @@ it('shows the street in the preview of a search', function () {
         ->expectsOutputToContain('Rejected: 1 of 1')
         ->expectsOutputToContain('place');
 });
+
+describe('a district with others inside', function () {
+    beforeEach(function () {
+        $this->search->city->update(['name' => 'Київ']);
+        $this->pechersk = ($this->district)('Печерськ');
+        foreach (['Чорна Гора', 'Звіринець', 'Саперне Поле', 'Оболонь'] as $name) {
+            ($this->district)($name);
+        }
+        ($this->borough)('Печерський');
+        $this->unknown = fn (?string $district, array $around = [], string $text = ''): ?array => ($this->listed)([
+            'district' => $district, 'title' => null, 'description' => $text, 'nearby_districts' => ['districts' => $around, 'boroughs' => []],
+        ])?->unknown->all();
+        $this->others = [['Саперне Поле'], ['Оболонь'], ['Оболонь']];
+    });
+
+    it('takes their flats too', function (?string $district, array $around, string $text, ?array $unknown) {
+        ($this->wants)($this->pechersk, kind: PlaceKind::District);
+
+        expect(($this->unknown)($district, $around, $text))->toBe($unknown);
+    })->with([
+        'itself' => ['Печерськ', [], '', []],
+        'one inside' => ['Чорна Гора', [], '', []],
+        // Only next to it
+        'one that is not inside' => ['Саперне Поле', [['Оболонь'], ['Оболонь'], ['Оболонь']], '', null],
+        'a house around is in one inside' => ['Печерський', [['Оболонь'], ['Звіринець'], ['Оболонь']], '', [Condition::Place]],
+        'the owner names one inside' => ['Печерський', [['Оболонь'], ['Оболонь'], ['Оболонь']], 'Здам квартиру на Чорній Горі', [Condition::Place]],
+        'none' => ['Печерський', [['Оболонь'], ['Оболонь'], ['Оболонь']], '', null],
+    ]);
+
+    it('leaves out the one the person does not want', function () {
+        ($this->wants)($this->pechersk, kind: PlaceKind::District);
+        ($this->wants)(Place::where('name', 'Чорна Гора')->sole(), wanted: false, kind: PlaceKind::District);
+
+        expect(($this->unknown)('Чорна Гора'))->toBeNull()->and(($this->unknown)('Звіринець'))->toBe([]);
+    });
+
+    it('is left out with them', function () {
+        ($this->wants)($this->pechersk, wanted: false, kind: PlaceKind::District);
+
+        expect(($this->unknown)('Чорна Гора'))->toBeNull()->and(($this->unknown)('Оболонь'))->toBe([]);
+    });
+
+    it('is not taken when only the one inside is wanted', function () {
+        ($this->wants)(Place::where('name', 'Чорна Гора')->sole(), kind: PlaceKind::District);
+
+        expect(($this->unknown)('Печерськ', $this->others))->toBeNull()->and(($this->unknown)('Чорна Гора'))->toBe([]);
+    });
+});
