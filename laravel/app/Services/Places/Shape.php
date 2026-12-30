@@ -7,7 +7,7 @@ namespace App\Services\Places;
  */
 final readonly class Shape
 {
-    private const METRES_IN_DEGREE = 111_320;
+    public const METRES_IN_DEGREE = 111_320;
 
     /** A straight street has points only at its ends, so more of them are put between */
     private const STEP_METRES = 50;
@@ -27,6 +27,17 @@ final readonly class Shape
     public function join(self $other): self
     {
         return new self([...$this->lines, ...$other->lines]);
+    }
+
+    /**
+     * Between two points, without making shapes of them: around one flat there are up to two thousand.
+     *
+     * @param  array{float, float}  $point
+     * @param  array{float, float}  $other
+     */
+    public static function metres(array $point, array $other): float
+    {
+        return self::toNearest($point, [$other]);
     }
 
     /**

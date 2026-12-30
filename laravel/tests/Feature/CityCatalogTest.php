@@ -157,6 +157,23 @@ it('does not take a new point of a flat for a change of the listing', function (
     Queue::assertNotPushed(MatchListing::class);
 });
 
+it('writes the districts of the neighbours at every reading and does not take them for a change', function () {
+    Queue::fake();
+    $this->feed->forceFill(['baseline_at' => now()])->save();
+    $flat = Listing::factory()->for($this->city)->create(['external_id' => '11', 'status' => 'pending']);
+    $store = app(StoreListing::class);
+    $raw = (new DimRiaListingMapper)->map(['latitude' => 46.4825, 'longitude' => 30.7233] + $this->card);
+    $store->checked($this->feed, $flat, $raw);
+    expect($flat->refresh()->nearby_districts)->toBe(['districts' => [], 'boroughs' => []]);
+
+    Listing::factory()->for($this->city)->create(['latitude' => 46.4835, 'longitude' => 30.7233, 'district' => 'Центр']);
+    $this->travel(1)->day();
+    $store->checked($this->feed, $flat, $raw);
+
+    expect($flat->refresh()->nearby_districts['districts'])->toBe([['Центр']])->and($flat->last_changed_at)->toBeNull();
+    Queue::assertNotPushed(MatchListing::class);
+});
+
 it('keeps an addressed match for a waiting card older than the baseline', function () {
     Queue::fake();
     $this->feed->forceFill(['baseline_at' => now()])->save();

@@ -7,6 +7,7 @@ use App\Jobs\MatchListing;
 use App\Models\City;
 use App\Models\Feed;
 use App\Models\Listing;
+use App\Services\Places\Neighbours;
 use App\Services\Sources\OriginalKey;
 use App\Services\Sources\RawListing;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +20,10 @@ final class StoreListing
 {
     /** Each site is read by a process of its own. When two of them save at once, the database may stop one */
     private const ATTEMPTS = 3;
+
+    public function __construct(
+        private readonly Neighbours $neighbours,
+    ) {}
 
     /** A complete listing from the second site is already a successful check. */
     public function fromList(Feed $feed, RawListing $raw, bool $initial = false): bool
@@ -61,6 +66,8 @@ final class StoreListing
                 'status' => 'active', 'inactive_at' => null,
                 'next_check_at' => $listing->missing ? $at->copy()->addHour() : $at->copy()->addDay(),
                 'actualized_at' => $raw->actualizedAt?->utc(),
+                // Every day again: new flats come around
+                'nearby_districts' => $this->neighbours->districtsAround($listing),
                 'raw' => [],
             ])->save();
             if ($first || $changed) {
