@@ -211,7 +211,7 @@ class DraftHandler
         // An edited message cannot change the menu, and after a new search it still offers to create one
         $bot->sendMessage(
             __($draft->search_id === null ? 'draft.confirmed' : 'draft.change.done')
-                .(! $search->isPaused() && $search->city->isCollecting() ? "\n\n".__('search.collecting') : ''),
+                .($search->isPaused() ? '' : "\n\n".__($search->city->isCollecting() ? 'search.collecting' : 'search.checking')),
             reply_markup: Menu::keyboard(CurrentUser::of($bot)),
         );
     }

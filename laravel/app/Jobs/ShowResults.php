@@ -130,14 +130,14 @@ class ShowResults implements ShouldBeUnique, ShouldQueue
             if (! $current || $current->remaining !== $search->remaining || $current->started_at != $search->started_at) {
                 return;
             }
-            // Once for a page, before its first cards. And when the page has ended without any
-            if ($selected === [] || $search->remaining === self::PAGE) {
-                TellResults::dispatch($current, $count, $isCollecting);
-            }
             foreach ($selected as $listing) {
                 MatchListing::dispatch($listing->refresh(), $search->id, $search->started_at?->getTimestamp());
             }
             $current->update(['remaining' => $isCollecting ? $current->remaining - count($selected) : 0]);
+            // Once for a page, when it is over. In the queue it stands behind the cards
+            if ($current->remaining === 0) {
+                TellResults::dispatch($current, array_column($selected, 'id'), $count - count($selected), $isCollecting, $search->started_at?->getTimestamp());
+            }
             // After a full page some of the listings it has looked at are left for the next one
             if ($current->remaining > 0) {
                 Cache::add($wholePass, $startedAt, now()->addHours(self::WHOLE_PASS_HOURS));
