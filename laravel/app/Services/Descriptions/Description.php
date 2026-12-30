@@ -7,6 +7,7 @@ use App\Enums\Currency;
 use App\Enums\EuroTwoRoomChoice;
 use App\Enums\Housing;
 use App\Models\City;
+use App\Models\Criterion;
 use App\Models\Search;
 use App\Models\SearchCriterion;
 use App\Models\SearchPlace;
@@ -130,12 +131,12 @@ final readonly class Description
     {
         return (new Search($this->conditions()))
             ->setRelation('city', $city)
-            ->setRelation('wishes', new Collection(array_map(fn (DescribedWish $wish) => new SearchCriterion([
+            ->setRelation('wishes', new Collection(array_map(fn (DescribedWish $wish) => (new SearchCriterion([
                 'criterion_id' => $wish->criterionId,
                 'wish' => $wish->wish,
                 'expected' => $wish->expected,
                 'required' => $wish->required,
-            ]), $this->wishes)))
+            ]))->setRelation('criterion', new Criterion(['question' => $wish->question])), $this->wishes)))
             ->setRelation('places', $this->searchPlaces());
     }
 

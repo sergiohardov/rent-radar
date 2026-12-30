@@ -5,8 +5,8 @@ namespace App\Telegram;
 use App\Enums\Currency;
 use App\Enums\EditScreen;
 use App\Models\City;
+use App\Models\Search;
 use App\Models\SearchDraft;
-use App\Models\SearchPlace;
 use App\Services\Descriptions\DescribedWish;
 use App\Services\Descriptions\Description;
 use Illuminate\Support\Str;
@@ -64,7 +64,7 @@ final class ConditionsPanel
 
     public function __construct(
         private readonly DraftMessage $message,
-        private readonly SearchSummary $summary,
+        private readonly SearchInShort $short,
     ) {}
 
     /**
@@ -77,9 +77,9 @@ final class ConditionsPanel
             EditScreen::Rooms => __('conditions.rooms.ask'),
             EditScreen::Price => __('conditions.price.ask', [
                 // Not one of the offered ones
-                'example' => $this->money($this->current($draft)->currency === Currency::Uah ? 17500 : 450, $this->current($draft)->currency),
+                'example' => $this->short->money($this->current($draft)->currency === Currency::Uah ? 17500 : 450, $this->current($draft)->currency),
             ]),
-            EditScreen::Floor => __('conditions.floor.ask', ['now' => $this->floorText($this->current($draft))]),
+            EditScreen::Floor => __('conditions.floor.ask', ['now' => $this->short->floor($this->search($draft))]),
             EditScreen::Area => __('conditions.area.ask'),
             EditScreen::City => __('conditions.city.ask')
                 .($this->current($draft)->places === [] ? '' : "\n\n".__('conditions.city.places_go')),
@@ -91,7 +91,7 @@ final class ConditionsPanel
     public function buttons(SearchDraft $draft, EditScreen $screen): InlineKeyboardMarkup
     {
         $current = $this->current($draft);
-        $texts = $this->texts($current);
+        $texts = $this->short->conditions($this->search($draft));
         $back = [$this->button(__('conditions.back'), "draft:conditions:{$draft->id}")];
 
         $rows = match ($screen) {
@@ -106,7 +106,7 @@ final class ConditionsPanel
                 ),
                 ...$this->pair(
                     $this->condition($draft, EditScreen::City, __('conditions.city.label', ['city' => $draft->city?->name])),
-                    $this->condition($draft, EditScreen::Places, $this->placesInShort($this->placeNames($draft, $current))),
+                    $this->condition($draft, EditScreen::Places, $this->placesOnButton($this->short->placeNames($this->search($draft)))),
                 ),
                 [$this->condition($draft, EditScreen::Wishes, $current->wishes === []
                     ? __('conditions.wishes.any')
@@ -118,7 +118,7 @@ final class ConditionsPanel
             EditScreen::Floor => [...$this->floorRows($draft, $current), $back],
             EditScreen::Area => [...$this->areaRows($draft, $current), $back],
             EditScreen::City => [...$this->cityRows($draft), $back],
-            EditScreen::Places => [...$this->placeRows($draft, $current), $back],
+            EditScreen::Places => [...$this->placeRows($draft), $back],
             EditScreen::Wishes => [...$this->wishRows($draft, $current), $back],
         };
 
@@ -227,79 +227,10 @@ final class ConditionsPanel
 
     private function conditionsText(SearchDraft $draft): string
     {
-        $changes = $this->changes($draft);
+        // A new search has no old values to compare with
+        $changes = $draft->search === null ? null : $this->short->changes($draft->search, $this->search($draft));
 
-        return __('conditions.ask').($changes === [] ? '' : "\n\n<b>".__('conditions.changes')."</b>\n".implode("\n", $changes));
-    }
-
-    /**
-     * "• Ціна: до 15 000 грн → до 18 000 грн". A new search has no old values to compare with.
-     *
-     * @return list<string>
-     */
-    private function changes(SearchDraft $draft): array
-    {
-        if ($draft->search === null || $draft->city === null) {
-            return [];
-        }
-
-        $was = $this->summary->conditions($draft->search);
-        $now = $this->summary->conditions($this->current($draft)->search($draft->city));
-
-        [$oldTexts, $newTexts] = [$this->texts(Description::of($draft->search)), $this->texts($this->current($draft))];
-
-        $changes = [];
-        foreach (array_diff_assoc($now, $was) as $condition => $line) {
-            $isOnButton = ($oldTexts[$condition] ?? null) !== ($newTexts[$condition] ?? null);
-            // The same words as on the button. "Without euro two-room flats" is only in the summary
-            [$from, $to] = $isOnButton ? [$oldTexts[$condition], $newTexts[$condition]] : [$was[$condition], $line];
-
-            $changes[] = "• {$from} → ".Str::after($to, ': ');
-        }
-
-        [$oldPlaces, $newPlaces] = [$this->placeNames($draft, Description::of($draft->search)), $this->placeNames($draft, $this->current($draft))];
-        if ($oldPlaces !== $newPlaces) {
-            // The names came from the person
-            $changes[] = e('• '.$this->placesText($oldPlaces).' → '.Str::after($this->placesText($newPlaces), ': '));
-        }
-
-        return [...$changes, ...$this->wishChanges(Description::of($draft->search)->wishes, $this->current($draft)->wishes)];
-    }
-
-    /**
-     * "• Можна з котом: обов'язково → бажано", "• Є балкон: додано, бажано", "• Є ліфт: прибрано".
-     *
-     * @param  list<DescribedWish>  $old
-     * @param  list<DescribedWish>  $new
-     * @return list<string>
-     */
-    private function wishChanges(array $old, array $new): array
-    {
-        // The other answer to the same question is another wish: without furniture, not with it
-        $byMeaning = fn (array $wishes) => array_column(array_map(
-            fn (DescribedWish $wish) => [Str::lower($wish->question).$wish->expected->value, $wish], $wishes,
-        ), 1, 0);
-        [$old, $new] = [$byMeaning($old), $byMeaning($new)];
-
-        $changes = [];
-        foreach ($old + $new as $meaning => $wish) {
-            [$was, $now] = [$old[$meaning] ?? null, $new[$meaning] ?? null];
-            if ($was?->required === $now?->required) {
-                continue;
-            }
-
-            $changes[] = '• '.__('conditions.wishes.changes.'.match (true) {
-                $was === null => 'added',
-                $now === null => 'removed',
-                default => 'importance',
-            }, [
-                'wish' => e($wish->wish),
-                'was' => $was === null ? '' : $this->importanceText($was),
-                'now' => $now === null ? '' : $this->importanceText($now),
-            ]);
-        }
-
-        return $changes;
+        return __('conditions.ask').($changes === null ? '' : "\n\n{$changes}");
     }
 
     /**
@@ -359,7 +290,7 @@ final class ConditionsPanel
 
         $prices = array_map(fn (int $price) => $this->button(
             // Everybody knows the hryvnia, and three buttons with its sign do not fit in a row
-            $isInHryvnias ? $this->number($price) : $this->money($price, $current->currency),
+            $isInHryvnias ? $this->short->number($price) : $this->short->money($price, $current->currency),
             "{$action}:{$price}",
             isChosen: $price === $current->priceMax,
         ), $this->prices($current->currency));
@@ -425,10 +356,10 @@ final class ConditionsPanel
     /**
      * @return list<list<InlineKeyboardButton>>
      */
-    private function placeRows(SearchDraft $draft, Description $current): array
+    private function placeRows(SearchDraft $draft): array
     {
         $rows = [];
-        foreach ($this->placeNames($draft, $current) as $number => $name) {
+        foreach ($this->short->placeNames($this->search($draft)) as $number => $name) {
             $rows[] = [$this->button(
                 __('conditions.places.remove', ['place' => $name]), "draft:drop-place:{$draft->id}:{$draft->version()}:{$number}",
             )];
@@ -444,7 +375,7 @@ final class ConditionsPanel
     {
         $rows = [];
         foreach ($current->wishes as $number => $wish) {
-            $importance = $this->importanceText($wish);
+            $importance = $this->short->importance($wish->required);
             $text = fn (string $name) => __('conditions.wishes.button', ['wish' => $name, 'importance' => $importance]);
             // One sign is for "…"
             $room = self::ROW - mb_strlen($text('')) - 1;
@@ -458,46 +389,17 @@ final class ConditionsPanel
         return $rows;
     }
 
-    private function importanceText(DescribedWish $wish): string
-    {
-        return __("conditions.wishes.importance.{$this->importance($wish)}");
-    }
-
-    /**
-     * Without markup: a button takes none.
-     *
-     * @return list<string> in the order of the search
-     */
-    private function placeNames(SearchDraft $draft, Description $description): array
-    {
-        assert($draft->city !== null);
-
-        return array_values($description->search($draft->city)->places->map(function (SearchPlace $place) {
-            $name = html_entity_decode($this->summary->placeName($place), ENT_QUOTES);
-
-            return $place->wanted ? $name : __('conditions.places.except', ['place' => $name]);
-        })->all());
-    }
-
-    /**
-     * @param  list<string>  $names
-     */
-    private function placesText(array $names): string
-    {
-        return __('conditions.places.label', ['places' => $names === [] ? __('conditions.places.any') : implode(', ', $names)]);
-    }
-
     /**
      * On a button, where a long list would be cut in the middle of a name.
      *
      * @param  list<string>  $names
      */
-    private function placesInShort(array $names): string
+    private function placesOnButton(array $names): string
     {
-        $text = $this->placesText($names);
+        $text = $this->short->places($names);
 
         return count($names) > 1 && mb_strlen($text) > self::ROW
-            ? $this->placesText([__('conditions.places.more', ['place' => $names[0], 'count' => count($names) - 1])])
+            ? $this->short->places([__('conditions.places.more', ['place' => $names[0], 'count' => count($names) - 1])])
             : $text;
     }
 
@@ -525,63 +427,6 @@ final class ConditionsPanel
     private function prices(Currency $currency): array
     {
         return $currency === Currency::Uah ? self::PRICES_IN_HRYVNIAS : self::PRICES;
-    }
-
-    /**
-     * What is on the buttons of the conditions.
-     *
-     * @return array{rooms: string, price: string, floor: string, area: string} by the same keys as in SearchSummary
-     */
-    private function texts(Description $current): array
-    {
-        return [
-            'rooms' => $this->range('rooms', $current->roomsMin, $current->roomsMax),
-            'price' => $current->priceMax === null
-                ? __('conditions.price.any')
-                : __('conditions.price.max', ['price' => $this->money($current->priceMax, $current->currency)]),
-            'floor' => __('conditions.floor.label', ['floor' => $this->floorText($current)]),
-            'area' => $this->range('area', $current->areaMin, $current->areaMax),
-        ];
-    }
-
-    /**
-     * "до 9, не перший, не останній"
-     */
-    private function floorText(Description $current): string
-    {
-        // "Not the first" is from the second one, and people say the former
-        $isNotFirst = $current->floorMin === 2 && $current->floorMax !== 2;
-        $min = $isNotFirst ? null : $current->floorMin;
-
-        return collect([
-            $min !== null || $current->floorMax !== null ? $this->range('floor', $min, $current->floorMax) : null,
-            $isNotFirst ? __('conditions.floor.not_first') : null,
-            $current->notLastFloor ? __('conditions.floor.not_last') : null,
-        ])->filter()->implode(', ') ?: __('conditions.floor.any');
-    }
-
-    /**
-     * @param  string  $condition  a key in lang/uk/conditions.php with a text for every case
-     */
-    private function range(string $condition, ?int $min, ?int $max): string
-    {
-        return __("conditions.{$condition}.".match (true) {
-            $min === null && $max === null => 'any',
-            $min === null => 'max',
-            $max === null => 'min',
-            $min === $max => 'exact',
-            default => 'between',
-        }, ['min' => $min, 'max' => $max]);
-    }
-
-    private function money(int $amount, Currency $currency): string
-    {
-        return "{$this->number($amount)} {$currency->sign()}";
-    }
-
-    private function number(int $value): string
-    {
-        return number_format($value, thousands_separator: ' ');
     }
 
     /**
@@ -624,5 +469,12 @@ final class ConditionsPanel
         assert($current !== null);
 
         return $current;
+    }
+
+    private function search(SearchDraft $draft): Search
+    {
+        assert($draft->city !== null);
+
+        return $this->current($draft)->search($draft->city);
     }
 }
