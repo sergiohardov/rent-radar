@@ -58,6 +58,47 @@ it('measures from a landmark to the street', function (array $listing, ?array $u
     expect(($this->unknown)($listing))->toBe($unknown);
 })->with('streets');
 
+describe('the point of the house', function () {
+    beforeEach(function () {
+        $this->at = fn (int $north, int $east): array => array_combine(['latitude', 'longitude'], at($north, $east));
+    });
+
+    it('is where the flat is, not all of its street', function (array $listing, array $point, ?array $unknown) {
+        ($this->wants)(['place_id' => $this->park->id, 'radius' => 1000]);
+
+        expect(($this->unknown)([...$listing, ...($this->at)(...$point)]))->toBe($unknown);
+    })->with([
+        'the near part of a long street' => [['street' => 'Довга вулиця'], [300, 200], []],
+        'the far part of it' => [['street' => 'Довга вулиця'], [300, 3000], null],
+        'the site names a street that is not on the map' => [['street' => 'Нова вулиця'], [500, 0], []],
+        'no street at all' => [['street' => null], [5000, 0], null],
+        'a complex is known only by its street' => [['complex' => 'ЖК Сезам'], [4500, 0], null],
+    ]);
+
+    it('is not believed when it is far from the street the site names', function (string $street, array $point, ?array $unknown) {
+        ($this->wants)(['place_id' => $this->park->id, 'radius' => 1000]);
+
+        expect(($this->unknown)(['street' => $street, ...($this->at)(...$point)]))->toBe($unknown);
+    })->with([
+        'the street is near' => ['Близька вулиця', [5000, 0], []],
+        'the street is far' => ['Далека вулиця', [0, 0], null],
+        'the street is long, and the rest is not known' => ['Довга вулиця', [5000, 0], [Condition::Place]],
+    ]);
+
+    it('tells the part of a street near a place the person does not want', function (int $east, ?array $unknown) {
+        ($this->wants)(['place_id' => $this->park->id, 'radius' => 1000, 'wanted' => false]);
+
+        expect(($this->unknown)(['street' => 'Довга вулиця', ...($this->at)(300, $east)]))->toBe($unknown);
+    })->with(['near it' => [0, null], 'far from it' => [3000, []]]);
+
+    it('does not matter on the wanted street itself', function () {
+        $long = Place::firstWhere('name', 'Довга вулиця');
+        ($this->wants)(['place_id' => $long->id, 'kind' => PlaceKind::Street, 'radius' => 500]);
+
+        expect(($this->unknown)(['street' => 'Довга вулиця', ...($this->at)(1200, 0)]))->toBe([]);
+    });
+});
+
 it('looks a kilometre around a landmark chosen for another kind of place', function () {
     ($this->wants)(['place_id' => $this->park->id, 'kind' => PlaceKind::District]);
 
