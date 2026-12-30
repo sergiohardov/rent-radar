@@ -473,8 +473,9 @@ final class ConditionsPanel
 
     private function search(SearchDraft $draft): Search
     {
-        assert($draft->city !== null);
+        $search = $draft->asSearch();
+        assert($search !== null);
 
-        return $this->current($draft)->search($draft->city);
+        return $search;
     }
 }

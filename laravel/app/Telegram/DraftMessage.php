@@ -4,6 +4,7 @@ namespace App\Telegram;
 
 use App\Enums\DraftStep;
 use App\Models\City;
+use App\Models\Search;
 use App\Models\SearchDraft;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
@@ -18,9 +19,13 @@ final class DraftMessage
 
     public function __construct(
         private readonly SearchSummary $summary,
+        private readonly SearchInShort $short,
     ) {}
 
-    public function text(SearchDraft $draft): string
+    /**
+     * @param  Search|null  $before  how it was before the last message, for a new search: it has nothing else to compare with
+     */
+    public function text(SearchDraft $draft, ?Search $before = null): string
     {
         return match ($draft->step()) {
             DraftStep::Describe => __('draft.ask', ['max' => SearchDraft::MAX_LENGTH]),
@@ -28,7 +33,7 @@ final class DraftMessage
             DraftStep::Change => $this->changeQuestion($draft),
             DraftStep::City => $this->cityQuestion($draft),
             DraftStep::Place => $this->placeQuestion($draft),
-            DraftStep::Confirm => $this->understood($draft),
+            DraftStep::Confirm => $this->understood($draft, $draft->search ?? $before),
         };
     }
 
@@ -124,14 +129,17 @@ final class DraftMessage
         return $rows;
     }
 
-    private function understood(SearchDraft $draft): string
+    private function understood(SearchDraft $draft, ?Search $was): string
     {
         $description = $draft->description;
-        assert($description !== null && $draft->city !== null);
+        $search = $draft->asSearch();
+        assert($description !== null && $search !== null);
 
         return collect([
+            // The message with the old values is deleted, so this one says what is different
+            $was === null ? null : $this->short->changes($was, $search),
             '<b>'.__('draft.understood').'</b>',
-            $this->summary->details($description->search($draft->city)),
+            $this->summary->details($search),
             $description->places === [] ? __('draft.whole_city') : null,
             $description->unclear !== [] ? __('draft.unclear', ['what' => e(implode('; ', $description->unclear))]) : null,
             __('draft.confirm'),

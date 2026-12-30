@@ -23,8 +23,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property Description|null $description how the model understood it
  * @property int|null $city_id
  * @property-read City|null $city
+ * @property int|null $telegram_message_id where the bot shows this draft now
  */
-#[Fillable(['search_id', 'text', 'description', 'city_id'])]
+#[Fillable(['search_id', 'text', 'description', 'city_id', 'telegram_message_id'])]
 class SearchDraft extends Model
 {
     /** @use HasFactory<SearchDraftFactory> */
@@ -113,6 +114,14 @@ class SearchDraft extends Model
     public function current(): ?Description
     {
         return $this->description ?? ($this->search === null ? null : Description::of($this->search));
+    }
+
+    /**
+     * The search as it would be with these conditions. It is not saved.
+     */
+    public function asSearch(): ?Search
+    {
+        return $this->canBeEdited() && $this->city !== null ? $this->current()?->search($this->city) : null;
     }
 
     /**

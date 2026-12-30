@@ -203,7 +203,7 @@ it('asks about one street at a time and never twice', function () {
 
     // a correction makes the model read all of it again
     modelUnderstands(FakeDescriptionReader::description(priceMax: 17000, places: [named('Нафтовиків'), named('Сезам')]));
-    say('до 17')->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), '<b>Зрозумів так</b>')
+    say('до 17')->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), "<b>Зміни:</b>\n• Ціна: будь-яка → до 17 000 грн\n\n<b>Зрозумів так</b>")
         && str_contains($request->getRaw('text'), '• вулиця Нафтовиків'), 1);
 });
 
