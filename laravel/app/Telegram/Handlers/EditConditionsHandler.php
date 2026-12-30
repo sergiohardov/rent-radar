@@ -3,8 +3,10 @@
 namespace App\Telegram\Handlers;
 
 use App\Enums\EditScreen;
+use App\Models\City;
 use App\Models\SearchDraft;
 use App\Services\Descriptions\Description;
+use App\Services\Descriptions\MentionedPlace;
 use App\Telegram\ConditionsPanel;
 use App\Telegram\PressedMessage;
 use App\Telegram\SearchSummary;
@@ -43,17 +45,17 @@ class EditConditionsHandler
 
     public function rooms(Nutgram $bot, string $id, string $rooms): void
     {
-        $this->change($bot, $id, fn (Description $current) => $this->panel->withRooms($current, $rooms));
+        $this->put($bot, $id, fn (Description $current) => $this->panel->withRooms($current, $rooms));
     }
 
     public function price(Nutgram $bot, string $id, string $price): void
     {
-        $this->change($bot, $id, fn (Description $current) => $this->panel->withPrice($current, $price));
+        $this->put($bot, $id, fn (Description $current) => $this->panel->withPrice($current, $price));
     }
 
     public function floor(Nutgram $bot, string $id, string $floor): void
     {
-        $this->change(
+        $this->put(
             $bot, $id, fn (Description $current) => $this->panel->withFloor($current, $floor),
             then: $floor === ConditionsPanel::NO_LIMIT ? EditScreen::Conditions : EditScreen::Floor,
         );
@@ -61,12 +63,61 @@ class EditConditionsHandler
 
     public function area(Nutgram $bot, string $id, string $area): void
     {
-        $this->change($bot, $id, fn (Description $current) => $this->panel->withArea($current, $area));
+        $this->put($bot, $id, fn (Description $current) => $this->panel->withArea($current, $area));
     }
 
     /**
-     * @param  Closure(Description): Description  $change  gives the same conditions when there is nothing to change
+     * The places stay in the city they are in.
+     */
+    public function city(Nutgram $bot, string $id, string $cityId): void
+    {
+        $city = City::searchable()->find($cityId);
+
+        $this->change($bot, $id, function (SearchDraft $draft, Description $was) use ($city) {
+            if ($city === null || $city->id === $draft->city_id) {
+                return;
+            }
+
+            $now = $was->inCity($city);
+            $before = $this->words($draft, $was);
+            $draft->city()->associate($city);
+            $draft->edit($now, $before, [...$this->words($draft, $now), ...$this->removedPlaces($was, $now)]);
+        });
+    }
+
+    /**
+     * @param  string  $version  of the draft under which the button was: the numbers were others there
+     */
+    public function dropPlace(Nutgram $bot, string $id, string $version, string $number): void
+    {
+        $this->change($bot, $id, function (SearchDraft $draft, Description $was) use ($version, $number) {
+            $now = $was->withoutPlace((int) $number);
+
+            if ($draft->version() === $version && $now->places !== $was->places) {
+                $draft->edit($now, [], $this->removedPlaces($was, $now));
+            }
+        });
+    }
+
+    /**
+     * Changes a condition that is a column of the search.
+     *
+     * @param  Closure(Description): Description  $with  gives the same conditions when there is nothing to change
      * @param  EditScreen  $then  what to show after it
+     */
+    private function put(Nutgram $bot, string $id, Closure $with, EditScreen $then = EditScreen::Conditions): void
+    {
+        $this->change($bot, $id, function (SearchDraft $draft, Description $was) use ($with) {
+            $now = $with($was);
+
+            if ($now->conditions() !== $was->conditions()) {
+                $draft->edit($now, $this->words($draft, $was), $this->words($draft, $now));
+            }
+        }, $then);
+    }
+
+    /**
+     * @param  Closure(SearchDraft, Description): void  $change  gets the draft and its present conditions
      */
     private function change(Nutgram $bot, string $id, Closure $change, EditScreen $then = EditScreen::Conditions): void
     {
@@ -81,11 +132,7 @@ class EditConditionsHandler
 
             $was = $draft->current();
             assert($was !== null);
-            $now = $change($was);
-
-            if ($now->conditions() !== $was->conditions()) {
-                $draft->edit($now, $this->words($draft, $was), $this->words($draft, $now));
-            }
+            $change($draft, $was);
         });
 
         $draft = $draft->fresh();
@@ -107,6 +154,21 @@ class EditConditionsHandler
         // Cards wait while the person is busy with the search, see User::isBusyWithSearch()
         $draft->touch();
         PressedMessage::edit($bot, $this->panel->text($draft, $screen), $this->panel->buttons($draft, $screen));
+    }
+
+    /**
+     * What the text of the search says about the places that have gone. The model reads all of it at the next
+     * correction in words, and "Аркадія" at its beginning would come back.
+     *
+     * @return array<string, string>
+     */
+    private function removedPlaces(Description $was, Description $now): array
+    {
+        $gone = array_filter($was->places, fn (MentionedPlace $place) => ! in_array($place, $now->places, true));
+
+        return $gone === [] ? [] : ['places' => __('conditions.places.removed', [
+            'places' => implode(', ', array_map(fn (MentionedPlace $place) => "«{$place->mention}»", $gone)),
+        ])];
     }
 
     /**

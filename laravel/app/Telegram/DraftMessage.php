@@ -14,7 +14,7 @@ use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
 final class DraftMessage
 {
     /** Buttons under the question about the city. The rest of the cities can be written */
-    private const CITIES = 6;
+    public const CITIES = 6;
 
     public function __construct(
         private readonly SearchSummary $summary,

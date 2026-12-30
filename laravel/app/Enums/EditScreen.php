@@ -13,4 +13,6 @@ enum EditScreen: string
     case Price = 'price';
     case Floor = 'floor';
     case Area = 'area';
+    case City = 'city';
+    case Places = 'places';
 }

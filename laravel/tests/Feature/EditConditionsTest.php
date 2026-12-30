@@ -2,9 +2,13 @@
 
 use App\Enums\Currency;
 use App\Enums\EuroTwoRoomChoice;
+use App\Enums\PlaceKind;
+use App\Models\City;
+use App\Models\Place;
 use App\Models\Search;
 use App\Models\SearchDraft;
 use App\Models\User;
+use App\Services\Descriptions\MentionedPlace;
 use Tests\Fakes\FakeDescriptionReader;
 
 // Every condition is a button with its present value, and behind it there are only its own values
@@ -23,6 +27,15 @@ beforeEach(function () {
 
         return SearchDraft::sole();
     };
+    // Places of the directory, and the search looks in them
+    $this->looksIn = function (string ...$names): array {
+        return array_map(function (string $name) {
+            $place = Place::factory()->for($this->odesa)->create(['name' => $name, 'kind' => PlaceKind::District]);
+            $this->search->places()->create(['place_id' => $place->id, 'kind' => PlaceKind::District, 'mention' => $name, 'wanted' => true]);
+
+            return $place;
+        }, $names);
+    };
 });
 
 it('shows every condition with its present value', function () {
@@ -38,6 +51,8 @@ it('shows every condition with its present value', function () {
                 'Ціна: до 15 000 грн' => "draft:condition:{$draft->id}:price",
                 'Поверх: будь-який' => "draft:condition:{$draft->id}:floor",
                 'Площа: будь-яка' => "draft:condition:{$draft->id}:area",
+                'Місто: Одеса' => "draft:condition:{$draft->id}:city",
+                'Місця: усе місто' => "draft:condition:{$draft->id}:places",
                 'Закрити' => "draft:cancel:{$draft->id}",
             ], 1);
 });
@@ -81,8 +96,8 @@ it('gives a long value a row of its own, as Telegram cuts it', function (array $
         return array_map(fn (array $row) => count($row), $keyboard) === $rows;
     }, 1);
 })->with([
-    'short' => [['floor_max' => 9], [2, 2, 1]],
-    'long' => [['floor_min' => 2, 'floor_max' => 9, 'not_last_floor' => true], [2, 1, 1, 1]],
+    'short' => [['floor_max' => 9], [2, 2, 2, 1]],
+    'long' => [['floor_min' => 2, 'floor_max' => 9, 'not_last_floor' => true], [2, 1, 1, 2, 1]],
 ]);
 
 it('offers only the values of the condition', function () {
@@ -250,6 +265,8 @@ it('goes back with the value and says what has changed, and the search waits for
                 'Ціна: до 18 000 грн' => "draft:condition:{$draft->id}:price",
                 'Поверх: будь-який' => "draft:condition:{$draft->id}:floor",
                 'Площа: будь-яка' => "draft:condition:{$draft->id}:area",
+                'Місто: Одеса' => "draft:condition:{$draft->id}:city",
+                'Місця: усе місто' => "draft:condition:{$draft->id}:places",
                 'Зберегти' => "draft:confirm:{$draft->id}:{$draft->fresh()->version()}",
                 'Скасувати' => "draft:cancel:{$draft->id}",
             ], 1);
@@ -303,7 +320,7 @@ it('changes a new search before it is created', function () {
     // there is no old value to compare with, and a new search can be saved at once
     press("draft:set-rooms:{$draft->id}:1")
         ->assertRaw(fn ($request) => ! str_contains($request->getRaw('text'), 'Зміни')
-            && array_keys(buttonsIn($request)) === ['Кімнати: 1', 'Ціна: будь-яка', 'Поверх: будь-який', 'Площа: будь-яка', 'Зберегти', 'Скасувати'], 1);
+            && array_keys(buttonsIn($request)) === ['Кімнати: 1', 'Ціна: будь-яка', 'Поверх: будь-який', 'Площа: будь-яка', 'Місто: Одеса', 'Місця: усе місто', 'Зберегти', 'Скасувати'], 1);
     press("draft:confirm:{$draft->id}:{$draft->refresh()->version()}");
 
     expect(Search::sole()->only('rooms_min', 'rooms_max'))->toBe(['rooms_min' => 1, 'rooms_max' => 1]);
@@ -343,7 +360,7 @@ it('shows the present step when the button is under an old message', function (s
     press(sprintf($button, $draft->id))
         ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'У якому місті шукати?'), 1);
     expect($draft->refresh()->text)->toBe('Двушка');
-})->with(['draft:conditions:%d', 'draft:condition:%d:price', 'draft:set-rooms:%d:3', 'draft:set-price:%d:any', 'draft:set-floor:%d:9', 'draft:set-area:%d:40']);
+})->with(['draft:conditions:%d', 'draft:condition:%d:price', 'draft:set-rooms:%d:3', 'draft:set-price:%d:any', 'draft:set-floor:%d:9', 'draft:set-area:%d:40', 'draft:set-city:%d:1', 'draft:drop-place:%d:abc:0']);
 
 it('does not let one person change the draft of another', function () {
     $draft = ($this->startChange)();
@@ -363,4 +380,142 @@ it('keeps cards waiting while the person presses the buttons', function () {
     $this->travel(4)->minutes();
 
     expect($this->user->isBusyWithSearch())->toBeTrue();
+});
+
+describe('the places', function () {
+    it('names them on the button', function (array $places, string $button) {
+        ($this->looksIn)(...$places);
+        $draft = ($this->startChange)();
+
+        press("draft:conditions:{$draft->id}")
+            ->assertRaw(fn ($request) => isset(buttonsIn($request)[$button]), 1);
+    })->with([
+        'one' => [['Аркадія'], 'Місця: Аркадія'],
+        'two' => [['Аркадія', 'Таїрова'], 'Місця: Аркадія, Таїрова'],
+        // Telegram would cut it in the middle of a name
+        'many' => [['Аркадія', 'Таїрова', 'Великий Фонтан', 'Селище Котовського'], 'Місця: Аркадія і ще 3'],
+    ]);
+
+    it('offers to remove each of them and says how to add one', function () {
+        ($this->looksIn)('Аркадія');
+        $park = Place::factory()->for($this->odesa)->create(['name' => 'Парк Перемоги', 'kind' => PlaceKind::Landmark]);
+        $this->search->places()->create(['place_id' => $park->id, 'kind' => PlaceKind::Landmark, 'mention' => 'Парк Перемоги', 'wanted' => true, 'radius' => 1000]);
+        $this->search->places()->create(['kind' => PlaceKind::Street, 'mention' => 'Нова & Стара', 'wanted' => false]);
+        $draft = ($this->startChange)();
+
+        press("draft:condition:{$draft->id}:places")
+            ->assertRaw(fn ($request) => $request->getRaw('text') === "Де саме шукати?\n\nЩоб додати місце, напишіть район, вулицю чи ЖК або надішліть точку на карті: скріпка, потім «Геопозиція»."
+                && buttonsIn($request) === [
+                    'Прибрати: Аркадія' => "draft:drop-place:{$draft->id}:{$draft->version()}:0",
+                    'Прибрати: Парк Перемоги, до 1 км навколо' => "draft:drop-place:{$draft->id}:{$draft->version()}:1",
+                    'Прибрати: крім Нова & Стара' => "draft:drop-place:{$draft->id}:{$draft->version()}:2",
+                    '‹ Назад' => "draft:conditions:{$draft->id}",
+                ], 1);
+    });
+
+    it('removes one and tells the model, or it would come back with the next words', function () {
+        [, $tairova] = ($this->looksIn)('Аркадія', 'Таїрова');
+        $draft = ($this->startChange)();
+
+        press("draft:drop-place:{$draft->id}:{$draft->version()}:0")
+            ->assertRaw(fn ($request) => str_ends_with($request->getRaw('text'), "<b>Зміни:</b>\n• Місця: Аркадія, Таїрова → Таїрова")
+                && isset(buttonsIn($request)['Місця: Таїрова']), 1);
+        expect($draft->refresh()->text)->toBe("Двушка в Одессе до 15к\nВиправлення: прибрати місця: «Аркадія»")
+            ->and($this->search->refresh()->places)->toHaveCount(2);
+
+        press("draft:confirm:{$draft->id}:{$draft->version()}");
+
+        expect($this->search->refresh()->places->pluck('place_id')->all())->toBe([$tairova->id]);
+    });
+
+    it('looks in the whole city without the last one', function () {
+        ($this->looksIn)('Аркадія');
+        $draft = ($this->startChange)();
+
+        press("draft:drop-place:{$draft->id}:{$draft->version()}:0")
+            ->assertRaw(fn ($request) => str_ends_with($request->getRaw('text'), '• Місця: Аркадія → усе місто'), 1);
+    });
+
+    it('removes a place under all the names the person has used', function () {
+        [$kotovskogo] = ($this->looksIn)('Селище Котовського');
+        $place = fn (string $mention) => (new MentionedPlace($mention, null, true))->settled($kotovskogo->id);
+        $draft = ($this->startChange)();
+        $draft->update(['description' => FakeDescriptionReader::description(places: [$place('Поскот'), $place('посёлок Котовского')])]);
+
+        press("draft:condition:{$draft->id}:places")
+            ->assertRaw(fn ($request) => array_keys(buttonsIn($request)) === ['Прибрати: Селище Котовського (Поскот)', '‹ Назад'], 1);
+        press("draft:drop-place:{$draft->id}:{$draft->version()}:0");
+
+        expect($draft->refresh()->description->places)->toBe([])
+            ->and($draft->text)->toEndWith('Виправлення: прибрати місця: «Поскот», «посёлок Котовского»');
+    });
+
+    it('does not remove another place by an old button', function () {
+        ($this->looksIn)('Аркадія', 'Таїрова');
+        $draft = ($this->startChange)();
+        $old = $draft->version();
+        press("draft:drop-place:{$draft->id}:{$old}:0");
+
+        // the second quick press: "Таїрова" is the first one now
+        press("draft:drop-place:{$draft->id}:{$old}:0");
+        press("draft:drop-place:{$draft->id}:{$draft->refresh()->version()}:7");
+
+        expect($draft->refresh()->description->places)->toHaveCount(1);
+    });
+
+    it('does not take the words of the person for markup', function () {
+        $this->search->places()->create(['kind' => PlaceKind::Street, 'mention' => '<b>Нова', 'wanted' => true]);
+        $draft = ($this->startChange)();
+
+        press("draft:drop-place:{$draft->id}:{$draft->version()}:0")
+            ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), '• Місця: &lt;b&gt;Нова → усе місто'), 1);
+    });
+});
+
+describe('the city', function () {
+    beforeEach(function () {
+        $this->kyiv = cityWithFeed('Київ');
+        // the bot does not search there yet
+        City::factory()->create(['name' => 'Львів']);
+    });
+
+    it('offers the cities and warns about the places', function () {
+        $draft = ($this->startChange)();
+        press("draft:condition:{$draft->id}:city")
+            ->assertRaw(fn ($request) => $request->getRaw('text') === "У якому місті шукати?\n\nІнше місто просто напишіть."
+                && buttonsIn($request) === [
+                    'Київ' => "draft:set-city:{$draft->id}:{$this->kyiv->id}",
+                    '✓ Одеса' => "draft:set-city:{$draft->id}:{$this->odesa->id}",
+                    '‹ Назад' => "draft:conditions:{$draft->id}",
+                ], 1);
+
+        ($this->looksIn)('Аркадія');
+        press("draft:condition:{$draft->id}:city")
+            ->assertRaw(fn ($request) => str_ends_with($request->getRaw('text'), 'Якщо обрати інше місто, місця з пошуку зникнуть.'), 1);
+    });
+
+    it('changes it and leaves the places behind', function () {
+        ($this->looksIn)('Аркадія');
+        $draft = ($this->startChange)();
+
+        press("draft:set-city:{$draft->id}:{$this->kyiv->id}")
+            ->assertRaw(fn ($request) => str_ends_with($request->getRaw('text'), "• Місто: Одеса → Київ\n• Місця: Аркадія → усе місто"), 1);
+        expect($draft->refresh()->text)->toBe("Двушка в Одессе до 15к\nВиправлення: Місто: Київ\nВиправлення: прибрати місця: «Аркадія»")
+            ->and($this->search->refresh()->city_id)->toBe($this->odesa->id);
+
+        press("draft:confirm:{$draft->id}:{$draft->version()}");
+        expect($this->search->refresh()->city_id)->toBe($this->kyiv->id)
+            ->and($this->search->price_max)->toBe(15000)
+            ->and($this->search->places)->toHaveCount(0);
+    });
+
+    it('changes nothing by a city that is not offered', function (string $city) {
+        ($this->looksIn)('Аркадія');
+        $draft = ($this->startChange)();
+        $id = ['the same' => $this->odesa->id, 'closed' => City::firstWhere('name', 'Львів')->id, 'made up' => 999][$city];
+
+        press("draft:set-city:{$draft->id}:{$id}");
+
+        expect($draft->refresh())->description->toBeNull()->city_id->toBe($this->odesa->id);
+    })->with(['the same', 'closed', 'made up']);
 });

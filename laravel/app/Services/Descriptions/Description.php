@@ -141,10 +141,7 @@ final readonly class Description
     {
         $places = [];
         foreach ($this->places as $i => $place) {
-            // Those that are not in the directory cannot be told to be the same
-            $key = $place->placeId === null ? "unknown {$i}" : "{$place->placeId} {$place->radius} ".($place->wanted ? 'in' : 'not in');
-
-            $places[$key] ??= new SearchPlace([
+            $places[$this->placeKey($i)] ??= new SearchPlace([
                 'place_id' => $place->placeId,
                 'kind' => $place->kind,
                 'mention' => $place->mention,
@@ -156,6 +153,34 @@ final readonly class Description
         }
 
         return new Collection(array_values($places));
+    }
+
+    /**
+     * Without one of the places of the search, under whatever names the person has said it.
+     *
+     * @param  int  $number  in the list of the search, from 0
+     */
+    public function withoutPlace(int $number): self
+    {
+        $keys = array_map($this->placeKey(...), array_keys($this->places));
+        $removed = array_values(array_unique($keys))[$number] ?? null;
+
+        return $this->withPlaces(array_values(array_filter(
+            $this->places,
+            fn (int $i) => $keys[$i] !== $removed,
+            ARRAY_FILTER_USE_KEY,
+        )));
+    }
+
+    /**
+     * The same for two names of one place.
+     */
+    private function placeKey(int $i): string
+    {
+        $place = $this->places[$i];
+
+        // Those that are not in the directory cannot be told to be the same
+        return $place->placeId === null ? "unknown {$i}" : "{$place->placeId} {$place->radius} ".($place->wanted ? 'in' : 'not in');
     }
 
     /**

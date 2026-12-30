@@ -58,4 +58,28 @@ return [
         'button' => ':area м²',
         'no_limit' => 'Будь-яка',
     ],
+    'city' => [
+        'label' => 'Місто: :city',
+        'ask' => <<<'TEXT'
+            У якому місті шукати?
+
+            Інше місто просто напишіть.
+            TEXT,
+        // Only when the search has places
+        'places_go' => 'Якщо обрати інше місто, місця з пошуку зникнуть.',
+    ],
+    'places' => [
+        'label' => 'Місця: :places',
+        'any' => 'усе місто',
+        'more' => ':place і ще :count',
+        'except' => 'крім :place',
+        'ask' => <<<'TEXT'
+            Де саме шукати?
+
+            Щоб додати місце, напишіть район, вулицю чи ЖК або надішліть точку на карті: скріпка, потім «Геопозиція».
+            TEXT,
+        'remove' => 'Прибрати: :place',
+        // Goes to the text of the search: the model reads it at the next correction in words
+        'removed' => 'прибрати місця: :places',
+    ],
 ];

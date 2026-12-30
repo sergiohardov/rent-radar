@@ -80,6 +80,8 @@ $bot->group(function (Nutgram $bot) {
     $bot->onCallbackQueryData('draft:set-price:{id}:{price}', [EditConditionsHandler::class, 'price']);
     $bot->onCallbackQueryData('draft:set-floor:{id}:{floor}', [EditConditionsHandler::class, 'floor']);
     $bot->onCallbackQueryData('draft:set-area:{id}:{area}', [EditConditionsHandler::class, 'area']);
+    $bot->onCallbackQueryData('draft:set-city:{id}:{cityId}', [EditConditionsHandler::class, 'city']);
+    $bot->onCallbackQueryData('draft:drop-place:{id}:{version}:{number}', [EditConditionsHandler::class, 'dropPlace']);
 
     // "The bot is wrong" under a card
     $bot->onCallbackQueryData('feedback:ask:{id}', FeedbackHandler::class);

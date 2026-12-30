@@ -120,7 +120,7 @@ class SearchDraft extends Model
      * at the next correction and would bring the old value back.
      *
      * @param  array<string, string>  $was  the conditions in words before the change
-     * @param  array<string, string>  $now  and after it, by the same keys
+     * @param  array<string, string>  $now  and after it, by the same keys. A key that is only here adds a line
      */
     public function edit(Description $description, array $was, array $now): void
     {
@@ -128,7 +128,7 @@ class SearchDraft extends Model
 
         foreach (array_diff_assoc($now, $was) as $condition => $line) {
             // Pressed many times: one line for a condition, not ten
-            $old = array_search(self::CORRECTION.$was[$condition], $lines, true);
+            $old = isset($was[$condition]) ? array_search(self::CORRECTION.$was[$condition], $lines, true) : false;
             if ($old !== false) {
                 unset($lines[$old]);
             }

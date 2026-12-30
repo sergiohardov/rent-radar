@@ -83,26 +83,35 @@ final class SearchSummary
         }
 
         $lines = $search->places->map(function (SearchPlace $place) {
-            $name = e(match (true) {
-                $place->place === null => $place->mention.($place->within !== null ? " ({$place->within})" : ''),
-                // "Черняховського" is "вулиця Артура Савельєва" now, and the person may not know it
-                array_diff(PlaceName::of($place->mention)->words, PlaceName::of($place->place->name)->words) !== [] => "{$place->place->name} ({$place->mention})",
-                default => $place->place->name,
-            });
-
-            if ($place->isFound() && $place->reach() !== null) {
-                $isMeasured = $place->shape !== null || ($place->place !== null && $this->whereabouts->of($place->place) !== null);
-                $name = $isMeasured
-                    ? __('search.places.near', ['place' => $name, 'distance' => $this->distance($place->reach())])
-                    : __('search.places.not_measured', ['place' => $name]);
-            }
-
+            $name = $this->placeName($place);
             $line = $place->wanted ? $name : __('search.places.except', ['place' => $name]);
 
             return '• '.($place->isFound() ? $line : __('search.places.skipped', ['place' => $line]));
         });
 
         return '<b>'.__('search.places.title')."</b>\n{$lines->implode("\n")}";
+    }
+
+    /**
+     * "Селище Котовського (Поскот)", "Парк Перемоги, до 1 км навколо". Telegram HTML.
+     */
+    public function placeName(SearchPlace $place): string
+    {
+        $name = e(match (true) {
+            $place->place === null => $place->mention.($place->within !== null ? " ({$place->within})" : ''),
+            // "Черняховського" is "вулиця Артура Савельєва" now, and the person may not know it
+            array_diff(PlaceName::of($place->mention)->words, PlaceName::of($place->place->name)->words) !== [] => "{$place->place->name} ({$place->mention})",
+            default => $place->place->name,
+        });
+        if (! $place->isFound() || $place->reach() === null) {
+            return $name;
+        }
+
+        $isMeasured = $place->shape !== null || ($place->place !== null && $this->whereabouts->of($place->place) !== null);
+
+        return $isMeasured
+            ? __('search.places.near', ['place' => $name, 'distance' => $this->distance($place->reach())])
+            : __('search.places.not_measured', ['place' => $name]);
     }
 
     /**

@@ -4,7 +4,9 @@ namespace App\Telegram;
 
 use App\Enums\Currency;
 use App\Enums\EditScreen;
+use App\Models\City;
 use App\Models\SearchDraft;
+use App\Models\SearchPlace;
 use App\Services\Descriptions\Description;
 use Illuminate\Support\Str;
 use SergiX44\Nutgram\Telegram\Properties\ButtonStyle;
@@ -45,8 +47,13 @@ final class ConditionsPanel
     /** The smallest area. The largest one is named rarely, and only in words */
     private const AREAS = [30, 40, 50, 60, 80];
 
+    private const CITIES_IN_ROW = 2;
+
     /** Telegram cuts a longer text when there are two buttons in a row */
     private const HALF_OF_ROW = 20;
+
+    /** And so when there is one */
+    private const ROW = 40;
 
     public function __construct(
         private readonly DraftMessage $message,
@@ -67,6 +74,9 @@ final class ConditionsPanel
             ]),
             EditScreen::Floor => __('conditions.floor.ask', ['now' => $this->floorText($this->current($draft))]),
             EditScreen::Area => __('conditions.area.ask'),
+            EditScreen::City => __('conditions.city.ask')
+                .($this->current($draft)->places === [] ? '' : "\n\n".__('conditions.city.places_go')),
+            EditScreen::Places => __('conditions.places.ask'),
         };
     }
 
@@ -86,12 +96,18 @@ final class ConditionsPanel
                     $this->condition($draft, EditScreen::Floor, $texts['floor']),
                     $this->condition($draft, EditScreen::Area, $texts['area']),
                 ),
+                ...$this->pair(
+                    $this->condition($draft, EditScreen::City, __('conditions.city.label', ['city' => $draft->city?->name])),
+                    $this->condition($draft, EditScreen::Places, $this->placesInShort($this->placeNames($draft, $current))),
+                ),
                 $this->endRow($draft),
             ],
             EditScreen::Rooms => [...$this->roomsRows($draft, $current), $back],
             EditScreen::Price => [...$this->priceRows($draft, $current), $back],
             EditScreen::Floor => [...$this->floorRows($draft, $current), $back],
             EditScreen::Area => [...$this->areaRows($draft, $current), $back],
+            EditScreen::City => [...$this->cityRows($draft), $back],
+            EditScreen::Places => [...$this->placeRows($draft, $current), $back],
         };
 
         // Say, the person wants to live from the 20th floor up: no highest floor is offered then
@@ -175,6 +191,12 @@ final class ConditionsPanel
             [$from, $to] = $isOnButton ? [$oldTexts[$condition], $newTexts[$condition]] : [$was[$condition], $line];
 
             $changes[] = "• {$from} → ".Str::after($to, ': ');
+        }
+
+        [$oldPlaces, $newPlaces] = [$this->placeNames($draft, Description::of($draft->search)), $this->placeNames($draft, $this->current($draft))];
+        if ($oldPlaces !== $newPlaces) {
+            // The names came from the person
+            $changes[] = e('• '.$this->placesText($oldPlaces).' → '.Str::after($this->placesText($newPlaces), ': '));
         }
 
         return $changes;
@@ -286,6 +308,71 @@ final class ConditionsPanel
                 isChosen: $current->areaMin === null && $current->areaMax === null,
             )],
         ];
+    }
+
+    /**
+     * @return list<list<InlineKeyboardButton>>
+     */
+    private function cityRows(SearchDraft $draft): array
+    {
+        return array_chunk(array_values(City::searchable()->orderBy('name')->take(DraftMessage::CITIES)->get()
+            ->map(fn (City $city) => $this->button(
+                $city->name, "draft:set-city:{$draft->id}:{$city->id}", isChosen: $city->id === $draft->city_id,
+            ))
+            ->all()), self::CITIES_IN_ROW);
+    }
+
+    /**
+     * @return list<list<InlineKeyboardButton>>
+     */
+    private function placeRows(SearchDraft $draft, Description $current): array
+    {
+        $rows = [];
+        foreach ($this->placeNames($draft, $current) as $number => $name) {
+            $rows[] = [$this->button(
+                __('conditions.places.remove', ['place' => $name]), "draft:drop-place:{$draft->id}:{$draft->version()}:{$number}",
+            )];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Without markup: a button takes none.
+     *
+     * @return list<string> in the order of the search
+     */
+    private function placeNames(SearchDraft $draft, Description $description): array
+    {
+        assert($draft->city !== null);
+
+        return array_values($description->search($draft->city)->places->map(function (SearchPlace $place) {
+            $name = html_entity_decode($this->summary->placeName($place), ENT_QUOTES);
+
+            return $place->wanted ? $name : __('conditions.places.except', ['place' => $name]);
+        })->all());
+    }
+
+    /**
+     * @param  list<string>  $names
+     */
+    private function placesText(array $names): string
+    {
+        return __('conditions.places.label', ['places' => $names === [] ? __('conditions.places.any') : implode(', ', $names)]);
+    }
+
+    /**
+     * On a button, where a long list would be cut in the middle of a name.
+     *
+     * @param  list<string>  $names
+     */
+    private function placesInShort(array $names): string
+    {
+        $text = $this->placesText($names);
+
+        return count($names) > 1 && mb_strlen($text) > self::ROW
+            ? $this->placesText([__('conditions.places.more', ['place' => $names[0], 'count' => count($names) - 1])])
+            : $text;
     }
 
     /**
