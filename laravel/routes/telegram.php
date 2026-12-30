@@ -7,6 +7,7 @@
 use App\Exceptions\OutdatedButton;
 use App\Telegram\Handlers\BotBlockHandler;
 use App\Telegram\Handlers\DraftHandler;
+use App\Telegram\Handlers\EditConditionsHandler;
 use App\Telegram\Handlers\EditDraftHandler;
 use App\Telegram\Handlers\FeedbackHandler;
 use App\Telegram\Handlers\MorePhotosHandler;
@@ -71,6 +72,12 @@ $bot->group(function (Nutgram $bot) {
     $bot->onCallbackQueryData('draft:price:{id}:{price}', [EditDraftHandler::class, 'price']);
     $bot->onCallbackQueryData('draft:floor:{id}:{floor}', [EditDraftHandler::class, 'floor']);
     $bot->onCallbackQueryData('draft:area:{id}:{area}', [EditDraftHandler::class, 'area']);
+
+    // The same, but every condition is a button with its present value
+    $bot->onCallbackQueryData('draft:conditions:{id}', EditConditionsHandler::class);
+    $bot->onCallbackQueryData('draft:condition:{id}:{screen}', [EditConditionsHandler::class, 'open']);
+    $bot->onCallbackQueryData('draft:set-rooms:{id}:{rooms}', [EditConditionsHandler::class, 'rooms']);
+    $bot->onCallbackQueryData('draft:set-price:{id}:{price}', [EditConditionsHandler::class, 'price']);
 
     // "The bot is wrong" under a card
     $bot->onCallbackQueryData('feedback:ask:{id}', FeedbackHandler::class);

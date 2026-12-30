@@ -1,0 +1,14 @@
+<?php
+
+namespace App\Enums;
+
+/**
+ * What the message where a person changes a search shows: all the conditions, or the values of one of
+ * them. The values are what a button sends.
+ */
+enum EditScreen: string
+{
+    case Conditions = 'conditions';
+    case Rooms = 'rooms';
+    case Price = 'price';
+}
