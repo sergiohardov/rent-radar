@@ -20,8 +20,10 @@ use App\Telegram\Menu;
 use App\Telegram\PressedMessage;
 use App\Telegram\SearchSummary;
 use SergiX44\Nutgram\Nutgram;
+use SergiX44\Nutgram\Telegram\Exceptions\TelegramException;
 use SergiX44\Nutgram\Telegram\Properties\ChatAction;
 use SergiX44\Nutgram\Telegram\Properties\ParseMode;
+use SergiX44\Nutgram\Telegram\Types\Message\Message;
 
 /**
  * The talk in which a person creates a search or changes the one they have. They describe it
@@ -59,7 +61,7 @@ class DraftHandler
 
         $this->feedback->stopWaiting($user);
         $draft = $user->searchDraft()->firstOrCreate();
-        $this->send($bot, $draft, $this->message->text($draft));
+        $this->replace($bot, $draft, $this->message->text($draft));
     }
 
     /**
@@ -75,6 +77,7 @@ class DraftHandler
 
         $draft = CurrentUser::of($bot)->searchDraft()->updateOrCreate([], ['search_id' => $search->id]);
         $draft->startOver();
+        $this->moveTo($bot, $draft, $bot->messageId());
         $this->show($bot, $draft);
     }
 
@@ -132,12 +135,13 @@ class DraftHandler
         // There is one point: a new one is in place of the old
         $rest = array_filter($description->places, fn (MentionedPlace $place) => $place !== $asked && $place->kind !== PlaceKind::Point);
         $point = MentionedPlace::point(__('draft.place.point'), $shape, MentionedPlace::NEAR_METRES);
+        $before = $draft->asSearch();
 
         $draft->update([
             'text' => $draft->textWith(__('draft.place.point')),
             'description' => $description->withPlaces([...array_values($rest), $point]),
         ]);
-        $this->send($bot, $draft, $this->message->text($draft));
+        $this->replace($bot, $draft, $this->message->text($draft, $before));
     }
 
     public function retry(Nutgram $bot, string $id): void
@@ -258,13 +262,14 @@ class DraftHandler
     {
         $bot->sendChatAction(ChatAction::TYPING);
 
+        $before = $draft->asSearch();
         $outcome = $this->reader->read($draft, $message);
 
         match ($outcome) {
-            DraftOutcome::Understood => $this->send($bot, $draft, $this->message->text($draft)),
-            DraftOutcome::NotSearch => $this->send($bot, $draft, $draft->step()->isFirst()
-                ? __('draft.not_search')
-                : __('draft.not_change')."\n\n".$this->message->text($draft)),
+            DraftOutcome::Understood => $this->replace($bot, $draft, $this->message->text($draft, $before)),
+            DraftOutcome::NotSearch => $draft->step()->isFirst()
+                ? $this->send($bot, $draft, __('draft.not_search'))
+                : $this->replace($bot, $draft, __('draft.not_change')."\n\n".$this->message->text($draft)),
             DraftOutcome::OtherHousing => $this->send($bot, $draft, __('draft.other_housing')),
             DraftOutcome::Failed => $this->send($bot, $draft, __($draft->step()->isFirst() ? 'draft.failed' : 'draft.failed_change')),
             DraftOutcome::NoTriesLeft => $this->send($bot, $draft, $this->limitText('draft.limit.person', $draft)),
@@ -285,10 +290,45 @@ class DraftHandler
         ]));
     }
 
-    private function send(Nutgram $bot, SearchDraft $draft, string $text): void
+    /**
+     * An answer about the last message only. The one that shows the draft stays: "confirm" is under
+     * this one too, and the person must see what they confirm.
+     */
+    private function send(Nutgram $bot, SearchDraft $draft, string $text): ?Message
     {
         $this->keepCardsWaiting($draft);
-        $bot->sendMessage($text, parse_mode: ParseMode::HTML, reply_markup: $this->message->buttons($draft));
+
+        return $bot->sendMessage($text, parse_mode: ParseMode::HTML, reply_markup: $this->message->buttons($draft));
+    }
+
+    /**
+     * Shows the draft in a new message, under what the person has written, in place of the last one.
+     */
+    private function replace(Nutgram $bot, SearchDraft $draft, string $text): void
+    {
+        $this->moveTo($bot, $draft, $this->send($bot, $draft, $text)?->message_id);
+    }
+
+    /**
+     * The bot shows a draft in one message: the last one goes, what it says is not so any more.
+     */
+    private function moveTo(Nutgram $bot, SearchDraft $draft, ?int $messageId): void
+    {
+        $last = $draft->telegram_message_id;
+        if ($messageId === null || $messageId === $last) {
+            return;
+        }
+
+        $draft->update(['telegram_message_id' => $messageId]);
+        if ($last === null) {
+            return;
+        }
+
+        try {
+            $bot->deleteMessage((int) $bot->chatId(), $last);
+        } catch (TelegramException) {
+            // It is older than two days, or the person has deleted it themselves
+        }
     }
 
     /**
@@ -320,6 +360,8 @@ class DraftHandler
 
         // Until this the button shows that it is loading
         $bot->answerCallbackQuery();
+        // Whatever the button does, it changes this message
+        $this->moveTo($bot, $draft, $bot->messageId());
 
         return $draft;
     }

@@ -4,6 +4,7 @@ use App\Contracts\DescriptionReader;
 use App\Enums\SourceName;
 use App\Exceptions\ModelFailed;
 use App\Models\City;
+use App\Models\SearchDraft;
 use App\Services\Descriptions\Description;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -77,13 +78,15 @@ function say(string|array $message, int $telegramId = 1, ChatType $chat = ChatTy
 }
 
 /**
- * A person presses a button under the message 77 of the bot.
+ * A person presses a button under the message about their draft, and when there is none, under the message 77.
  */
-function press(string $button, int $telegramId = 1, ?FakeNutgram $bot = null): FakeNutgram
+function press(string $button, int $telegramId = 1, ?FakeNutgram $bot = null, ?int $messageId = null): FakeNutgram
 {
+    $messageId ??= SearchDraft::value('telegram_message_id') ?? 77;
+
     return ($bot ?? app(Nutgram::class))->hearUpdateType(UpdateType::CALLBACK_QUERY, [
         'from' => ['id' => $telegramId, 'first_name' => 'Олена'],
-        'message' => ['message_id' => 77, 'date' => 1, 'chat' => ['id' => $telegramId, 'type' => 'private']],
+        'message' => ['message_id' => $messageId, 'date' => 1, 'chat' => ['id' => $telegramId, 'type' => 'private']],
         'data' => $button,
     ])->reply();
 }

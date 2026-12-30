@@ -50,7 +50,8 @@ it('works as before until the change is confirmed', function () {
     press("search:change:{$this->search->id}");
 
     // as short as people write
-    say('до 17')->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), '<b>Зрозумів так</b>')
+    say('до 17')->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), '<b>Зміни:</b>')
+        && str_contains($request->getRaw('text'), "\n\n<b>Зрозумів так</b>\n\nМісто: Одеса")
         && str_contains($request->getRaw('text'), 'Ціна: до 17 000 грн'), 1);
 
     expect($reader->texts)->toBe(["Двушка в Одессе до 15к, можно с котом\nВиправлення: до 17"])
@@ -59,6 +60,26 @@ it('works as before until the change is confirmed', function () {
         ->and($this->search->refresh()->price_max)->toBe(15000)
         ->and($this->search->status)->toBe(SearchStatus::Active)
         ->and($this->search->wishes)->toHaveCount(1);
+});
+
+it('says over the summary what has changed since the search was saved', function () {
+    $cat = $this->search->wishes->sole();
+    $wishes = [new DescribedWish('Можна з котом', $cat->criterion_id, $cat->criterion->question, Answer::Yes, required: true)];
+    modelUnderstands(
+        FakeDescriptionReader::description(priceMax: 17000, roomsMin: 2, roomsMax: 2, wishes: $wishes),
+        FakeDescriptionReader::description(priceMax: 17000, roomsMin: 3, roomsMax: 3, wishes: $wishes),
+    );
+    press("search:change:{$this->search->id}");
+    say('до 17');
+
+    // both of them, as on the screen with the buttons
+    say('краще 3 кімнати')->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), <<<'TEXT'
+        <b>Зміни:</b>
+        • Кімнати: 2 → 3
+        • Ціна: до 15 000 грн → до 17 000 грн
+
+        <b>Зрозумів так</b>
+        TEXT), 1);
 });
 
 it('changes the same search when the person confirms', function (SearchStatus $status) {

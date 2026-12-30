@@ -21,4 +21,9 @@ final readonly class DescribedWish
         public Answer $expected,
         public bool $required,
     ) {}
+
+    public function withRequired(bool $required): self
+    {
+        return new self(...[...get_object_vars($this), 'required' => $required]);
+    }
 }
