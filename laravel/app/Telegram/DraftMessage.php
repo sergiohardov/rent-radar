@@ -6,6 +6,9 @@ use App\Enums\DraftStep;
 use App\Models\City;
 use App\Models\Search;
 use App\Models\SearchDraft;
+use App\Services\Descriptions\MentionedPlace;
+use App\Services\Places\FindPlaces;
+use App\Services\Places\PlaceName;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
 
@@ -107,13 +110,27 @@ final class DraftMessage
         $question = match (true) {
             $place->options === [] => 'unknown',
             $place->isAlike => 'alike',
+            count($place->options) === FindPlaces::MAX_ALIKE => 'many',
             default => 'choose',
         };
 
         return __("draft.place.{$question}", [
             'mention' => e($place->mention),
             'city' => e($draft->city->name),
+            'count' => count($place->options),
+            'example' => e($this->fullName($place)),
         ]);
+    }
+
+    /**
+     * How to write one of the places so that it is the only one: "21 Жемчужина" or the name itself.
+     */
+    private function fullName(MentionedPlace $place): string
+    {
+        $words = PlaceName::of(implode(' ', $place->options))->words;
+        $number = array_find($words, fn (string $word) => ctype_digit($word));
+
+        return $number === null ? (string) collect($place->options)->first() : "{$number} {$place->mention}";
     }
 
     /**

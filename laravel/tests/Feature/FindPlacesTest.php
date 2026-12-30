@@ -67,11 +67,36 @@ it('offers names that are alike, but is not sure', function (string $text, array
     expect($found->places->pluck('name')->all())->toBe($names)
         ->and($found->isSure)->toBeFalse();
 })->with([
-    'the other language' => ['Дерибасовская', ['Дерибасівська вулиця']],
     'a mistake' => ['Дерибайсівська', ['Дерибасівська вулиця']],
     // there is no such street here, so only the person can tell
     'another street' => ['Львівська', ['Ольвійська вулиця']],
 ]);
+
+it('is sure of a Russian name when the map has only the Ukrainian one', function (string $name, string $text, bool $isSure) {
+    place($this->odesa, $name);
+
+    $found = app(FindPlaces::class)->findSure($this->odesa, $text, PlaceKind::Street);
+
+    expect($found->places->pluck('name')->all())->toBe($isSure ? [$name] : []);
+})->with([
+    ['Дерибасівська вулиця', 'Дерибасовская', true],
+    ['Рішельєвська вулиця', 'ул. Ришельевская', true],
+    ['Київська вулиця', 'Киевская', true],
+    ['Крижанівський провулок', 'Крыжановский переулок', true],
+    ['вулиця Стара Крижанівка', 'Крыжановка', true],
+    // it is the same in both languages, and there is another street with the other ending
+    ['вулиця Островського', 'Островского', true],
+    ['Острівська вулиця', 'Островского', false],
+    // a mistake is still only alike
+    ['Дерибасівська вулиця', 'Дерибайсовская', false],
+]);
+
+it('prefers the street with the very same name', function () {
+    place($this->odesa, 'Островська вулиця');
+    place($this->odesa, 'Острівська вулиця');
+
+    expect(($this->find)('Островская'))->toBe(['Островська вулиця']);
+});
 
 it('is sure of a name written in other letters', function () {
     place($this->odesa, 'вулиця Капітана Кузнєцова');
