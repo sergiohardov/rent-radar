@@ -8,7 +8,6 @@ use App\Exceptions\OutdatedButton;
 use App\Telegram\Handlers\BotBlockHandler;
 use App\Telegram\Handlers\DraftHandler;
 use App\Telegram\Handlers\EditConditionsHandler;
-use App\Telegram\Handlers\EditDraftHandler;
 use App\Telegram\Handlers\FeedbackHandler;
 use App\Telegram\Handlers\MorePhotosHandler;
 use App\Telegram\Handlers\MySearchHandler;
@@ -64,23 +63,14 @@ $bot->group(function (Nutgram $bot) {
     $bot->onCallbackQueryData('draft:cancel:{id}', [DraftHandler::class, 'cancel']);
 
     // Changing the conditions by buttons, without the model
-    $bot->onCallbackQueryData('draft:edit:{id}', EditDraftHandler::class);
-    $bot->onCallbackQueryData('draft:edit-floor:{id}', [EditDraftHandler::class, 'floorAndArea']);
-    $bot->onCallbackQueryData('draft:edit-city:{id}', [EditDraftHandler::class, 'city']);
-    $bot->onCallbackQueryData('draft:to-city:{id}:{cityId}', [EditDraftHandler::class, 'toCity']);
-    $bot->onCallbackQueryData('draft:rooms:{id}:{rooms}', [EditDraftHandler::class, 'rooms']);
-    $bot->onCallbackQueryData('draft:price:{id}:{price}', [EditDraftHandler::class, 'price']);
-    $bot->onCallbackQueryData('draft:floor:{id}:{floor}', [EditDraftHandler::class, 'floor']);
-    $bot->onCallbackQueryData('draft:area:{id}:{area}', [EditDraftHandler::class, 'area']);
-
-    // The same, but every condition is a button with its present value
-    $bot->onCallbackQueryData('draft:conditions:{id}', EditConditionsHandler::class);
+    $bot->onCallbackQueryData('draft:edit:{id}', EditConditionsHandler::class);
     $bot->onCallbackQueryData('draft:condition:{id}:{screen}', [EditConditionsHandler::class, 'open']);
-    $bot->onCallbackQueryData('draft:set-rooms:{id}:{rooms}', [EditConditionsHandler::class, 'rooms']);
-    $bot->onCallbackQueryData('draft:set-price:{id}:{price}', [EditConditionsHandler::class, 'price']);
-    $bot->onCallbackQueryData('draft:set-floor:{id}:{floor}', [EditConditionsHandler::class, 'floor']);
-    $bot->onCallbackQueryData('draft:set-area:{id}:{area}', [EditConditionsHandler::class, 'area']);
-    $bot->onCallbackQueryData('draft:set-city:{id}:{cityId}', [EditConditionsHandler::class, 'city']);
+    $bot->onCallbackQueryData('draft:rooms:{id}:{rooms}', [EditConditionsHandler::class, 'rooms']);
+    $bot->onCallbackQueryData('draft:price:{id}:{price}', [EditConditionsHandler::class, 'price']);
+    $bot->onCallbackQueryData('draft:floor:{id}:{floor}', [EditConditionsHandler::class, 'floor']);
+    $bot->onCallbackQueryData('draft:area:{id}:{area}', [EditConditionsHandler::class, 'area']);
+    // "draft:city" is the answer to "which city?"
+    $bot->onCallbackQueryData('draft:to-city:{id}:{cityId}', [EditConditionsHandler::class, 'city']);
     $bot->onCallbackQueryData('draft:drop-place:{id}:{version}:{number}', [EditConditionsHandler::class, 'dropPlace']);
     $bot->onCallbackQueryData('draft:wish:{id}:{version}:{number}', [EditConditionsHandler::class, 'wish']);
     $bot->onCallbackQueryData('draft:set-wish:{id}:{version}:{number}:{value}', [EditConditionsHandler::class, 'setWish']);

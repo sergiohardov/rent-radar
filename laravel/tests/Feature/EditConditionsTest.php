@@ -14,7 +14,7 @@ use App\Services\Descriptions\DescribedWish;
 use App\Services\Descriptions\MentionedPlace;
 use Tests\Fakes\FakeDescriptionReader;
 
-// Every condition is a button with its present value, and behind it there are only its own values
+// The button "change by hand". Every condition is a button with its present value, and behind it there are only its own values
 
 beforeEach(function () {
     $this->user = User::factory()->create(['telegram_id' => 1]);
@@ -46,9 +46,11 @@ beforeEach(function () {
 });
 
 it('shows every condition with its present value', function () {
-    $draft = ($this->startChange)();
+    press("search:change:{$this->search->id}")
+        ->assertRaw(fn ($request) => buttonsIn($request)['Змінити вручну'] === 'draft:edit:'.SearchDraft::sole()->id, 1);
+    $draft = SearchDraft::sole();
 
-    press("draft:conditions:{$draft->id}")
+    press("draft:edit:{$draft->id}")
         ->assertReply('answerCallbackQuery', index: 0)
         ->assertRaw(fn ($request) => $request->getRaw('message_id') == 77
             && $request->getRaw('text') === 'Що змінити? Натисніть умову або напишіть словами.'
@@ -69,7 +71,7 @@ it('says any value in short, as a long one does not fit on a button', function (
     $this->search->update($conditions);
     $draft = ($this->startChange)();
 
-    press("draft:conditions:{$draft->id}")
+    press("draft:edit:{$draft->id}")
         ->assertRaw(fn ($request) => array_slice(array_keys(buttonsIn($request)), 0, 2) === [$rooms, $price], 1);
 })->with([
     'no limits' => [['rooms_min' => null, 'rooms_max' => null, 'price_max' => null], 'Кімнати: усі', 'Ціна: будь-яка'],
@@ -82,7 +84,7 @@ it('says the floor and the area in short', function (array $conditions, string $
     $this->search->update($conditions);
     $draft = ($this->startChange)();
 
-    press("draft:conditions:{$draft->id}")
+    press("draft:edit:{$draft->id}")
         ->assertRaw(fn ($request) => array_slice(array_keys(buttonsIn($request)), 2, 2) === [$floor, $area], 1);
 })->with([
     'up to, from' => [['floor_max' => 9, 'area_min' => 40], 'Поверх: до 9', 'Площа: від 40 м²'],
@@ -98,7 +100,7 @@ it('gives a long value a row of its own, as Telegram cuts it', function (array $
     $this->search->update($conditions);
     $draft = ($this->startChange)();
 
-    press("draft:conditions:{$draft->id}")->assertRaw(function ($request) use ($rows) {
+    press("draft:edit:{$draft->id}")->assertRaw(function ($request) use ($rows) {
         $keyboard = json_decode($request->getRaw('reply_markup'), true)['inline_keyboard'];
 
         return array_map(fn (array $row) => count($row), $keyboard) === $rows;
@@ -113,18 +115,18 @@ it('offers only the values of the condition', function () {
 
     press("draft:condition:{$draft->id}:rooms")
         ->assertRaw(fn ($request) => $request->getRaw('text') === 'Скільки кімнат?' && buttonsIn($request) === [
-            '1' => "draft:set-rooms:{$draft->id}:1",
-            '✓ 2' => "draft:set-rooms:{$draft->id}:2",
-            '3' => "draft:set-rooms:{$draft->id}:3",
-            '4+' => "draft:set-rooms:{$draft->id}:4+",
-            'Будь-яка кількість' => "draft:set-rooms:{$draft->id}:any",
-            '‹ Назад' => "draft:conditions:{$draft->id}",
+            '1' => "draft:rooms:{$draft->id}:1",
+            '✓ 2' => "draft:rooms:{$draft->id}:2",
+            '3' => "draft:rooms:{$draft->id}:3",
+            '4+' => "draft:rooms:{$draft->id}:4+",
+            'Будь-яка кількість' => "draft:rooms:{$draft->id}:any",
+            '‹ Назад' => "draft:edit:{$draft->id}",
         ], 1);
 
     press("draft:condition:{$draft->id}:price")
         ->assertRaw(fn ($request) => $request->getRaw('text') === "До якої ціни?\n\nІншу суму просто напишіть, наприклад «до 17 500 грн»."
             && array_keys(buttonsIn($request)) === ['8 000', '10 000', '12 000', '✓ 15 000', '18 000', '20 000', '25 000', '30 000', '40 000', 'Без межі', '‹ Назад']
-            && buttonsIn($request)['8 000'] === "draft:set-price:{$draft->id}:8000", 1);
+            && buttonsIn($request)['8 000'] === "draft:price:{$draft->id}:8000", 1);
 });
 
 it('offers prices in the currency of the search', function () {
@@ -134,7 +136,7 @@ it('offers prices in the currency of the search', function () {
     press("draft:condition:{$draft->id}:price")
         ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), '«до 450 $»')
             && array_keys(buttonsIn($request)) === ['200 $', '300 $', '400 $', '500 $', '600 $', '700 $', '800 $', '1 000 $', '1 500 $', '✓ Без межі', '‹ Назад'], 1);
-    press("draft:set-price:{$draft->id}:400");
+    press("draft:price:{$draft->id}:400");
 
     expect($draft->refresh()->description)->priceMax->toBe(400)->currency->toBe(Currency::Usd);
 });
@@ -144,24 +146,24 @@ it('puts together what is said of the floor on one screen', function () {
 
     press("draft:condition:{$draft->id}:floor")
         ->assertRaw(fn ($request) => $request->getRaw('text') === "Який поверх?\nЗараз: будь-який" && buttonsIn($request) === [
-            'Не перший' => "draft:set-floor:{$draft->id}:not-first",
-            'Не останній' => "draft:set-floor:{$draft->id}:not-last",
-            'до 3' => "draft:set-floor:{$draft->id}:3",
-            'до 5' => "draft:set-floor:{$draft->id}:5",
-            'до 9' => "draft:set-floor:{$draft->id}:9",
-            'до 10' => "draft:set-floor:{$draft->id}:10",
-            'до 16' => "draft:set-floor:{$draft->id}:16",
-            '✓ Будь-який' => "draft:set-floor:{$draft->id}:any",
-            '‹ Назад' => "draft:conditions:{$draft->id}",
+            'Не перший' => "draft:floor:{$draft->id}:not-first",
+            'Не останній' => "draft:floor:{$draft->id}:not-last",
+            'до 3' => "draft:floor:{$draft->id}:3",
+            'до 5' => "draft:floor:{$draft->id}:5",
+            'до 9' => "draft:floor:{$draft->id}:9",
+            'до 10' => "draft:floor:{$draft->id}:10",
+            'до 16' => "draft:floor:{$draft->id}:16",
+            '✓ Будь-який' => "draft:floor:{$draft->id}:any",
+            '‹ Назад' => "draft:edit:{$draft->id}",
         ], 1);
 
-    press("draft:set-floor:{$draft->id}:not-first");
+    press("draft:floor:{$draft->id}:not-first");
     // the screen stays: the next press adds to this one
-    press("draft:set-floor:{$draft->id}:9")
+    press("draft:floor:{$draft->id}:9")
         ->assertRaw(fn ($request) => $request->getRaw('text') === "Який поверх?\nЗараз: до 9, не перший"
             && array_keys(buttonsIn($request)) === ['✓ Не перший', 'Не останній', 'до 3', 'до 5', '✓ до 9', 'до 10', 'до 16', 'Будь-який', '‹ Назад'], 1);
 
-    press("draft:conditions:{$draft->id}")
+    press("draft:edit:{$draft->id}")
         ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), '• Поверх: будь-який → до 9, не перший'), 1);
 });
 
@@ -171,7 +173,7 @@ it('changes the floor', function (array $before, array $presses, array $after) {
     $draft = ($this->startChange)();
 
     foreach ($presses as $press) {
-        press("draft:set-floor:{$draft->id}:{$press}");
+        press("draft:floor:{$draft->id}:{$press}");
     }
     press("draft:confirm:{$draft->id}:{$draft->refresh()->version()}");
 
@@ -191,7 +193,7 @@ it('goes back from the floor when any will do', function () {
     $this->search->update(['floor_max' => 9]);
     $draft = ($this->startChange)();
 
-    press("draft:set-floor:{$draft->id}:any")
+    press("draft:floor:{$draft->id}:any")
         ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), '• Поверх: до 9 → будь-який'), 1);
 });
 
@@ -201,7 +203,7 @@ it('does not offer a highest floor below the lowest one', function () {
 
     press("draft:condition:{$draft->id}:floor")
         ->assertRaw(fn ($request) => array_slice(array_keys(buttonsIn($request)), 2, 3) === ['до 9', 'до 10', 'до 16'], 1);
-    press("draft:set-floor:{$draft->id}:3");
+    press("draft:floor:{$draft->id}:3");
 
     expect($draft->refresh()->description)->toBeNull();
 });
@@ -221,7 +223,7 @@ it('does not leave a search without any floor', function () {
     $this->search->update(['floor_max' => 1]);
     $draft = ($this->startChange)();
 
-    press("draft:set-floor:{$draft->id}:not-first");
+    press("draft:floor:{$draft->id}:not-first");
 
     expect($draft->refresh()->description)->toBeNull();
 });
@@ -230,7 +232,7 @@ it('changes the area', function (array $before, string $press, array $after) {
     $this->search->update(array_combine(['area_min', 'area_max'], $before));
     $draft = ($this->startChange)();
 
-    press("draft:set-area:{$draft->id}:{$press}")
+    press("draft:area:{$draft->id}:{$press}")
         ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'Що змінити?'), 1);
     press("draft:confirm:{$draft->id}:{$draft->refresh()->version()}");
 
@@ -248,19 +250,19 @@ it('offers the smallest areas that leave something to look for', function () {
 
     press("draft:condition:{$draft->id}:area")
         ->assertRaw(fn ($request) => $request->getRaw('text') === 'Від якої площі?' && buttonsIn($request) === [
-            '30 м²' => "draft:set-area:{$draft->id}:30",
-            '✓ 40 м²' => "draft:set-area:{$draft->id}:40",
-            '50 м²' => "draft:set-area:{$draft->id}:50",
-            'Будь-яка' => "draft:set-area:{$draft->id}:any",
-            '‹ Назад' => "draft:conditions:{$draft->id}",
+            '30 м²' => "draft:area:{$draft->id}:30",
+            '✓ 40 м²' => "draft:area:{$draft->id}:40",
+            '50 м²' => "draft:area:{$draft->id}:50",
+            'Будь-яка' => "draft:area:{$draft->id}:any",
+            '‹ Назад' => "draft:edit:{$draft->id}",
         ], 1);
 });
 
 it('goes back with the value and says what has changed, and the search waits for "save"', function () {
     $draft = ($this->startChange)();
 
-    press("draft:set-price:{$draft->id}:18000");
-    press("draft:set-rooms:{$draft->id}:any")
+    press("draft:price:{$draft->id}:18000");
+    press("draft:rooms:{$draft->id}:any")
         ->assertRaw(fn ($request) => $request->getRaw('text') === <<<'TEXT'
             Що змінити? Натисніть умову або напишіть словами.
 
@@ -292,9 +294,9 @@ it('goes back with the value and says what has changed, and the search waits for
 
 it('has nothing to save when the person has put the old value back', function () {
     $draft = ($this->startChange)();
-    press("draft:set-rooms:{$draft->id}:3");
+    press("draft:rooms:{$draft->id}:3");
 
-    press("draft:set-rooms:{$draft->id}:2")
+    press("draft:rooms:{$draft->id}:2")
         ->assertRaw(fn ($request) => ! str_contains($request->getRaw('text'), 'Зміни')
             && array_key_last(buttonsIn($request)) === 'Закрити', 1);
 });
@@ -305,13 +307,35 @@ it('names a change that was made in words and has no button', function () {
         priceMax: 15000, roomsMin: 2, roomsMax: 2, euroTwoRoom: EuroTwoRoomChoice::Reject,
     )]);
 
-    press("draft:conditions:{$draft->id}")
+    press("draft:edit:{$draft->id}")
         ->assertRaw(fn ($request) => str_ends_with($request->getRaw('text'), "<b>Зміни:</b>\n• Кімнати: 2 → 2, без євродвушок"), 1);
+});
+
+it('does not save by an old button what the person has not seen there', function () {
+    $draft = ($this->startChange)();
+    press("draft:rooms:{$draft->id}:3");
+    $old = $draft->refresh()->version();
+    press("draft:price:{$draft->id}:18000");
+
+    press("draft:confirm:{$draft->id}:{$old}")
+        ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), 'Ціна: до 18 000 грн'), 1);
+
+    expect($this->search->refresh()->rooms_min)->toBe(2);
+});
+
+it('tells the model about the change at the next correction in words', function () {
+    $draft = ($this->startChange)();
+    press("draft:rooms:{$draft->id}:3");
+    $reader = modelUnderstands(FakeDescriptionReader::description(priceMax: 17000, roomsMin: 3, roomsMax: 3));
+
+    say('до 17');
+
+    expect($reader->texts)->toBe(["Двушка в Одессе до 15к\nВиправлення: Кімнати: 3\nВиправлення: до 17"]);
 });
 
 it('leaves the search as it was when the person cancels', function () {
     $draft = ($this->startChange)();
-    press("draft:set-price:{$draft->id}:18000");
+    press("draft:price:{$draft->id}:18000");
 
     press("draft:cancel:{$draft->id}")
         ->assertRaw(fn ($request) => str_contains($request->getRaw('text'), 'Ціна: до 15 000 грн'), 1);
@@ -327,7 +351,7 @@ it('changes a new search before it is created', function () {
     ]);
 
     // there is no old value to compare with, and a new search can be saved at once
-    press("draft:set-rooms:{$draft->id}:1")
+    press("draft:rooms:{$draft->id}:1")
         ->assertRaw(fn ($request) => ! str_contains($request->getRaw('text'), 'Зміни')
             && array_keys(buttonsIn($request)) === ['Кімнати: 1', 'Ціна: будь-яка', 'Поверх: будь-який', 'Площа: будь-яка', 'Місто: Одеса', 'Місця: усе місто', 'Побажання: немає', 'Зберегти', 'Скасувати'], 1);
     press("draft:confirm:{$draft->id}:{$draft->refresh()->version()}");
@@ -343,18 +367,18 @@ it('changes nothing by a button that is not there', function (string $button) {
 
     expect($draft->refresh())->description->toBeNull()->text->toBe('Двушка в Одессе до 15к');
 })->with([
-    'the same rooms' => 'draft:set-rooms:%d:2',
-    'made up rooms' => 'draft:set-rooms:%d:99',
-    'a price that is not offered' => 'draft:set-price:%d:17',
-    'not a price' => 'draft:set-price:%d:abc',
-    'an area that is not offered' => 'draft:set-area:%d:41',
+    'the same rooms' => 'draft:rooms:%d:2',
+    'made up rooms' => 'draft:rooms:%d:99',
+    'a price that is not offered' => 'draft:price:%d:17',
+    'not a price' => 'draft:price:%d:abc',
+    'an area that is not offered' => 'draft:area:%d:41',
     'a condition that does not exist' => 'draft:condition:%d:garden',
 ]);
 
 it('changes nothing by a floor that is not there', function (string $floor) {
     $draft = ($this->startChange)();
 
-    press("draft:set-floor:{$draft->id}:{$floor}")
+    press("draft:floor:{$draft->id}:{$floor}")
         ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'Який поверх?'), 1);
 
     expect($draft->refresh()->description)->toBeNull();
@@ -369,13 +393,13 @@ it('shows the present step when the button is under an old message', function (s
     press(sprintf($button, $draft->id))
         ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'У якому місті шукати?'), 1);
     expect($draft->refresh()->text)->toBe('Двушка');
-})->with(['draft:conditions:%d', 'draft:condition:%d:price', 'draft:set-rooms:%d:3', 'draft:set-price:%d:any', 'draft:set-floor:%d:9', 'draft:set-area:%d:40', 'draft:set-city:%d:1', 'draft:drop-place:%d:abc:0', 'draft:wish:%d:abc:0', 'draft:set-wish:%d:abc:0:removed']);
+})->with(['draft:edit:%d', 'draft:condition:%d:price', 'draft:rooms:%d:3', 'draft:price:%d:any', 'draft:floor:%d:9', 'draft:area:%d:40', 'draft:to-city:%d:1', 'draft:drop-place:%d:abc:0', 'draft:wish:%d:abc:0', 'draft:set-wish:%d:abc:0:removed']);
 
 it('does not let one person change the draft of another', function () {
     $draft = ($this->startChange)();
     User::factory()->create(['telegram_id' => 2]);
 
-    press("draft:set-rooms:{$draft->id}:3", telegramId: 2)
+    press("draft:rooms:{$draft->id}:3", telegramId: 2)
         ->assertReply('answerCallbackQuery', ['text' => 'Цього опису вже немає'], 0);
 
     expect($draft->refresh()->description)->toBeNull();
@@ -396,7 +420,7 @@ describe('the places', function () {
         ($this->looksIn)(...$places);
         $draft = ($this->startChange)();
 
-        press("draft:conditions:{$draft->id}")
+        press("draft:edit:{$draft->id}")
             ->assertRaw(fn ($request) => isset(buttonsIn($request)[$button]), 1);
     })->with([
         'one' => [['Аркадія'], 'Місця: Аркадія'],
@@ -418,7 +442,7 @@ describe('the places', function () {
                     'Прибрати: Аркадія' => "draft:drop-place:{$draft->id}:{$draft->version()}:0",
                     'Прибрати: Парк Перемоги, до 1 км навколо' => "draft:drop-place:{$draft->id}:{$draft->version()}:1",
                     'Прибрати: крім Нова & Стара' => "draft:drop-place:{$draft->id}:{$draft->version()}:2",
-                    '‹ Назад' => "draft:conditions:{$draft->id}",
+                    '‹ Назад' => "draft:edit:{$draft->id}",
                 ], 1);
     });
 
@@ -493,9 +517,9 @@ describe('the city', function () {
         press("draft:condition:{$draft->id}:city")
             ->assertRaw(fn ($request) => $request->getRaw('text') === "У якому місті шукати?\n\nІнше місто просто напишіть."
                 && buttonsIn($request) === [
-                    'Київ' => "draft:set-city:{$draft->id}:{$this->kyiv->id}",
-                    '✓ Одеса' => "draft:set-city:{$draft->id}:{$this->odesa->id}",
-                    '‹ Назад' => "draft:conditions:{$draft->id}",
+                    'Київ' => "draft:to-city:{$draft->id}:{$this->kyiv->id}",
+                    '✓ Одеса' => "draft:to-city:{$draft->id}:{$this->odesa->id}",
+                    '‹ Назад' => "draft:edit:{$draft->id}",
                 ], 1);
 
         ($this->looksIn)('Аркадія');
@@ -507,7 +531,7 @@ describe('the city', function () {
         ($this->looksIn)('Аркадія');
         $draft = ($this->startChange)();
 
-        press("draft:set-city:{$draft->id}:{$this->kyiv->id}")
+        press("draft:to-city:{$draft->id}:{$this->kyiv->id}")
             ->assertRaw(fn ($request) => str_ends_with($request->getRaw('text'), "• Місто: Одеса → Київ\n• Місця: Аркадія → усе місто"), 1);
         expect($draft->refresh()->text)->toBe("Двушка в Одессе до 15к\nВиправлення: Місто: Київ\nВиправлення: прибрати місця: «Аркадія»")
             ->and($this->search->refresh()->city_id)->toBe($this->odesa->id);
@@ -523,7 +547,7 @@ describe('the city', function () {
         $draft = ($this->startChange)();
         $id = ['the same' => $this->odesa->id, 'closed' => City::firstWhere('name', 'Львів')->id, 'made up' => 999][$city];
 
-        press("draft:set-city:{$draft->id}:{$id}");
+        press("draft:to-city:{$draft->id}:{$id}");
 
         expect($draft->refresh())->description->toBeNull()->city_id->toBe($this->odesa->id);
     })->with(['the same', 'closed', 'made up']);
@@ -535,14 +559,14 @@ describe('the wishes', function () {
         ($this->wants)('Посудомийна машина', required: false);
         $draft = ($this->startChange)();
 
-        press("draft:conditions:{$draft->id}")
+        press("draft:edit:{$draft->id}")
             ->assertRaw(fn ($request) => isset(buttonsIn($request)['Побажання: 2']), 1);
         press("draft:condition:{$draft->id}:wishes")
             ->assertRaw(fn ($request) => $request->getRaw('text') === "Які побажання змінити?\n\nНове побажання просто напишіть."
                 && buttonsIn($request) === [
                     "Можна з котом · обов'язково" => "draft:wish:{$draft->id}:{$draft->version()}:0",
                     'Посудомийна машина · бажано' => "draft:wish:{$draft->id}:{$draft->version()}:1",
-                    '‹ Назад' => "draft:conditions:{$draft->id}",
+                    '‹ Назад' => "draft:edit:{$draft->id}",
                 ], 1);
     });
 
@@ -588,7 +612,7 @@ describe('the wishes', function () {
         // back to the wishes: the next one may be changed too
         press("draft:set-wish:{$draft->id}:{$draft->version()}:0:{$press}")
             ->assertRaw(fn ($request) => str_starts_with($request->getRaw('text'), 'Які побажання змінити?'), 1);
-        press("draft:conditions:{$draft->id}")
+        press("draft:edit:{$draft->id}")
             ->assertRaw(fn ($request) => str_ends_with($request->getRaw('text'), "<b>Зміни:</b>\n• {$change}"), 1);
         expect($draft->refresh()->text)->toBe("Двушка в Одессе до 15к\nВиправлення: {$line}")
             ->and($this->search->wishes()->orderBy('id')->pluck('required')->all())->toBe([$was, false]);
@@ -610,7 +634,7 @@ describe('the wishes', function () {
 
         press("draft:set-wish:{$draft->id}:{$draft->version()}:0:removed")
             ->assertRaw(fn ($request) => array_keys(buttonsIn($request)) === ['Посудомийна машина · бажано', '‹ Назад'], 1);
-        press("draft:conditions:{$draft->id}")
+        press("draft:edit:{$draft->id}")
             ->assertRaw(fn ($request) => str_ends_with($request->getRaw('text'), "<b>Зміни:</b>\n• Можна з котом: прибрано")
                 && isset(buttonsIn($request)['Побажання: 1']), 1);
         expect($draft->refresh()->text)->toBe("Двушка в Одессе до 15к\nВиправлення: прибрати побажання «Можна з котом»");
@@ -642,7 +666,7 @@ describe('the wishes', function () {
         press("draft:set-wish:{$draft->id}:{$draft->version()}:0:optional");
         press("draft:set-wish:{$draft->id}:{$draft->refresh()->version()}:0:required");
 
-        press("draft:conditions:{$draft->id}")
+        press("draft:edit:{$draft->id}")
             ->assertRaw(fn ($request) => ! str_contains($request->getRaw('text'), 'Зміни')
                 && array_key_last(buttonsIn($request)) === 'Закрити', 1);
     });
@@ -656,7 +680,7 @@ describe('the wishes', function () {
             new DescribedWish('Є <балкон>', null, 'Чи є балкон?', Answer::Yes, required: false),
         ])]);
 
-        press("draft:conditions:{$draft->id}")->assertRaw(fn ($request) => str_ends_with($request->getRaw('text'), <<<'TEXT'
+        press("draft:edit:{$draft->id}")->assertRaw(fn ($request) => str_ends_with($request->getRaw('text'), <<<'TEXT'
             <b>Зміни:</b>
             • З меблями: прибрано
             • Без меблів: додано, обов'язково

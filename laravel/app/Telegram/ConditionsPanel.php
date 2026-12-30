@@ -92,7 +92,7 @@ final class ConditionsPanel
     {
         $current = $this->current($draft);
         $texts = $this->short->conditions($this->search($draft));
-        $back = [$this->button(__('conditions.back'), "draft:conditions:{$draft->id}")];
+        $back = [$this->button(__('conditions.back'), "draft:edit:{$draft->id}")];
 
         $rows = match ($screen) {
             EditScreen::Conditions => [
@@ -267,7 +267,7 @@ final class ConditionsPanel
     private function roomsRows(SearchDraft $draft, Description $current): array
     {
         $range = [$current->roomsMin, $current->roomsMax];
-        $action = "draft:set-rooms:{$draft->id}";
+        $action = "draft:rooms:{$draft->id}";
 
         $rooms = [];
         foreach (self::ROOMS as $value => $offered) {
@@ -285,7 +285,7 @@ final class ConditionsPanel
      */
     private function priceRows(SearchDraft $draft, Description $current): array
     {
-        $action = "draft:set-price:{$draft->id}";
+        $action = "draft:price:{$draft->id}";
         $isInHryvnias = $current->currency === Currency::Uah;
 
         $prices = array_map(fn (int $price) => $this->button(
@@ -306,7 +306,7 @@ final class ConditionsPanel
      */
     private function floorRows(SearchDraft $draft, Description $current): array
     {
-        $action = "draft:set-floor:{$draft->id}";
+        $action = "draft:floor:{$draft->id}";
 
         return [
             [
@@ -328,7 +328,7 @@ final class ConditionsPanel
      */
     private function areaRows(SearchDraft $draft, Description $current): array
     {
-        $action = "draft:set-area:{$draft->id}";
+        $action = "draft:area:{$draft->id}";
 
         return [
             array_map(fn (int $area) => $this->button(
@@ -348,7 +348,7 @@ final class ConditionsPanel
     {
         return array_chunk(array_values(City::searchable()->orderBy('name')->take(DraftMessage::CITIES)->get()
             ->map(fn (City $city) => $this->button(
-                $city->name, "draft:set-city:{$draft->id}:{$city->id}", isChosen: $city->id === $draft->city_id,
+                $city->name, "draft:to-city:{$draft->id}:{$city->id}", isChosen: $city->id === $draft->city_id,
             ))
             ->all()), self::CITIES_IN_ROW);
     }
