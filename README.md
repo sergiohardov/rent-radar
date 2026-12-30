@@ -29,28 +29,14 @@ https://github.com/user-attachments/assets/c7826250-c251-4e01-a647-71fc17332f27
 ## Как это работает
 
 ```mermaid
-flowchart TD
-    person(["Человек в Telegram"])
-    cron["cron, раз в минуту"]
-    talk["Разговор<br>разбор описания, подтверждение"]
-    collect["Сбор<br>свой процесс на каждую площадку"]
-    queue["Очередь<br>условия → пожелания → карточка"]
-    db[("MariaDB<br>поиски, объявления, задачи")]
-    ai(["Языковая модель"])
-    dimria(["DIM.RIA"])
-    others(["ЛУН, OLX<br>на проде выключены"])
-
-    person -- webhook --> talk
-    cron --> collect
-    cron --> queue
-    dimria --> collect
-    others -.-> collect
-    talk -- поиск --> db
-    collect -- квартира и задача --> db
-    db --> queue
-    talk <--> ai
-    queue <--> ai
-    queue -- карточка --> person
+flowchart LR
+    person(["Сообщение<br>в Telegram"]) --> talk["<b>Разговор</b><br>модель разбирает описание,<br>человек подтверждает"]
+    dimria(["DIM.RIA"]) --> collect["<b>Сбор</b>, раз в минуту<br>сверяет список города,<br>читает карточки"]
+    others(["ЛУН, OLX<br>на проде выключены"]) -.-> collect
+    talk -- поиск --> db[("MariaDB")]
+    collect -- квартира<br>и задача --> db
+    db --> queue["<b>Очередь</b>, раз в минуту<br>код сверяет условия,<br>модель читает про пожелания,<br>код проверяет цитаты"]
+    queue --> card(["Карточка<br>в Telegram"])
 ```
 
 Разговор, сбор и очередь почти не вызывают друг друга: они передают данные через таблицы. Постоянных процессов нет. Сбор и очередь раз в минуту запускает cron, а разговор - сообщение из Telegram.
