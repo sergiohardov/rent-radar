@@ -26,6 +26,9 @@ Schedule::call(function () {
 // The bank sets a rate once a day; asking more often picks it up soon after a failure
 Schedule::command('rates:refresh')->hourly();
 
+// A city that is being read for the first time names new districts all the time
+Schedule::command('places:add-districts')->hourly()->withoutOverlapping(5);
+
 Schedule::command('health:check')->everyTenMinutes()->withoutOverlapping(5);
 
 // They are kept to be looked at, but not for good
