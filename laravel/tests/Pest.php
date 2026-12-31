@@ -128,9 +128,9 @@ function cityWithFeed(string $name): City
 }
 
 /**
- * Telegram gives these answers in turn, then agrees to everything.
+ * Telegram gives these answers in turn, then agrees to everything. An exception is what happens instead of an answer.
  */
-function telegramAnswers(Response ...$responses): FakeNutgram
+function telegramAnswers(Response|Throwable ...$responses): FakeNutgram
 {
     $bot = Nutgram::fake(responses: $responses);
     app()->instance(Nutgram::class, $bot);

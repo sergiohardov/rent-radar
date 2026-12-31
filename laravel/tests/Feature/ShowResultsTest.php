@@ -5,6 +5,8 @@ use App\Enums\DecisionStatus;
 use App\Enums\PlaceKind;
 use App\Enums\SearchStatus;
 use App\Enums\SourceName;
+use App\Exceptions\TelegramDown;
+use App\Jobs\SendCard;
 use App\Jobs\ShowResults;
 use App\Jobs\TellResults;
 use App\Models\City;
@@ -16,6 +18,8 @@ use App\Models\User;
 use App\Services\Matching\FieldFilter;
 use App\Services\Places\PlaceName;
 use App\Services\Places\Shape;
+use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Psr7\Request;
 use Tests\Fakes\FakeCardSender;
 
 // A search looks through the listings of the city by five, and then says how many are left
@@ -404,6 +408,42 @@ describe('the message after a page', function () {
         $job->assertReleased(17);
 
         $job->handle($bot = telegramAnswers());
+        $bot->assertReplyText('Надіслав 1, лишилося 265.');
+    });
+
+    it('waits while Telegram cannot be reached', function () {
+        $job = ($this->job)(($this->page)('sent'));
+
+        $job->handle(telegramAnswers(new ConnectException('Could not connect', new Request('POST', 'sendMessage'))));
+
+        $job->assertReleased(60);
+    });
+
+    it('does not come before the cards that wait for Telegram', function () {
+        ($this->site)();
+        $listings = ($this->page)('sent', 'waits');
+        $job = ($this->job)($listings);
+        $this->travel(TellResults::WAIT_MINUTES)->minutes();
+        // Telegram has just come back: one card is here, the other is a few minutes from its next try
+        (new SendCard(Decision::whereNull('sent_at')->sole()))->withFakeQueueInteractions()->handle(new FakeCardSender(new TelegramDown));
+
+        $job->handle($bot = telegramAnswers());
+        $job->assertReleased(TellResults::LOOK_AGAIN_SECONDS);
+        $bot->assertNoReply();
+
+        Decision::whereNull('sent_at')->update(['sent_at' => now()]);
+        $job->handle($bot);
+        $bot->assertReplyText('Надіслав 2, лишилося 265.');
+    });
+
+    it('does not wait long for one card Telegram cannot take', function () {
+        ($this->site)();
+        $job = ($this->job)(($this->page)('sent', 'waits'));
+        $this->travel(TellResults::WAIT_MINUTES)->minutes();
+        (new SendCard(Decision::whereNull('sent_at')->sole()))->withFakeQueueInteractions()->handle(new FakeCardSender(new TelegramDown(unanswered: 5)));
+
+        $job->handle($bot = telegramAnswers());
+
         $bot->assertReplyText('Надіслав 1, лишилося 265.');
     });
 

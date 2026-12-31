@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Contracts\CardSender;
 use App\Enums\DecisionStatus;
 use App\Exceptions\BotBlocked;
+use App\Exceptions\TelegramDown;
 use App\Exceptions\TooManyMessages;
 use App\Models\Decision;
 use App\Models\Feed;
@@ -14,6 +15,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Sends one card to the owner of the search. It is apart from the matching, so
@@ -23,11 +25,26 @@ class SendCard implements ShouldQueue
 {
     use Queueable;
 
-    /** Waiting for Telegram's limit or for the person is not a failure, so failures are counted, not tries */
+    /** Waiting for Telegram or for the person is not a failure, so failures are counted, not tries */
     public int $maxExceptions = 3;
 
     /** How often to look whether the person has finished with the search, the queue runs once a minute */
     private const WAIT_SECONDS = 60;
+
+    /** Telegram may be down for hours. Every try takes seconds of the only worker, so they become rarer, up to this */
+    private const LONGEST_WAIT_SECONDS = 300;
+
+    /** The same when the card may have come each time: the wait doubles up to an hour */
+    private const LONGEST_UNSURE_WAIT_SECONDS = 3600;
+
+    /** So many of them take four hours. Two copies of a card are better than none, but there must be an end */
+    private const UNANSWERED_TRIES = 10;
+
+    /** In the cache, for health:check: when the cards stopped going. The first one that goes takes it away */
+    public const TELEGRAM_DOWN_SINCE = 'telegram-down-since';
+
+    /** In the cache, for TellResults: Telegram cannot be reached, and all the cards wait for a few minutes */
+    public const CARDS_WAIT = 'cards-wait-for-telegram';
 
     /** Seconds before another try after a failure */
     public int $backoff = 60;
@@ -124,9 +141,39 @@ class SendCard implements ShouldQueue
             $this->release($e->retryAfter);
 
             return;
+        } catch (TelegramDown $e) {
+            $this->waitForTelegram($e);
+
+            return;
         }
 
         $this->remember($messageId);
+        Cache::forget(self::TELEGRAM_DOWN_SINCE);
+    }
+
+    private function waitForTelegram(TelegramDown $e): void
+    {
+        if ($e->unanswered >= self::UNANSWERED_TRIES) {
+            $this->fail($e);
+
+            return;
+        }
+
+        if ($e->unanswered === 0) {
+            $wait = min(self::LONGEST_WAIT_SECONDS, self::WAIT_SECONDS * $this->attempts());
+            // And the time to read the card again before it goes
+            Cache::put(self::CARDS_WAIT, true, $wait + 3 * self::WAIT_SECONDS);
+        } else {
+            $wait = min(self::LONGEST_UNSURE_WAIT_SECONDS, self::WAIT_SECONDS * 2 ** ($e->unanswered - 1));
+        }
+
+        // Without the trace: in a day there may be thousands of them
+        Log::warning("Telegram is down, card {$this->decision->id} waits for {$wait} seconds: {$e->getMessage()}");
+        // It is gone by itself when nobody tries any more
+        $since = Cache::get(self::TELEGRAM_DOWN_SINCE, now()->getTimestamp());
+        Cache::put(self::TELEGRAM_DOWN_SINCE, $since, $wait + 10 * self::WAIT_SECONDS);
+
+        $this->release($wait);
     }
 
     /**
