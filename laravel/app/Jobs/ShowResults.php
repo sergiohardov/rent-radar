@@ -34,10 +34,11 @@ class ShowResults implements ShouldBeUnique, ShouldQueue
      */
     private const WHOLE_PASS_HOURS = 1;
 
-    /** What the filter looks at */
+    /** What the filter looks at. It takes a column that is not here for empty, and says nothing */
     private const COLUMNS = [
         'id', 'city_id', 'original_key', 'title', 'description', 'address', 'street', 'district', 'complex', 'nearby_districts',
         'price', 'currency', 'rooms', 'area', 'floor', 'floors_total',
+        'latitude', 'longitude',
     ];
 
     public int $uniqueFor = 180;
