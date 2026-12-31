@@ -2,16 +2,24 @@
 
 use App\Contracts\CardSender;
 use App\Exceptions\BotBlocked;
+use App\Exceptions\TelegramDown;
 use App\Exceptions\TooManyMessages;
 use App\Models\Decision;
 use App\Models\Listing;
 use App\Models\Search;
 use App\Models\User;
 use App\Telegram\ListingCard;
+use GuzzleHttp\Exception\ConnectTimeoutException;
+use GuzzleHttp\Exception\NetworkException;
+use GuzzleHttp\Exception\NetworkTimeoutException;
+use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Sleep;
 use SergiX44\Nutgram\Telegram\Exceptions\TelegramException;
+
+// The pause between two cards in one chat is not waited for
+beforeEach(fn () => Sleep::fake());
 
 /**
  * @param  array<string, mixed>  $listing
@@ -96,8 +104,45 @@ it('tells how long Telegram asks to wait', function () {
     $bot->assertCalled('sendMessage', 0);
 });
 
+it('tells that Telegram cannot be reached, and tries the photo again', function () {
+    $bot = telegramAnswers(new ConnectTimeoutException('Connection timed out', new Request('POST', 'sendPhoto')));
+    $decision = decisionFor(555);
+
+    expect(fn () => app(CardSender::class)->send($decision))
+        ->toThrow(fn (TelegramDown $e) => expect($e->unanswered)->toBe(0));
+    // There is one worker for everybody, so it does not wait long for that
+    expect($bot->getRequestHistory()[0]['options']['connect_timeout'])->toBe(5);
+
+    app(CardSender::class)->send($decision);
+    $bot->assertCalled('sendPhoto', 2)->assertCalled('sendMessage', 0);
+});
+
+it('sends the text alone after a photo that may have come without an answer', function (Response|Throwable $answer) {
+    $bot = telegramAnswers($answer, $answer);
+    $decision = decisionFor(555);
+    $send = fn () => app(CardSender::class)->send($decision);
+
+    expect($send)->toThrow(fn (TelegramDown $e) => expect($e->unanswered)->toBe(1));
+    $bot->assertCalled('sendPhoto')->assertCalled('sendMessage', 0);
+
+    expect($send)->toThrow(fn (TelegramDown $e) => expect($e->unanswered)->toBe(2));
+    $send();
+    $bot->assertCalled('sendPhoto')->assertCalled('sendMessage', 2);
+
+    // The next flat has its photo
+    app(CardSender::class)->send(decisionFor(777));
+    $bot->assertCalled('sendPhoto', 2);
+})->with([
+    'no answer in time' => [fn () => new NetworkTimeoutException('Operation timed out', new Request('POST', 'sendPhoto'))],
+    'the connection has broken' => [fn () => new NetworkException('Empty reply from server', new Request('POST', 'sendPhoto'))],
+    'its server has failed' => [fn () => refusal(504, 'Gateway Timeout')],
+    'a page of another server' => [fn () => new Response(502, body: '<h1>502 Bad Gateway</h1>')],
+    'a half of the answer' => [fn () => new Response(body: '{"ok":true,"result":{"message_id":12')],
+    'a half of a word in it' => [fn () => new Response(body: '{"ok":true,"result":{"mess')],
+]);
+
 it('does not hide any other failure behind a text', function () {
-    $bot = telegramAnswers(refusal(500, 'Internal Server Error'));
+    $bot = telegramAnswers(refusal(401, 'Unauthorized'));
 
     expect(fn () => app(CardSender::class)->send(decisionFor(555)))->toThrow(TelegramException::class);
 
@@ -105,7 +150,6 @@ it('does not hide any other failure behind a text', function () {
 });
 
 it('waits a second between two cards in one chat, but not between chats', function () {
-    Sleep::fake();
     $this->freezeTime();
     telegramAnswers();
     $first = decisionFor(555);

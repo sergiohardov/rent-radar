@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Jobs\SendCard;
 use App\Mail\HealthMail;
 use App\Models\Feed;
 use App\Models\Listing;
@@ -15,9 +16,9 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 
 /**
- * Notices what nobody would: a site that does not answer or gives nothing new, jobs that have failed
- * for good and jobs nobody takes. Tries the failed ones once more and writes to the admin, once a day
- * about each trouble.
+ * Notices what nobody would: a site that does not answer or gives nothing new, a Telegram that is down,
+ * jobs that have failed for good and jobs nobody takes. Tries the failed ones once more and writes to the
+ * admin, once a day about each trouble.
  */
 class CheckHealth extends Command
 {
@@ -35,14 +36,17 @@ class CheckHealth extends Command
     /** The queue is emptied every minute. Such a wait means too many jobs, or that nobody takes them */
     private const LATE_JOB_MINUTES = 10;
 
+    /** For less than that the cards just come a little later */
+    private const TELEGRAM_DOWN_MINUTES = 60;
+
     protected $signature = 'health:check';
 
-    protected $description = 'Write to the admin about sites that are silent and jobs that have failed or wait too long';
+    protected $description = 'Write to the admin about sites and Telegram that are silent and jobs that have failed or wait too long';
 
     public function handle(): int
     {
         $lateQueue = $this->lateQueue();
-        $troubles = array_values(array_filter([...$this->silentFeeds(), $this->failedJobs(), $lateQueue]));
+        $troubles = array_values(array_filter([...$this->silentFeeds(), $this->silentTelegram(), $this->failedJobs(), $lateQueue]));
         if ($troubles === []) {
             return self::SUCCESS;
         }
@@ -128,8 +132,21 @@ class CheckHealth extends Command
     }
 
     /**
-     * A job is tried a few times in minutes, and a site or Telegram may be down for longer. So once
-     * more later, and if it fails again, a person has to look.
+     * The cards wait for it in the queue and do not fail, so nothing else tells about it.
+     */
+    private function silentTelegram(): ?string
+    {
+        $since = Cache::get(SendCard::TELEGRAM_DOWN_SINCE);
+        $minutes = $since === null ? 0 : intdiv(now()->getTimestamp() - $since, 60);
+
+        return $minutes >= self::TELEGRAM_DOWN_MINUTES && $this->isNews('telegram-down')
+            ? (string) __('admin.health_mail.telegram', ['minutes' => $minutes])
+            : null;
+    }
+
+    /**
+     * A job is tried a few times in minutes, and a site may be down for longer. So once more later, and
+     * if it fails again, a person has to look.
      */
     private function failedJobs(): ?string
     {

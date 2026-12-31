@@ -4,14 +4,17 @@ use App\Enums\SourceName;
 use App\Filament\Resources\Feeds\FeedResource;
 use App\Filament\Resources\Feeds\Pages\ListFeeds;
 use App\Jobs\MatchListing;
+use App\Mail\HealthMail;
 use App\Models\Admin;
 use App\Models\City;
 use App\Models\Feed;
 use App\Models\Listing;
 use App\Models\Search;
+use App\Models\Settings;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 
@@ -46,7 +49,8 @@ beforeEach(function () {
 
         return Http::response(($this->cards[$id] ?? []) + [
             'realty_id' => $id, 'city_id' => 12, 'realty_type_id' => 2, 'advert_type_id' => 3,
-            'price' => 15000, 'currency_type' => 'грн', 'publishing_date' => '2026-10-03 12:00:00',
+            'price' => 15000, 'currency_type' => 'грн', 'rooms_count' => 2, 'floor' => 3, 'total_square_meters' => 50,
+            'publishing_date' => '2026-10-03 12:00:00',
         ]);
     });
 
@@ -120,7 +124,9 @@ it('waits for a listing its owner is still filling in, and tells every search ab
     // the list is read every ten minutes
     ($this->poll)(10);
     $this->list = [11, 12, 13, 14, 15, 16];
-    $this->cards = array_fill_keys(range(12, 16), ['is_not_ready_to_publish' => 1]);
+    $this->cards = array_fill_keys(range(12, 16), [
+        'is_not_ready_to_publish' => 1, 'price' => 0, 'currency_type' => null, 'rooms_count' => null, 'total_square_meters' => null,
+    ]);
     ($this->poll)();
     // five of them in a row are not a failure of the site
     expect($this->feed->refresh())->paused_until->toBeNull()->card_failures->toBe(0)
@@ -218,6 +224,66 @@ it('says why the cards are not read', function () {
     $this->actingAs(Admin::factory()->create());
     Livewire::test(ListFeeds::class)->assertSee('RuntimeException: Missing or unexpected DIM.RIA card id');
     expect(FeedResource::getNavigationBadge())->toBe('1');
+});
+
+describe('a card without a field the searches decide by', function () {
+    beforeEach(function () {
+        Mail::fake();
+        Settings::current()->fill(['technical_email' => 'tech@example.com'])->save();
+        $this->list = range(1, 9);
+        ($this->poll)();
+        // the next reading of the same cards
+        $this->travel(24)->hours();
+        $this->read = [];
+    });
+
+    it('is a failure of the site and not news about the flat', function (array $changed, string $field) {
+        $this->cards = array_fill_keys($this->list, $changed);
+
+        ($this->poll)();
+        $this->artisan('health:check');
+
+        expect($this->read)->toHaveCount(5)
+            ->and($this->feed->refresh()->paused_until)->not->toBeNull()
+            ->and(Listing::where(['status' => 'active', 'price' => 15000, 'currency' => 'UAH', 'rooms' => 2, 'floor' => 3, 'area' => 50])->count())->toBe(9)
+            ->and(implode("\n", Mail::queued(HealthMail::class)->sole()->troubles))->toContain("DIM.RIA card without {$field}");
+        Queue::assertNotPushed(MatchListing::class);
+    })->with([
+        'no price' => [['price' => null], 'price'],
+        'the price in words' => [['price' => 'договірна'], 'price'],
+        // what the site keeps until the owner has set one
+        'a zero for the price' => [['price' => 0], 'price'],
+        'no currency' => [['currency_type' => null], 'currency'],
+        'a currency the bot does not know' => [['currency_type' => 'zł'], 'currency'],
+        'no rooms' => [['rooms_count' => null], 'rooms'],
+        'no floor' => [['floor' => null], 'floor'],
+        'no area' => [['total_square_meters' => null], 'area'],
+        'several at once' => [['price' => null, 'floor' => null], 'price, floor'],
+    ]);
+
+    it('keeps what is known until it can be read, and the others are read meanwhile', function () {
+        $this->cards = array_fill_keys([2, 4, 6, 8], ['price' => null]);
+
+        ($this->poll)();
+
+        $flat = Listing::firstWhere('external_id', '2');
+        expect($this->read)->toHaveCount(9)
+            ->and($this->feed->refresh()->paused_until)->toBeNull()
+            ->and($flat)->price->toBe(15000)->check_failures->toBe(1);
+
+        $this->cards = [2 => ['price' => 14000]];
+        ($this->poll)(5);
+        expect($flat->refresh())->price->toBe(14000)->check_failures->toBe(0);
+        Queue::assertPushed(MatchListing::class, 1);
+    });
+
+    it('may have the ground floor', function () {
+        $this->cards = array_fill_keys($this->list, ['floor' => 0]);
+
+        ($this->poll)();
+
+        expect(Listing::where('floor', 0)->count())->toBe(9);
+    });
 });
 
 it('gives up a listing that is neither in the list nor by its link', function () {

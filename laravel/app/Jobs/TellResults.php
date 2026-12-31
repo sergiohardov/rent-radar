@@ -6,9 +6,11 @@ use App\Enums\DecisionStatus;
 use App\Models\Decision;
 use App\Models\Search;
 use DateTimeInterface;
+use GuzzleHttp\Exception\ConnectException;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\Cache;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Exceptions\TelegramException;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
@@ -23,7 +25,7 @@ class TellResults implements ShouldQueue
 {
     use Queueable;
 
-    /** Waiting for Telegram's limit or for the person is not a failure, so failures are counted, not tries */
+    /** Waiting for Telegram or for the person is not a failure, so failures are counted, not tries */
     public int $maxExceptions = 3;
 
     /** Seconds before another try after a failure, and before looking again whether the person has finished */
@@ -74,7 +76,9 @@ class TellResults implements ShouldQueue
             return;
         }
 
-        if ($this->isOnTheWay() && now()->getTimestamp() < $this->waitUntil) {
+        // While Telegram cannot be reached, the cards wait too, and this message must not come before them
+        $isWaiting = now()->getTimestamp() < $this->waitUntil || Cache::has(SendCard::CARDS_WAIT);
+        if ($isWaiting && $this->isOnTheWay()) {
             $this->release(self::LOOK_AGAIN_SECONDS);
 
             return;
@@ -82,6 +86,8 @@ class TellResults implements ShouldQueue
 
         try {
             $bot->sendMessage($this->text(), chat_id: $user->telegram_id, reply_markup: $this->buttons());
+        } catch (ConnectException) {
+            $this->release($this->backoff);
         } catch (TelegramException $e) {
             match ($e->getCode()) {
                 403 => $user->markBotBlocked(),

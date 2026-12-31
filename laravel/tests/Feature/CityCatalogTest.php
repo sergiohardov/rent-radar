@@ -29,7 +29,7 @@ beforeEach(function () {
     $this->feed = $this->city->feeds()->create(['source' => SourceName::DimRia, 'params' => ['city_id' => 12, 'state_id' => 12], 'interval_minutes' => 10]);
     $this->search = Search::factory()->for($this->city)->create(['started_at' => now()]);
     app()->instance(CardSender::class, $this->sender = new FakeCardSender);
-    $this->card = ['realty_id' => 11, 'city_id' => 12, 'realty_type_id' => 2, 'advert_type_id' => 3, 'price' => 15000, 'currency_type' => 'грн', 'publishing_date' => '2026-10-03 12:00:00', 'actualized_at' => '2026-12-01 11:00:00'];
+    $this->card = ['realty_id' => 11, 'city_id' => 12, 'realty_type_id' => 2, 'advert_type_id' => 3, 'price' => 15000, 'currency_type' => 'грн', 'rooms_count' => 2, 'floor' => 3, 'total_square_meters' => 50, 'publishing_date' => '2026-10-03 12:00:00', 'actualized_at' => '2026-12-01 11:00:00'];
 });
 
 it('silently loads the baseline, serves it on request and sends only new arrivals later', function () {
@@ -210,6 +210,17 @@ it('recognizes only explicit withdrawals', function () {
     expect(app(LunSource::class)->check('12', 5))->toBeNull();
     expect(fn () => app(LunSource::class)->check('12', 5))->toThrow(RequestException::class);
 });
+
+it('does not need all the fields to see that a flat is gone', function (array $gone) {
+    Http::fake(['*data/*' => Http::response($gone + ['price' => null, 'rooms_count' => null] + $this->card)]);
+
+    expect(app(DimRiaSource::class)->check(11, 12, 5))->toBeNull();
+})->with([
+    'withdrawn' => [['is_delete' => 69]],
+    'for sale now' => [['advert_type_id' => 1]],
+    'not a flat' => [['realty_type_id' => 1]],
+    'in another city' => [['city_id' => 10]],
+]);
 
 it('offers two pages to the requesting person only and rechecks stale cards', function () {
     telegramAnswers();

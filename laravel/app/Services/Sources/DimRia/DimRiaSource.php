@@ -175,7 +175,27 @@ final class DimRiaSource implements ListingSource
             return null;
         }
 
-        return $this->mapper->map($card);
+        return $this->complete($this->mapper->map($card));
+    }
+
+    /**
+     * Every flat on the site has these. For a search an unknown field suits, so if the site renamed
+     * the price, the whole city would look changed and go to people. Zero is its price not set yet.
+     */
+    private function complete(RawListing $listing): RawListing
+    {
+        $missing = array_keys(array_filter([
+            'price' => ! $listing->price,
+            'currency' => $listing->currency === null,
+            'rooms' => $listing->rooms === null,
+            'floor' => $listing->floor === null, // zero is the ground floor
+            'area' => $listing->area === null,
+        ]));
+        if ($missing !== []) {
+            throw new UnexpectedResponse('DIM.RIA card without '.implode(', ', $missing));
+        }
+
+        return $listing;
     }
 
     private function read(int $id): ?RawListing

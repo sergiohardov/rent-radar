@@ -1,16 +1,20 @@
 <?php
 
 use App\Enums\SourceName;
+use App\Exceptions\TelegramDown;
 use App\Jobs\AnswerWishes;
 use App\Jobs\MatchListing;
+use App\Jobs\SendCard;
 use App\Mail\HealthMail;
 use App\Models\City;
+use App\Models\Decision;
 use App\Models\Listing;
 use App\Models\Search;
 use App\Models\Settings;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
+use Tests\Fakes\FakeCardSender;
 
 beforeEach(function () {
     Mail::fake();
@@ -188,4 +192,47 @@ describe('the queue', function () {
         'being done' => [fn () => ['reserved_at' => now()->getTimestamp()]],
         'later' => [fn () => ['available_at' => now()->addMinute()->getTimestamp()]],
     ]);
+});
+
+it('writes when the cards have waited for Telegram for an hour', function () {
+    Listing::factory()->for($this->city)->create(['source' => SourceName::Olx]);
+    $try = fn () => (new SendCard(Decision::factory()->create()))->withFakeQueueInteractions()->handle(new FakeCardSender(new TelegramDown));
+
+    // The card is tried again and again, and one time is not enough to write
+    foreach (range(0, 50, 10) as $minute) {
+        $try();
+        $this->artisan('health:check');
+        $this->travel(10)->minutes();
+    }
+    expect(($this->letters)())->toBe([]);
+
+    $this->artisan('health:check');
+    $this->artisan('health:check');
+    expect(($this->letters)())->toBe(['Telegram не приймає картки вже 60 хв. Вони чекають у черзі й підуть протягом години після того, як він запрацює.']);
+});
+
+it('forgets a failure of Telegram that was the only one', function () {
+    Listing::factory()->for($this->city)->create(['source' => SourceName::Olx]);
+    (new SendCard(Decision::factory()->create()))->withFakeQueueInteractions()->handle(new FakeCardSender(new TelegramDown));
+    $this->travel(61)->minutes();
+
+    $this->artisan('health:check');
+
+    expect(($this->letters)())->toBe([]);
+});
+
+it('does not write when other cards have gone meanwhile', function () {
+    Listing::factory()->for($this->city)->create(['source' => SourceName::Olx]);
+    $try = fn (FakeCardSender $sender) => (new SendCard(Decision::factory()->create()))->withFakeQueueInteractions()->handle($sender);
+
+    // Telegram cannot take one card, and that is not a Telegram that is down
+    foreach (range(0, 60, 10) as $minute) {
+        $try(new FakeCardSender(new TelegramDown(unanswered: 1)));
+        $this->travel(5)->minutes();
+        $try(new FakeCardSender);
+        $this->artisan('health:check');
+        $this->travel(5)->minutes();
+    }
+
+    expect(($this->letters)())->toBe([]);
 });

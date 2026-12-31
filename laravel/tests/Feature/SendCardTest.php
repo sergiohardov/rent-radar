@@ -2,6 +2,7 @@
 
 use App\Contracts\CardSender;
 use App\Exceptions\BotBlocked;
+use App\Exceptions\TelegramDown;
 use App\Exceptions\TooManyMessages;
 use App\Jobs\SendCard;
 use App\Models\Decision;
@@ -166,4 +167,34 @@ it('waits as long as Telegram asks', function () {
 
     $job->assertReleased(17);
     expect($decision->refresh()->sent_at)->toBeNull();
+});
+
+it('waits while Telegram is down', function (int $attempts, int $unanswered, int $seconds) {
+    $decision = Decision::factory()->create();
+    $job = (new SendCard($decision))->withFakeQueueInteractions();
+    $job->job->attempts = $attempts;
+
+    $job->handle(new FakeCardSender(new TelegramDown(unanswered: $unanswered)));
+
+    $job->assertReleased($seconds);
+    expect($decision->refresh()->sent_at)->toBeNull()
+        ->and($job->retryUntil()->diffInHours(now(), absolute: true))->toEqualWithDelta(24, 0.1);
+})->with([
+    // It surely has not come: every few minutes
+    'the first time' => [1, 0, 60],
+    'the third' => [3, 0, 180],
+    'after hours' => [40, 0, 300],
+    // It may have come each time: twice as long as before, whatever else the job has waited for
+    'no answer once' => [7, 1, 60],
+    'four times' => [7, 4, 480],
+    'nine times' => [40, 9, 3600],
+]);
+
+it('gives up a card that has gone without an answer too many times', function () {
+    $job = (new SendCard(Decision::factory()->create()))->withFakeQueueInteractions();
+
+    $job->handle(new FakeCardSender(new TelegramDown(unanswered: 10)));
+
+    $job->assertFailed();
+    $job->assertNotReleased();
 });
