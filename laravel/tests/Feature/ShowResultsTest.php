@@ -13,7 +13,9 @@ use App\Models\Listing;
 use App\Models\Place;
 use App\Models\Search;
 use App\Models\User;
+use App\Services\Matching\FieldFilter;
 use App\Services\Places\PlaceName;
+use App\Services\Places\Shape;
 use Tests\Fakes\FakeCardSender;
 
 // A search looks through the listings of the city by five, and then says how many are left
@@ -96,6 +98,94 @@ describe('when the site does not tell the place of every flat', function () {
 
         expect(($this->chosen)())->toBe([...array_reverse($this->unsure), end($this->exact)]);
     });
+});
+
+describe('when the person looks near a place', function () {
+    beforeEach(function () {
+        ($this->site)();
+        // Metres to the north and to the east of the park, in the degrees of Odesa
+        $at = fn (int $north, int $east): array => [46.48 + $north / 111_320, 30.72 + $east / 76_660];
+        $this->at = fn (int $north, int $east): array => array_combine(['latitude', 'longitude'], $at($north, $east));
+        $place = fn (string $name, PlaceKind $kind, array ...$line) => tap(
+            Place::factory()->for($this->city)->create(['name' => $name, 'kind' => $kind, 'shape' => new Shape([$line])]),
+            fn (Place $place) => $place->addName($name),
+        );
+        $this->park = $place('Парк Перемоги', PlaceKind::Landmark, $at(0, 0));
+        // It goes past the park, and both its ends are far
+        $place('Довга вулиця', PlaceKind::Street, $at(300, -4000), $at(300, 4000));
+        // All of it is a little further than a kilometre
+        $place('Сусідня вулиця', PlaceKind::Street, $at(1200, -300), $at(1200, 300));
+        $this->wants = fn (array $place) => $this->search->places()->create(['kind' => PlaceKind::Landmark, 'mention' => 'там', 'wanted' => true, 'radius' => 1000, ...$place]);
+        // The newest is the last
+        $this->flat = fn (string $street, ?array $at) => ($this->flats)(1, [
+            'street' => $street, 'published_at' => now()->subDays(30)->addMinutes(Listing::count()), ...($at === null ? [] : ($this->at)(...$at)),
+        ])->sole()->id;
+        $this->sent = fn (): array => $this->search->decisions()->whereNotNull('sent_at')->orderBy('id')->pluck('listing_id')->all();
+        $this->more = function (): array {
+            $this->search->refresh()->update(['remaining' => ShowResults::PAGE]);
+
+            return ($this->show)();
+        };
+    });
+
+    it('goes through all that suits and stops, however many flats are at the other end of the street', function (array $place) {
+        ($this->wants)($place);
+        $near = array_map(fn (int $east) => ($this->flat)('Довга вулиця', [300, $east]), range(0, 700, 100));
+        // They are newer, and there are more of them than on a page
+        array_map(fn (int $east) => ($this->flat)('Довга вулиця', [300, $east]), range(2000, 3500, 250));
+
+        expect(($this->show)())->toBe(['Надіслав 5, лишилося 3.'])
+            ->and(($this->more)())->toBe(['Надіслав 3, більше варіантів зараз немає. Щойно з’являться, надішлю їх сюди.'])
+            ->and(($this->more)())->toBe([NOTHING])
+            // Each of them once, the newest first
+            ->and(($this->sent)())->toBe(array_reverse($near))
+            ->and($this->sender->sent)->toHaveCount(8);
+    })->with([
+        'a landmark' => [fn () => ['place_id' => $this->park->id]],
+        'a point on the map' => [fn () => ['kind' => PlaceKind::Point, 'shape' => Shape::point(46.48, 30.72)]],
+    ]);
+
+    it('does not lose a house that is near when all of its street is not', function () {
+        ($this->wants)(['place_id' => $this->park->id]);
+        $house = ($this->flat)('Сусідня вулиця', [900, 0]);
+
+        expect(($this->show)())->toBe(['Надіслав 1, більше варіантів зараз немає. Щойно з’являться, надішлю їх сюди.'])
+            ->and(($this->sent)())->toBe([$house]);
+    });
+
+    it('sends the flats without a point after those that are surely near', function () {
+        ($this->wants)(['place_id' => $this->park->id]);
+        $near = ($this->flat)('Довга вулиця', [300, 0]);
+        // Newer, but the site does not say at which end they are, or where the street is
+        $unsure = [($this->flat)('Довга вулиця', null), ($this->flat)('Нова вулиця', null)];
+
+        ($this->show)();
+
+        expect(($this->sent)())->toBe([$near, ...array_reverse($unsure)]);
+    });
+
+    it('takes the same flats as the filter does', function (array $place) {
+        ($this->wants)(['place_id' => $this->park->id, ...$place]);
+        foreach (['Довга вулиця', 'Сусідня вулиця', 'Нова вулиця'] as $street) {
+            foreach ([null, [300, 0], [900, 0], [300, 3000], [5000, 0]] as $at) {
+                ($this->flat)($street, $at);
+            }
+        }
+        $filter = app(FieldFilter::class);
+        $suits = Listing::with('city')->get()->filter(fn (Listing $flat) => $filter->check($this->search, $flat)->passes())->values()->modelKeys();
+
+        // Not a page more: a flat that does not suit would take the place of one that does
+        for ($page = 0; $page < ceil(count($suits) / ShowResults::PAGE); $page++) {
+            ($this->more)();
+        }
+
+        expect(($this->sent)())->toEqualCanonicalizing($suits)
+            ->and($suits)->not->toBeEmpty()->not->toHaveCount(15);
+    })->with([
+        'up to a kilometre' => [[]],
+        'up to three' => [['radius' => 3000]],
+        'not near it' => [['wanted' => false]],
+    ]);
 });
 
 it('does not promise flats when there are none', function () {
